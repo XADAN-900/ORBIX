@@ -245,6 +245,28 @@ static void net_draw(win_t *w){
     gfx_text(x,y,"Not implemented: DHCP, DNS, UDP, TCP, TLS, Wi-Fi.",RGB(224,160,40),1);
 }
 
+/* ===================== Task Manager / Help ===================== */
+static int tm_sel=-1;
+static void task_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+18,y=w->y+TH+14; char b[96]; thread_info_t t;
+    gfx_text(x,y,"PID",p.dim,1); gfx_text(x+60,y,"Name",p.dim,1); gfx_text(x+220,y,"State",p.dim,1); gfx_text(x+320,y,"CPU ticks",p.dim,1); y+=22;
+    for(int i=0;sched_info(i,&t);i++){ if(t.pid==tm_sel) gfx_rrect(x-6,y-3,w->w-24,20,6,p.line);
+        ksnprintf(b,sizeof b,"%d",t.pid); gfx_text(x,y,b,p.text,1); gfx_text(x+60,y,t.name,p.text,1); gfx_text(x+220,y,t.state==2?"running":"ready",p.text,1);
+        ksnprintf(b,sizeof b,"%lu",t.ticks); gfx_text(x+320,y,b,p.text,1); y+=24; }
+    ui_button(w->x+18,w->y+w->h-48,130,30,"End Task",false); ui_button(w->x+158,w->y+w->h-48,160,30,"Start demo thread",false);
+    gfx_text(w->x+18,w->y+w->h-78,"Kernel threads only (ring 0). Click a row, then End Task.",p.dim,1);
+}
+static void task_worker(void *a){ (void)a; extern uint64_t *sched_my_counter(void); volatile uint64_t *c=sched_my_counter(); for(;;) (*c)++; }
+static void task_click(win_t *w,int rx,int ry){
+    if(ry>=TH+36&&ry<TH+36+24*14){ thread_info_t t; int idx=(ry-(TH+36))/24; if(sched_info(idx,&t)) tm_sel=t.pid; }
+    if(ry>=w->h-48&&ry<w->h-18){ if(rx>=18&&rx<148&&tm_sel>0){ sched_kill(tm_sel); tm_sel=-1; } else if(rx>=158&&rx<318) sched_spawn("demo",task_worker,0); }
+}
+static void help_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+22,y=w->y+TH+16;
+    gfx_text(x,y,"ORBIX Help Center",p.accent,2); y+=44;
+    const char *l[]={"Shortcuts","  Ctrl+Alt+T Terminal   F Files   E Editor   C Calculator","  Ctrl+Alt+S Settings   M Monitor   H Hardware   I Install","  Ctrl+Alt+D Disk Utility   N Network   K Task Manager   U Help","","Terminal (type 'help' for everything)","  system info | hardware pci | disk list | orbfs list","  network dhcp | network ping <ip> | network resolve <name>","  process spawn | process list | install <disk> --yes","","Not implemented yet (the system says so): TCP/TLS, USB,","NVMe, audio, Wi-Fi, userspace programs, package manager."};
+    for(int i=0;i<12;i++){ gfx_text(x,y,l[i],(i==0||i==5)?p.text:p.dim,1); y+=20; }
+}
 /* ===================== Install ORBIX (durum penceresi) ===================== */
 static void inst_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
@@ -266,5 +288,7 @@ void apps_place(int W,int H){
     g_win[W_HW]=(win_t){ W/2-360,70,720,500,"Hardware Info",false,hw_draw,0,0 };
     g_win[W_DISK]=(win_t){ W/2-250,130,500,330,"Disk Utility",false,disk_draw,0,0 };
     g_win[W_NET]=(win_t){ W/2-260,140,520,320,"Network",false,net_draw,0,0 };
+    g_win[W_TASK]=(win_t){ W/2-250,150,500,380,"Task Manager",false,task_draw,0,task_click };
+    g_win[W_HELP]=(win_t){ W/2-290,100,580,360,"Help Center",false,help_draw,0,0 };
     g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIX",false,inst_draw,0,0 };
 }

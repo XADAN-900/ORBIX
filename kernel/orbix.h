@@ -168,6 +168,7 @@ void net_init(void); bool net_present(void); bool net_link(void); void net_poll(
 void net_mac(uint8_t *m); uint32_t net_getip(void); uint32_t net_getgw(void); void net_setip(uint32_t ip,uint32_t gw);
 uint64_t net_rxcount(void); uint64_t net_txcount(void);
 int net_ping(uint32_t ip,int *ticks);               /* 0 tamam, -1 ARP yok, -2 zaman asimi, -3 surucu yok */
+int net_dhcp(void); int net_resolve(const char *name,uint32_t *ip); uint32_t net_getdns(void);
 bool net_parse_ip(const char *s,uint32_t *ip);
 
 /* ---- scheduler (kernel threads, preemptive round-robin) ---- */
@@ -193,7 +194,7 @@ int orbfs_remove(const char *name); const orbfs_ent_t *orbfs_entry(int i); uint6
 /* ---- pencere sistemi / uygulamalar ---- */
 typedef struct win { int x,y,w,h; const char *title; bool open;
     void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int); } win_t;
-enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, NWIN };
+enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, NWIN };
 typedef struct { uint32_t bg, panel, title, text, dim, line, accent; } pal_t;
 extern win_t g_win[NWIN];
 extern int g_mx, g_my;

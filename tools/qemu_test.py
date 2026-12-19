@@ -72,7 +72,7 @@ try:
         keys("hardware pci\n"); keys("hardware cpu\n"); time.sleep(1)
         keys("file write note.txt hello orbix\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1)
         keys("disk list\n"); time.sleep(1); keys("disk read 0 1\n"); time.sleep(1.5)
-        keys("network ping 10.0.2.2\n"); time.sleep(6); keys("file write keep.txt persisted on orbfs\n"); time.sleep(0.5); keys("orbfs format 0 --yes\n"); time.sleep(1.5); keys("orbfs save keep.txt\n"); time.sleep(1.5); keys("file remove keep.txt\n"); time.sleep(0.5); keys("orbfs mount 0\n"); time.sleep(1.5); keys("orbfs load keep.txt\n"); time.sleep(1.5); keys("file read keep.txt\n"); time.sleep(1); keys("process spawn\n"); time.sleep(2); keys("process list\n"); time.sleep(1); shot("commands")
+        keys("network ping 10.0.2.2\n"); time.sleep(6); keys("file write keep.txt persisted on orbfs\n"); time.sleep(0.5); keys("orbfs format 0 --yes\n"); time.sleep(1.5); keys("orbfs save keep.txt\n"); time.sleep(1.5); keys("file remove keep.txt\n"); time.sleep(0.5); keys("orbfs mount 0\n"); time.sleep(1.5); keys("orbfs load keep.txt\n"); time.sleep(1.5); keys("file read keep.txt\n"); time.sleep(1); keys("network dhcp\n"); time.sleep(4); keys("network resolve example.com\n"); time.sleep(6); keys("process spawn\n"); time.sleep(2); keys("process list\n"); time.sleep(1); shot("commands")
         if not a.recovery:
             mcmd("sendkey ctrl-alt-e"); time.sleep(0.8)
             keys("hello orbix editor"); mcmd("sendkey ret"); keys("line two"); mcmd("sendkey ctrl-s"); time.sleep(0.8); shot("editor")
@@ -84,6 +84,8 @@ try:
         L = log()
         check("kernel thread preempted and desktop still alive", "[sched] worker alive" in L)
         check("ORBFS format/save/remount/load roundtrip on disk", "[orbfs] saved keep.txt" in L and "[orbfs] mounted disk 0, 1 files" in L and "[orbfs] loaded keep.txt 19 bytes" in L)
+        check("DHCP lease obtained", "[net] dhcp lease" in L)
+        print("INFO DNS lookup via QEMU slirp:", "resolved" if "[net] resolved example.com" in L else "no answer (sandbox has no upstream DNS?)")
         check("AHCI disk identified", "[ahci] disk 0:" in L)
         check("disk sector read OK (data verified)", "[ahci] read lba=1 ok: ORBIX-DISK-TEST" in L)
         check("e1000 initialised, link up", "[net] e1000" in L and "link=up" in L)

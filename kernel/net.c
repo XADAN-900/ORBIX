@@ -1,5 +1,5 @@
 #include "orbix.h"
-/* Intel e1000 (82540EM/82574L) surucusu + ARP, IPv4, ICMP echo. Polling tabanli, statik IP. DHCP/DNS/UDP/TCP yok. */
+/* Intel e1000 (82540EM/82574L) surucusu + ARP, IPv4, ICMP echo, UDP, DHCP istemcisi, DNS (A kaydi). Polling tabanli. TCP/TLS/IPv6 yok. */
 #define NRX 32
 #define NTX 8
 typedef struct { uint64_t addr; uint16_t len, csum; uint8_t status, err; uint16_t special; } __attribute__((packed)) rxd_t;
@@ -43,6 +43,49 @@ static void send_icmp(uint32_t dip,const uint8_t *dmac,uint8_t type,uint16_t id,
     uint8_t *ic=ip+20; ic[0]=type; ic[4]=id>>8; ic[5]=id&255; ic[6]=seq>>8; ic[7]=seq&255; memcpy(ic+8,pl,pn);
     c=csum(ic,8+pn); ic[2]=c>>8; ic[3]=c&255; send_frame(f,14+tl);
 }
+/* ---- UDP / DHCP / DNS ---- */
+static uint32_t dns_ip=0x0A000203, netmask=0xFFFFFF00; static uint8_t udp_buf[600]; static volatile int udp_got; static int udp_len; static uint16_t udp_want; static uint32_t udp_src;
+static void send_udp(uint32_t sip,uint32_t dip,const uint8_t *dmac,uint16_t sp,uint16_t dp,const uint8_t *pl,int n){
+    static uint8_t f[700]; if(n>600) return; memset(f,0,14+28); memcpy(f,dmac,6); memcpy(f+6,mac,6); f[12]=8; f[13]=0;
+    uint8_t *ip=f+14; int tl=28+n; ip[0]=0x45; ip[2]=tl>>8; ip[3]=tl; ip[8]=64; ip[9]=17; uint32_t s=be32(sip),d=be32(dip); memcpy(ip+12,&s,4); memcpy(ip+16,&d,4);
+    uint16_t c=csum(ip,20); ip[10]=c>>8; ip[11]=c; uint8_t *u=ip+20; u[0]=sp>>8; u[1]=sp; u[2]=dp>>8; u[3]=dp; u[4]=(8+n)>>8; u[5]=8+n; memcpy(u+8,pl,n); send_frame(f,14+tl); }
+static void handle_udp(const uint8_t *ip,int ihl,int tot,uint32_t src,uint32_t dst){
+    if(!(dst==my_ip||dst==0xFFFFFFFFu||my_ip==0)) return; const uint8_t *u=ip+ihl; if(tot-ihl<8) return; uint16_t dp=(u[2]<<8)|u[3]; int len=((u[4]<<8)|u[5])-8;
+    if(dp!=udp_want||len<0||len>600||ihl+8+len>tot) return; memcpy(udp_buf,u+8,len); udp_len=len; udp_src=src; udp_got=1; }
+static bool wait_udp(int ticks){ uint64_t t0=timer_ticks(); while(timer_ticks()-t0<(uint64_t)ticks && !udp_got){ net_poll(); hlt(); } return udp_got; }
+static uint8_t *get_mac(uint32_t ip){ uint32_t hop=((ip^my_ip)&netmask)==0?ip:gw_ip; uint8_t bc[6]={255,255,255,255,255,255},z[6]={0}; uint8_t *m=arp_get(hop);
+    for(int tr=0;tr<3&&!m;tr++){ send_arp(1,bc,hop,z); uint64_t t0=timer_ticks(); while(timer_ticks()-t0<50&&!m){ net_poll(); m=arp_get(hop); hlt(); } } return m; }
+static int dhcp_msg(uint8_t type,uint32_t xid,uint32_t req_ip,uint32_t srv,uint8_t *o){
+    memset(o,0,300); o[0]=1; o[1]=1; o[2]=6; o[4]=xid>>24; o[5]=xid>>16; o[6]=xid>>8; o[7]=xid; o[10]=0x80; memcpy(o+28,mac,6);
+    o[236]=99;o[237]=130;o[238]=83;o[239]=99; int k=240; o[k++]=53;o[k++]=1;o[k++]=type; if(req_ip){ o[k++]=50;o[k++]=4; uint32_t v=be32(req_ip); memcpy(o+k,&v,4); k+=4; o[k++]=54;o[k++]=4; v=be32(srv); memcpy(o+k,&v,4); k+=4; }
+    o[k++]=55;o[k++]=3;o[k++]=1;o[k++]=3;o[k++]=6; o[k++]=255; return k<300?300:k; }
+static bool dhcp_parse(uint32_t xid,uint8_t want,uint32_t *yi,uint32_t *mask,uint32_t *rt,uint32_t *dns,uint32_t *sv){
+    if(udp_len<241||udp_buf[0]!=2) return false; if((((uint32_t)udp_buf[4]<<24)|(udp_buf[5]<<16)|(udp_buf[6]<<8)|udp_buf[7])!=xid) return false;
+    uint32_t v; memcpy(&v,udp_buf+16,4); *yi=be32(v); uint8_t mt=0; *mask=0xFFFFFF00; *rt=0; *dns=0; *sv=0;
+    for(int i=240;i+1<udp_len;){ uint8_t c=udp_buf[i],l=udp_buf[i+1]; if(c==255) break; if(c==0){ i++; continue; } if(i+2+l>udp_len) break; const uint8_t *p=udp_buf+i+2;
+        if(c==53) mt=p[0]; else if(c==1&&l>=4){ memcpy(&v,p,4); *mask=be32(v); } else if(c==3&&l>=4){ memcpy(&v,p,4); *rt=be32(v); } else if(c==6&&l>=4){ memcpy(&v,p,4); *dns=be32(v); } else if(c==54&&l>=4){ memcpy(&v,p,4); *sv=be32(v); }
+        i+=2+l; } return mt==want; }
+int net_dhcp(void){
+    if(!present) return -3; uint8_t bc[6]={255,255,255,255,255,255}; static uint8_t m[300]; uint32_t xid=0x0B1CE000u^(uint32_t)timer_ticks(); uint32_t yi,mk,rt,dn,sv; uint32_t old=my_ip; my_ip=0; udp_want=68;
+    for(int tr=0;tr<3;tr++){ udp_got=0; int n=dhcp_msg(1,xid,0,0,m); send_udp(0,0xFFFFFFFFu,bc,68,67,m,n);
+        if(!wait_udp(100)||!dhcp_parse(xid,2,&yi,&mk,&rt,&dn,&sv)){ continue; }
+        udp_got=0; n=dhcp_msg(3,xid,yi,sv,m); send_udp(0,0xFFFFFFFFu,bc,68,67,m,n);
+        if(!wait_udp(100)||!dhcp_parse(xid,5,&yi,&mk,&rt,&dn,&sv)) continue;
+        my_ip=yi; netmask=mk; if(rt) gw_ip=rt; if(dn) dns_ip=dn; memset(arp,0,sizeof arp);
+        kprintf("[net] dhcp lease %u.%u.%u.%u gw %u.%u.%u.%u dns %u.%u.%u.%u\n",yi>>24,yi>>16&255,yi>>8&255,yi&255,gw_ip>>24,gw_ip>>16&255,gw_ip>>8&255,gw_ip&255,dns_ip>>24,dns_ip>>16&255,dns_ip>>8&255,dns_ip&255); udp_want=0; return 0; }
+    my_ip=old; udp_want=0; return -2; }
+uint32_t net_getdns(void){ return dns_ip; }
+int net_resolve(const char *name,uint32_t *out){
+    if(!present) return -3; uint8_t *mc=get_mac(dns_ip); if(!mc) return -1; uint8_t mm[6]; memcpy(mm,mc,6);
+    uint8_t q[300]; memset(q,0,12); q[0]=0x4F; q[1]=0x52; q[2]=1; q[5]=1; int k=12; const char *p=name;
+    while(*p){ const char *e=p; while(*e&&*e!='.') e++; int l=e-p; if(l<1||l>63||k+l+6>290) return -4; q[k++]=l; memcpy(q+k,p,l); k+=l; p=*e?e+1:e; }
+    q[k++]=0; q[k++]=0; q[k++]=1; q[k++]=0; q[k++]=1; udp_want=40053; udp_got=0; send_udp(my_ip,dns_ip,mm,40053,53,q,k);
+    if(!wait_udp(300)){ udp_want=0; return -2; } udp_want=0; const uint8_t *r=udp_buf; if(udp_len<12||r[0]!=0x4F||r[1]!=0x52||(r[3]&15)) return -5;
+    int an=(r[6]<<8)|r[7], i;
+    i=12; while(i<udp_len&&r[i]) i+=r[i]+1; i+=5;
+    for(int a=0;a<an&&i+10<=udp_len;a++){ if((r[i]&0xC0)==0xC0) i+=2; else { while(i<udp_len&&r[i]) i+=r[i]+1; i++; }
+        uint16_t t=(r[i]<<8)|r[i+1], rl=(r[i+8]<<8)|r[i+9]; i+=10; if(t==1&&rl==4&&i+4<=udp_len){ *out=((uint32_t)r[i]<<24)|(r[i+1]<<16)|(r[i+2]<<8)|r[i+3]; return 0; } i+=rl; }
+    return -6; }
 static volatile int got_reply; static uint16_t want_id, want_seq; static uint32_t reply_from;
 static void handle(const uint8_t *f,int len){
     if(len<14) return; uint16_t et=(f[12]<<8)|f[13];
@@ -51,8 +94,8 @@ static void handle(const uint8_t *f,int len){
         arp_put(sip,f+22);
         if(op==1 && tip==my_ip) send_arp(2,f+22,sip,f+22);
     } else if(et==0x0800 && len>=34){
-        const uint8_t *ip=f+14; if((ip[0]>>4)!=4||ip[9]!=1) return; int ihl=(ip[0]&15)*4; uint32_t src,dst; memcpy(&src,ip+12,4); memcpy(&dst,ip+16,4); src=be32(src); dst=be32(dst);
-        if(dst!=my_ip) return; const uint8_t *ic=ip+ihl; int il=((ip[2]<<8)|ip[3])-ihl; if(il<8||14+ihl+il>len) return;
+        const uint8_t *ip=f+14; if((ip[0]>>4)!=4) return; int ihl=(ip[0]&15)*4; uint32_t src,dst; memcpy(&src,ip+12,4); memcpy(&dst,ip+16,4); src=be32(src); dst=be32(dst);
+        if(ip[9]==17){ int tot=(ip[2]<<8)|ip[3]; if(14+tot<=len) handle_udp(ip,ihl,tot,src,dst); return; } if(ip[9]!=1||dst!=my_ip) return; const uint8_t *ic=ip+ihl; int il=((ip[2]<<8)|ip[3])-ihl; if(il<8||14+ihl+il>len) return;
         if(ic[0]==8){ uint8_t *m=arp_get(src); uint8_t mm[6]; if(m) memcpy(mm,m,6); else memcpy(mm,f+6,6); send_icmp(src,mm,0,(ic[4]<<8)|ic[5],(ic[6]<<8)|ic[7],ic+8,il-8>64?64:il-8); }
         else if(ic[0]==0 && ((ic[4]<<8)|ic[5])==want_id && ((ic[6]<<8)|ic[7])==want_seq){ got_reply=1; reply_from=src; }
     }

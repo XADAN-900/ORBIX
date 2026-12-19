@@ -74,7 +74,7 @@ static int c_sysstatus(int ac,char **av){ (void)ac;(void)av;
     outc(C_OK,"fs      "); out("ramfs, %d nodes (volatile)\n",fs_count());
     outc(C_WARN,"smp     "); out("not implemented (BSP only)\n");
     if(disk_count()){ outc(C_OK,"storage "); out("%d SATA disk(s), read-only (NVMe/USB: not implemented)\n",disk_count()); } else { outc(C_WARN,"storage "); out("no SATA disk (NVMe/USB: not implemented)\n"); }
-    if(net_present()){ outc(C_OK,"network "); out("e1000, ARP/IPv4/ICMP, static IP (no DHCP/DNS/TCP)\n"); } else { outc(C_WARN,"network "); out("no supported NIC\n"); } return 0; }
+    if(net_present()){ outc(C_OK,"network "); out("e1000, ARP/IPv4/ICMP/UDP, DHCP, DNS (no TCP/TLS)\n"); } else { outc(C_WARN,"network "); out("no supported NIC\n"); } return 0; }
 static int c_sysupdate(int ac,char **av){ (void)ac;(void)av; not_impl("system update","Needs OPM and a repository (roadmap v0.0.9+)."); return 1; }
 static int c_sysreboot(int ac,char **av){ (void)ac;(void)av; out("Rebooting...\n"); system_reboot(); }
 static int c_sysshutdown(int ac,char **av){ (void)ac;(void)av; out("Shutting down...\n"); system_shutdown(); }
@@ -176,15 +176,19 @@ static int c_hwcpu(int ac,char **av){ (void)ac;(void)av; char v[16],b[64],f[200]
 static void ipstr(uint32_t ip,char *o){ ksnprintf(o,20,"%u.%u.%u.%u",ip>>24,(ip>>16)&255,(ip>>8)&255,ip&255); }
 static int c_netstatus(int ac,char **av){ (void)ac;(void)av; if(!net_present()){ not_impl("network","No supported NIC (only Intel e1000/e1000e is implemented)."); return 1; }
     uint8_t m[6]; char a[20],g[20]; net_mac(m); ipstr(net_getip(),a); ipstr(net_getgw(),g);
-    out("Interface : e1000   link %s\nMAC       : %02x:%02x:%02x:%02x:%02x:%02x\nIPv4      : %s/24  gateway %s (static)\nPackets   : rx %lu  tx %lu\n",
+    out("Interface : e1000   link %s\nMAC       : %02x:%02x:%02x:%02x:%02x:%02x\nIPv4      : %s/24  gateway %s\nPackets   : rx %lu  tx %lu\n",
         net_link()?"UP":"DOWN",m[0],m[1],m[2],m[3],m[4],m[5],a,g,net_rxcount(),net_txcount());
-    outc(C_DIM,"Implemented: Ethernet, ARP, IPv4, ICMP. Not implemented: DHCP, DNS, UDP, TCP, IPv6, TLS.\n"); return 0; }
+    outc(C_DIM,"Implemented: Ethernet, ARP, IPv4, ICMP, UDP, DHCP, DNS. Not implemented: TCP, TLS, IPv6.\n"); return 0; }
 static int c_netping(int ac,char **av){ uint32_t ip; if(ac<3||!net_parse_ip(av[2],&ip)){ outc(C_ERR,"usage: network ping <a.b.c.d>   (DNS names not implemented)\n"); return 1; }
     int ok=0; for(int i=0;i<4;i++){ int t=0; int r=net_ping(ip,&t);
         if(r==0){ ok++; out("reply from %s: seq=%d time=%s%d ms\n",av[2],i+1,t<=1?"<":"",t<=1?10:t*10); }
         else if(r==-1){ outc(C_ERR,"no ARP reply for next hop (is the cable/gateway up?)\n"); break; } else if(r==-3){ outc(C_ERR,"no network driver\n"); return 1; }
         else outc(C_WARN,"request timed out (seq=%d)\n",i+1); }
     out("%d/4 replies\n",ok); return ok?0:1; }
+static int c_netdhcp(int ac,char **av){ (void)ac;(void)av; int r=net_dhcp(); if(r){ outc(C_ERR,"DHCP failed (%d): no server answered\n",r); return 1; } uint32_t ip=net_getip(),gw=net_getgw(),dn=net_getdns();
+    out("lease: %u.%u.%u.%u  gateway %u.%u.%u.%u  dns %u.%u.%u.%u\n",ip>>24,ip>>16&255,ip>>8&255,ip&255,gw>>24,gw>>16&255,gw>>8&255,gw&255,dn>>24,dn>>16&255,dn>>8&255,dn&255); return 0; }
+static int c_netresolve(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: network resolve <name>\n"); return 1; } uint32_t ip; int r=net_resolve(av[2],&ip);
+    if(r){ outc(C_ERR,"resolve failed (%d): %s\n",r,r==-2?"DNS server did not answer":(r==-5||r==-6)?"DNS server answered with an error / no A record":"see code"); return 1; } out("%s -> %u.%u.%u.%u\n",av[2],ip>>24,ip>>16&255,ip>>8&255,ip&255); kprintf("[net] resolved %s\n",av[2]); return 0; }
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
     net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
 static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package manager (OPM)","Needs userspace + filesystem on disk (planned v0.0.9)."); return 1; }
@@ -237,6 +241,8 @@ static const cmd_t cmds[] = {
  {"hardware cpu",c_hwcpu,"hardware cpu","CPU model and features"},
  {"network status",c_netstatus,"network status","Interface, IP, counters"},
  {"network ping",c_netping,"network ping <ip>","ICMP echo (IPv4 address)"},
+ {"network dhcp",c_netdhcp,"network dhcp","Get an address via DHCP"},
+ {"network resolve",c_netresolve,"network resolve <name>","DNS A lookup"},
  {"network configure",c_netcfg,"network configure <ip> <gw>","Set static IPv4"},
  {"package search",n_pkg,"package search <q>","[not implemented]"},
  {"package install",n_pkg,"package install <pkg>","[not implemented]"},

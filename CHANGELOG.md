@@ -1,4 +1,8 @@
 # Changelog
+## 0.0.1 (ağ + uygulamalar)
+- feat: UDP, DHCP, DNS istemcisi
+- feat: Task Manager ve Help Center
+
 ## 0.0.1 (installer)
 - feat: UEFI installer (MBR + FAT32 ESP + Limine + kernel), install_test.py, CI adımı
 

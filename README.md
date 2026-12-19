@@ -31,11 +31,13 @@
 * **Scheduler:** çekirdek thread'leri, PIT ile preemptive round-robin, tek CPU. `process spawn/list/kill/info` (userspace/ring 3 yok)
 * **ORBFS v1:** SATA diske kalıcı, düz isim alanlı dosya sistemi (disk yazma dahil). `orbfs format <disk> --yes`, `mount`, `list`, `save`, `load`, `remove`. Alt dizin, journal ve silinen alanın geri kazanımı yok.
 * **Installer (UEFI):** `install <disk> --yes` SATA diske MBR + FAT32 ESP + Limine + çekirdek yazar; disk ISO'suz UEFI ile açılır (QEMU/OVMF'de test edildi). Grafik installer, BIOS boot ve bölümleme seçenekleri yok. Gerçek donanımda denenmedi.
+* **Ağ (genişledi):** UDP, DHCP istemcisi (`network dhcp`, QEMU'da doğrulandı), DNS A sorgusu (`network resolve`, sorgu gidiyor; sandbox'ta internet olmadığı için çözüm doğrulanamadı).
+* **Yeni pencereler:** Task Manager (Ctrl+Alt+K, thread listesi + End Task), Help Center (Ctrl+Alt+U), Disk Utility, Network.
 * Yeniden tasarlanmış logo (açık halka + uydu), kernel içinde çizilir.
 
 ## Henüz YOK (komutlar bunu açıkça söyler)
 
-Grafik installer, BIOS ile diskten açılış, NVMe/USB sürücüleri, DHCP/DNS/UDP/TCP/TLS, Wi-Fi, OPM paket yöneticisi, userspace (ring 3), SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIX** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
+Grafik installer, BIOS ile diskten açılış, NVMe/USB sürücüleri, TCP/TLS (yani web/tarayıcı), Wi-Fi, OPM paket yöneticisi, userspace (ring 3), SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIX** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
 
 ## ISO indirme ve çalıştırma
 
