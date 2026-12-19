@@ -133,6 +133,13 @@ static int fcd(int ac,char **av){ if(ac<3){ cwd=0; return 0; } int n=fs_lookup(a
 static int fpwd(int ac,char **av){ (void)ac;(void)av; char p[160]; fs_path(cwd,p,sizeof p); out("%s\n",p); return 0; }
 
 /* ---------- uygulanmamis alt sistemler (durust cevap) ---------- */
+static int c_hwpci(int ac,char **av){ (void)ac;(void)av; out("%-8s %-10s %-28s %s\n","BDF","ID","DEVICE","DRIVER");
+    for(int i=0;i<pci_count();i++){ const pci_dev_t *d=pci_get(i); const char *dn=pci_device_name(d->vendor,d->device); char nm[64];
+        ksnprintf(nm,sizeof nm,"%s %s",pci_vendor_name(d->vendor),dn[0]?dn:pci_class_name(d->cls,d->sub));
+        out("%02x:%02x.%x  %04x:%04x  %-28s ",d->bus,d->dev,d->fn,d->vendor,d->device,nm); const char *dr=pci_driver(d); outc(dr[0]=='n'?C_WARN:C_OK,"%s\n",dr); }
+    outc(C_DIM,"%d devices. Only the framebuffer/PS2/PIT/serial are driven; everything else is detected only.\n",pci_count()); return 0; }
+static int c_hwcpu(int ac,char **av){ (void)ac;(void)av; char v[16],b[64],f[200]; cpu_vendor(v); cpu_brand(b); cpu_features(f,sizeof f);
+    out("Model    : %s\nVendor   : %s\nFeatures : %s\nCores    : 1 in use (SMP/APIC not implemented)\n",b,v,f); return 0; }
 static int n_net(int ac,char **av){ (void)ac;(void)av; not_impl("network","No NIC driver or TCP/IP stack yet (planned v0.5.0)."); return 1; }
 static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package manager (OPM)","Needs userspace + filesystem on disk (planned v0.0.9)."); return 1; }
 static int n_svc(int ac,char **av){ (void)ac;(void)av; not_impl("service control","orbis-init does not exist yet; kernel services cannot be stopped."); return 1; }
@@ -176,6 +183,8 @@ static const cmd_t cmds[] = {
  {"file write",fwrite_,"file write <path> <text>","Write text (overwrite). Also: command >> file"},
  {"file cd",fcd,"file cd <path>","Change directory"},
  {"file pwd",fpwd,"file pwd","Print directory"},
+ {"hardware pci",c_hwpci,"hardware pci","List PCI devices (real scan)"},
+ {"hardware cpu",c_hwcpu,"hardware cpu","CPU model and features"},
  {"network status",n_net,"network status","[not implemented]"},
  {"network ping",n_net,"network ping <host>","[not implemented]"},
  {"network configure",n_net,"network configure","[not implemented]"},

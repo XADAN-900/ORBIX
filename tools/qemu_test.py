@@ -62,13 +62,19 @@ try:
     check("interrupts enabled", "kesmeler etkin" in L)
     check("mode selected correctly", ("mode: recovery" in L) == a.recovery)
     if ok:
-        time.sleep(2); shot("desktop")
+        time.sleep(3); shot("desktop")
         keys("system info\n"); time.sleep(1.5); shot("sysinfo")
-        keys("memory info\n"); time.sleep(1); 
-        keys("file write note.txt hello orbis\n"); keys("file read note.txt\n"); time.sleep(1)
-        keys("file list | count\n"); keys("network status\n"); time.sleep(1); shot("commands")
-        [mcmd("mouse_move 0 43") for _ in range(9)]; mcmd("mouse_button 1"); time.sleep(0.2); mcmd("mouse_button 0"); time.sleep(0.6)
-        [mcmd("mouse_move 43 0") for _ in range(2)]; mcmd("mouse_button 1"); time.sleep(0.2); mcmd("mouse_button 0"); time.sleep(0.8); shot("apps")
+        keys("hardware pci\n"); keys("hardware cpu\n"); time.sleep(1)
+        keys("file write note.txt hello orbis\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1); shot("commands")
+        if not a.recovery:
+            mcmd("sendkey ctrl-alt-e"); time.sleep(0.8)
+            keys("hello orbis editor"); mcmd("sendkey ret"); keys("line two"); mcmd("sendkey ctrl-s"); time.sleep(0.8); shot("editor")
+            mcmd("sendkey ctrl-alt-c"); time.sleep(0.8); keys("12"); mcmd("sendkey shift-8"); keys("3"); mcmd("sendkey equal"); time.sleep(0.8); shot("calculator")
+            mcmd("sendkey ctrl-alt-h"); time.sleep(0.8); shot("hardware")
+            mcmd("sendkey ctrl-alt-s"); time.sleep(0.8); shot("settings")
+            mcmd("sendkey ctrl-alt-f"); time.sleep(0.8); shot("files")
+            mcmd("sendkey ctrl-alt-t"); time.sleep(0.5); keys("file list\n"); time.sleep(1.0)
+        check("PCI devices detected", "[pci]" in log() and "cihaz bulundu" in log())
         check("still alive after commands", p.poll() is None and "PANIC" not in log())
     check("no kernel panic", "PANIC" not in log())
 finally:

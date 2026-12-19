@@ -1,0 +1,245 @@
+#include "orbis.h"
+/* ORBIS yerel uygulamalari (su an kernel icinde, pencere sistemine kayitli). Userspace gelince tasinacak. */
+win_t g_win[NWIN];
+int g_mx, g_my;
+static term_t *term;
+
+pal_t ui_pal(void){
+    return g_theme ? (pal_t){ RGB(244,246,251), RGB(236,239,247), RGB(224,229,242), RGB(28,32,48), RGB(104,112,140), RGB(204,210,226), RGB(88,72,222) }
+                   : (pal_t){ RGB(20,24,40),    RGB(27,32,53),    RGB(33,39,64),    RGB(224,230,246), RGB(134,142,172), RGB(52,60,92),   RGB(125,200,255) };
+}
+bool ui_hover(int x,int y,int w,int h){ return g_mx>=x&&g_mx<x+w&&g_my>=y&&g_my<y+h; }
+void ui_button(int x,int y,int w,int h,const char *label,bool primary){
+    pal_t p=ui_pal(); bool hv=ui_hover(x,y,w,h);
+    uint32_t bg = primary ? (g_theme?RGB(88,72,222):RGB(108,92,231)) : p.title;
+    if(hv) bg=gfx_mix(bg,RGB(255,255,255),g_theme&&!primary?0:40);
+    gfx_rrect(x,y,w,h,6,bg);
+    gfx_text(x+(w-(int)strlen(label)*8)/2,y+(h-16)/2,label,primary?RGB(255,255,255):p.text,1);
+}
+#define TH 30   /* baslik yuksekligi (desktop.c ile ayni) */
+
+/* ===================== Terminal ===================== */
+static void term_win_draw(win_t *w){ term_draw(term,w->x+8,w->y+TH+6,g_focus==W_TERM); }
+static void term_win_key(win_t *w,key_event_t *e){ shell_key(term,e); if(shell_exit_requested()) w->open=false; }
+
+/* ===================== Files ===================== */
+static int f_cur, f_sel=-1, f_top; static uint64_t f_lastclick; static int f_lastrow=-2;
+#define FROW 24
+static int f_list(int *out,int max){
+    int tmp[128], n=fs_children(f_cur,tmp,128), c=0;
+    for(int i=0;i<n && c<max;i++) if(fs_node(tmp[i])->dir) out[c++]=tmp[i];
+    for(int i=0;i<n && c<max;i++) if(!fs_node(tmp[i])->dir) out[c++]=tmp[i];
+    return c;
+}
+static void f_open_sel(void){
+    int l[128]; int n=f_list(l,128); if(f_sel<0||f_sel>=n) return; int id=l[f_sel];
+    if(fs_node(id)->dir){ f_cur=id; f_sel=-1; f_top=0; } else { editor_open(id); wm_open(W_EDIT); }
+}
+static void f_new(bool dir){
+    char nm[40]; for(int i=1;i<100;i++){ if(dir) ksnprintf(nm,sizeof nm,"folder-%d",i); else ksnprintf(nm,sizeof nm,"untitled-%d.txt",i);
+        if(fs_lookup(nm,f_cur)<0){ int r=fs_create(nm,f_cur,dir); if(r>0){ int l[128],n=f_list(l,128); for(int k=0;k<n;k++) if(l[k]==r) f_sel=k; } return; } }
+}
+static void f_del(void){ int l[128]; int n=f_list(l,128); if(f_sel>=0&&f_sel<n){ if(fs_remove(l[f_sel])==0) f_sel=-1; } }
+static void f_up(void){ if(f_cur){ f_cur=fs_node(f_cur)->parent; f_sel=-1; f_top=0; } }
+static void files_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x,y=w->y+TH;
+    int bx=x+12, by=y+8;
+    ui_button(bx,by,56,28,"Up",false); ui_button(bx+64,by,92,28,"New File",true); ui_button(bx+164,by,108,28,"New Folder",false); ui_button(bx+280,by,72,28,"Delete",false);
+    char path[160]; fs_path(f_cur,path,sizeof path);
+    gfx_rrect(x+12,y+44,w->w-24,26,6,p.bg); gfx_text(x+22,y+49,path,p.accent,1);
+    int top=y+76, rows=(w->h-TH-76-30)/FROW; int l[128]; int n=f_list(l,128);
+    gfx_fill(x+12,top-2,w->w-24,1,p.line);
+    gfx_text(x+40,top+4,"Name",p.dim,1); gfx_text(x+w->w-120,top+4,"Size",p.dim,1);
+    if(f_sel>=0 && f_sel<f_top) f_top=f_sel; if(f_sel>=f_top+rows) f_top=f_sel-rows+1;
+    for(int i=0;i<rows && f_top+i<n;i++){
+        fsnode_t *f=fs_node(l[f_top+i]); int ry=top+22+i*FROW; bool sel=(f_top+i==f_sel);
+        if(sel) gfx_rrect(x+12,ry,w->w-24,FROW-2,6,g_theme?RGB(206,212,250):RGB(48,56,104));
+        else if(ui_hover(x+12,ry,w->w-24,FROW-2)) gfx_rrect(x+12,ry,w->w-24,FROW-2,6,p.title);
+        if(f->dir){ gfx_rrect(x+22,ry+6,16,11,2,RGB(240,180,60)); gfx_fill(x+22,ry+4,7,3,RGB(240,180,60)); }
+        else { gfx_rrect(x+24,ry+4,12,15,2,p.dim); gfx_fill(x+27,ry+9,6,1,p.panel); gfx_fill(x+27,ry+12,6,1,p.panel); }
+        gfx_text(x+46,ry+3,f->name,p.text,1);
+        if(!f->dir){ char b[24]; ksnprintf(b,sizeof b,"%lu B",(uint64_t)f->size); gfx_text(x+w->w-120,ry+3,b,p.dim,1); }
+    }
+    if(!n) gfx_text(x+46,top+30,"(empty folder)",p.dim,1);
+    char st[80]; ksnprintf(st,sizeof st,"%d item(s)  -  RAM filesystem (not saved on shutdown)",n); gfx_text(x+14,w->y+w->h-24,st,p.dim,1);
+}
+static void files_click(win_t *w,int rx,int ry){
+    if(ry>=TH+8 && ry<TH+36){
+        if(rx>=12&&rx<68) f_up(); else if(rx>=76&&rx<168) f_new(false); else if(rx>=176&&rx<284) f_new(true); else if(rx>=292&&rx<364) f_del();
+        return; }
+    int top=TH+76+22; if(ry<top) return; int row=(ry-top)/FROW+f_top; int l[128]; int n=f_list(l,128); if(row>=n) { f_sel=-1; return; }
+    uint64_t t=timer_ticks(); if(row==f_lastrow && t-f_lastclick<50){ f_sel=row; f_open_sel(); f_lastrow=-2; } else { f_sel=row; f_lastrow=row; f_lastclick=t; }
+}
+static void files_key(win_t *w,key_event_t *e){
+    int l[128]; int n=f_list(l,128);
+    if(e->key==KEY_DOWN && f_sel<n-1) f_sel++; else if(e->key==KEY_UP && f_sel>0) f_sel--;
+    else if(e->key=='\n') f_open_sel(); else if(e->key==KEY_DEL) f_del(); else if(e->key=='\b') f_up();
+}
+
+/* ===================== Text Editor ===================== */
+#define EMAX 65000
+static char ebuf[EMAX+1]; static int elen, epos, enode=-1, etop; static bool emod;
+void editor_open(int node){
+    fsnode_t *f=fs_node(node); if(!f||f->dir) return; elen=f->size>EMAX?EMAX:(int)f->size; if(elen) memcpy(ebuf,f->data,elen); ebuf[elen]=0; epos=0; etop=0; enode=node; emod=false;
+}
+static void e_save(void){
+    if(enode<0){ char nm[32]; for(int i=1;i<100;i++){ ksnprintf(nm,sizeof nm,"document-%d.txt",i); if(fs_lookup(nm,0)<0){ enode=fs_create(nm,0,false); break; } } }
+    if(enode>0 && fs_write(enode,ebuf,elen,false)==0) emod=false;
+}
+static void e_pos(int *line,int *col){ int l=0,c=0; for(int i=0;i<epos;i++){ if(ebuf[i]=='\n'){ l++; c=0; } else c++; } *line=l; *col=c; }
+static int e_linestart(int line){ int l=0,i=0; while(l<line && i<elen){ if(ebuf[i]=='\n') l++; i++; } return i; }
+static void editor_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+12,y=w->y+TH+10; int cols=(w->w-24)/8, rows=(w->h-TH-52)/16;
+    gfx_rrect(w->x+8,w->y+TH+6,w->w-16,w->h-TH-40,6,g_theme?RGB(252,253,255):RGB(13,16,27));
+    int cl,cc; e_pos(&cl,&cc); if(cl<etop) etop=cl; if(cl>=etop+rows) etop=cl-rows+1;
+    int i=e_linestart(etop); int line=etop;
+    for(int r=0;r<rows && i<=elen;r++,line++){
+        int c=0; while(i<elen && ebuf[i]!='\n'){ if(c<cols) gfx_char(x+c*8,y+r*16,ebuf[i],p.text,1); c++; i++; } i++;
+        if(line==cl && (timer_ticks()/50)%2==0 && g_focus==W_EDIT) gfx_fill(x+(cc<cols?cc:cols-1)*8,y+r*16+1,2,14,p.accent);
+        if(i>elen) break; }
+    char path[96]="(unsaved)"; if(enode>0) fs_path(enode,path,sizeof path);
+    char st[160]; ksnprintf(st,sizeof st,"%s%s   Ln %d, Col %d   Ctrl+S save",path,emod?" *":"",cl+1,cc+1);
+    gfx_text(w->x+14,w->y+w->h-24,st,p.dim,1);
+}
+static void editor_key(win_t *w,key_event_t *e){
+    int k=e->key;
+    if(e->ctrl){ if(k=='s') e_save(); return; }
+    if(k==KEY_LEFT){ if(epos>0) epos--; } else if(k==KEY_RIGHT){ if(epos<elen) epos++; }
+    else if(k==KEY_HOME){ while(epos>0&&ebuf[epos-1]!='\n') epos--; } else if(k==KEY_END){ while(epos<elen&&ebuf[epos]!='\n') epos++; }
+    else if(k==KEY_UP||k==KEY_DOWN){ int l,c; e_pos(&l,&c); int tl=k==KEY_UP?l-1:l+1; if(tl<0) return; int s=e_linestart(tl); if(tl>0&&s>=elen&&(elen==0||ebuf[elen-1]!='\n')&&k==KEY_DOWN) return;
+        int ll=0; while(s+ll<elen&&ebuf[s+ll]!='\n') ll++; if(k==KEY_DOWN && s>elen) return; epos=s+(c<ll?c:ll); }
+    else if(k=='\b'){ if(epos>0){ memmove(ebuf+epos-1,ebuf+epos,elen-epos+1); epos--; elen--; emod=true; } }
+    else if(k==KEY_DEL){ if(epos<elen){ memmove(ebuf+epos,ebuf+epos+1,elen-epos); elen--; emod=true; } }
+    else if((k=='\n'||(k>=32&&k<127)||k=='\t') && elen<EMAX-1){ char ch=k=='\t'?' ':(char)k; memmove(ebuf+epos+1,ebuf+epos,elen-epos+1); ebuf[epos++]=ch; elen++; emod=true; }
+}
+
+/* ===================== Calculator ===================== */
+#define S 10000
+static int64_t c_acc, c_cur; static char c_op; static bool c_fresh=true, c_dot, c_err, c_negz; static int c_fd, c_digits;
+static void c_clear(void){ c_acc=c_cur=0; c_op=0; c_fresh=true; c_dot=false; c_err=false; c_negz=false; c_fd=0; c_digits=0; }
+static int64_t c_mul(int64_t a,int64_t b){ int64_t ai=a/S, af=a%S; return ai*b + (af*b)/S; }
+static void c_apply(void){
+    if(!c_op) { c_acc=c_cur; return; }
+    int64_t a=c_acc,b=c_cur,r=0;
+    if(c_op=='+') r=a+b; else if(c_op=='-') r=a-b;
+    else if(c_op=='*'){ if((a>=0?a:-a)>100000000000LL || (b>=0?b:-b)>100000000000LL){ c_err=true; return; } r=c_mul(a,b); }
+    else if(c_op=='/'){ if(!b){ c_err=true; return; } if((a>=0?a:-a)>900000000000000LL){ c_err=true; return; } r=(a*S)/b; }
+    if(r>100000000000000LL||r<-100000000000000LL){ c_err=true; return; } c_acc=r; c_cur=r;
+}
+static void calc_press(int k){
+    if(c_err && k!='c') return;
+    if(k>='0'&&k<='9'){
+        if(c_fresh){ c_cur=0; c_dot=false; c_fd=0; c_digits=0; c_negz=false; c_fresh=false; }
+        if(c_digits>=7 && !c_dot) return; if(c_dot && c_fd>=4) return;
+        int64_t add; if(c_dot){ c_fd++; int64_t u=S; for(int i=0;i<c_fd;i++) u/=10; add=(k-'0')*u; } else { add=0; c_cur=c_cur*10; c_digits++; add=(k-'0')*(int64_t)S; }
+        bool neg=c_cur<0||c_negz; c_cur += neg?-add:add; }
+    else if(k=='.'){ if(c_fresh){ c_cur=0; c_fresh=false; c_digits=0; c_negz=false; } c_dot=true; }
+    else if(k=='+'||k=='-'||k=='*'||k=='/'){ if(!c_fresh||!c_op){ c_apply(); } c_op=(char)k; c_fresh=true; c_dot=false; c_fd=0; }
+    else if(k=='='||k=='\n'){ c_apply(); c_op=0; c_fresh=true; c_dot=false; }
+    else if(k=='c'||k==27){ c_clear(); }
+    else if(k=='n'){ if(c_cur==0) c_negz=!c_negz; else c_cur=-c_cur; }
+    else if(k=='%'){ c_cur=c_cur/100; c_fresh=false; }
+}
+static void c_fmt(char *o,size_t n){
+    if(c_err){ ksnprintf(o,n,"Error"); return; }
+    int64_t v=c_cur; bool neg=v<0||(c_negz&&c_cur==0); if(v<0) v=-v; int64_t ip=v/S, fp=v%S; char fr[8]; ksnprintf(fr,sizeof fr,"%04d",(int)fp);
+    int fl=4; if(!c_dot) while(fl>0&&fr[fl-1]=='0') fl--; else fl=c_fd?c_fd:0; fr[fl]=0;
+    ksnprintf(o,n,"%s%lu%s%s",neg?"-":"",(uint64_t)ip,(c_dot||fl)?".":"",fr);
+}
+typedef struct { const char *l; int k; int col,row,span; bool prim; } cb_t;
+static const cb_t cbs[]={ {"C",'c',0,0,1,0},{"+/-",'n',1,0,1,0},{"%",'%',2,0,1,0},{"/",'/',3,0,1,1},
+ {"7",'7',0,1,1,0},{"8",'8',1,1,1,0},{"9",'9',2,1,1,0},{"x",'*',3,1,1,1},{"4",'4',0,2,1,0},{"5",'5',1,2,1,0},{"6",'6',2,2,1,0},{"-",'-',3,2,1,1},
+ {"1",'1',0,3,1,0},{"2",'2',1,3,1,0},{"3",'3',2,3,1,0},{"+",'+',3,3,1,1},{"0",'0',0,4,2,0},{".",'.',2,4,1,0},{"=",'=',3,4,1,1} };
+static void calc_geom(win_t *w,const cb_t *b,int *x,int *y,int *bw,int *bh){
+    int gw=(w->w-32-24)/4; *bh=52; *bw=gw*b->span+(b->span-1)*8; *x=w->x+16+b->col*(gw+8); *y=w->y+TH+14+70+14+b->row*(52+8);
+}
+static void calc_draw(win_t *w){
+    pal_t p=ui_pal(); gfx_rrect(w->x+16,w->y+TH+14,w->w-32,70,10,p.bg);
+    char b[40]; c_fmt(b,sizeof b); int l=strlen(b); gfx_text(w->x+w->w-28-l*16,w->y+TH+14+20,b,p.text,2);
+    if(c_op){ char o[2]={c_op=='*'?'x':c_op,0}; gfx_text(w->x+26,w->y+TH+20,o,p.accent,1); }
+    for(unsigned i=0;i<sizeof cbs/sizeof cbs[0];i++){ int x,y,bw,bh; calc_geom(w,&cbs[i],&x,&y,&bw,&bh); ui_button(x,y,bw,bh,cbs[i].l,cbs[i].prim); }
+}
+static void calc_click(win_t *w,int rx,int ry){
+    for(unsigned i=0;i<sizeof cbs/sizeof cbs[0];i++){ int x,y,bw,bh; calc_geom(w,&cbs[i],&x,&y,&bw,&bh); x-=w->x; y-=w->y;
+        if(rx>=x&&rx<x+bw&&ry>=y&&ry<y+bh){ calc_press(cbs[i].k); return; } }
+}
+static void calc_key(win_t *w,key_event_t *e){ int k=e->key; if(k=='\b'){ c_cur=0; c_fresh=false; c_dot=false; c_fd=0; c_digits=0; return; } if(k=='x') k='*'; calc_press(k); }
+
+/* ===================== Settings ===================== */
+static void sets_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+22,y=w->y+TH+16;
+    gfx_text(x,y,"Appearance",p.accent,2); y+=44;
+    gfx_text(x,y+6,"Theme",p.text,1); ui_button(x+130,y,90,28,"Dark",g_theme==0); ui_button(x+228,y,90,28,"Light",g_theme==1); y+=44;
+    gfx_text(x,y+6,"Wallpaper",p.text,1); const char *wn[3]={"Orbit","Aurora","Graphite"};
+    for(int i=0;i<3;i++) ui_button(x+130+i*98,y,90,28,wn[i],g_wall==i); y+=56;
+    gfx_text(x,y,"System",p.accent,2); y+=44;
+    char b[96]; ksnprintf(b,sizeof b,"ORBIS %s \"%s\"  (%s)",ORBIS_VERSION,ORBIS_CODENAME,g_boot.mode?"Recovery":"Live"); gfx_text(x,y,b,p.text,1); y+=24;
+    ksnprintf(b,sizeof b,"Display %ux%u   Language: English   Keyboard: US",gfx_w(),gfx_h()); gfx_text(x,y,b,p.text,1); y+=24;
+    ksnprintf(b,sizeof b,"%d PCI devices detected   Persistent settings: not implemented",pci_count()); gfx_text(x,y,b,p.dim,1);
+}
+static void sets_click(win_t *w,int rx,int ry){
+    int y0=TH+16+44;
+    if(ry>=y0&&ry<y0+28){ if(rx>=152&&rx<242) g_theme=0; else if(rx>=250&&rx<340) g_theme=1; }
+    int y1=y0+44; if(ry>=y1&&ry<y1+28) for(int i=0;i<3;i++) if(rx>=152+i*98&&rx<242+i*98) gfx_wallpaper_style(i);
+}
+
+/* ===================== System Monitor ===================== */
+static void bar(int x,int y,int w,int h,uint64_t v,uint64_t max,uint32_t c){
+    pal_t p=ui_pal(); gfx_rrect(x,y,w,h,h/2,p.line);
+    if(max&&v){ int fw=(int)((uint64_t)w*v/max); if(fw<h) fw=h; if(fw>w) fw=w; gfx_rrect(x,y,fw,h,h/2,c); }
+}
+static void mon_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+18,y=w->y+TH+16; char b[96],cpu[64]; cpu_brand(cpu);
+    gfx_text(x,y,"CPU",p.dim,1); gfx_text(x+72,y,cpu,p.text,1); y+=26;
+    uint64_t tot=pmm_total_pages()*4, fr=pmm_free_pages()*4;
+    ksnprintf(b,sizeof b,"%lu / %lu MiB",(tot-fr)>>10,tot>>10); gfx_text(x,y,"Memory",p.dim,1); gfx_text(x+72,y,b,p.text,1); bar(x,y+22,w->w-36,8,tot-fr,tot,RGB(108,92,231)); y+=48;
+    ksnprintf(b,sizeof b,"%lu / %lu KiB",heap_used()>>10,heap_size()>>10); gfx_text(x,y,"Heap",p.dim,1); gfx_text(x+72,y,b,p.text,1); bar(x,y+22,w->w-36,8,heap_used(),heap_size(),RGB(125,200,255)); y+=48;
+    uint64_t s=timer_ticks()/timer_hz(); ksnprintf(b,sizeof b,"%luh %02lum %02lus",s/3600,(s/60)%60,s%60); gfx_text(x,y,"Uptime",p.dim,1); gfx_text(x+72,y,b,p.text,1); y+=24;
+    ksnprintf(b,sizeof b,"%ux%u  %u fps",gfx_w(),gfx_h(),g_fps); gfx_text(x,y,"Display",p.dim,1); gfx_text(x+72,y,b,p.text,1); y+=24;
+    gfx_text(x,y,"Tasks",p.dim,1); gfx_text(x+72,y,"1 (kernel). Scheduler: not implemented",p.text,1); y+=24;
+    ksnprintf(b,sizeof b,"%d PCI devices, no storage driver yet",pci_count()); gfx_text(x,y,"Disks",p.dim,1); gfx_text(x+72,y,b,RGB(224,160,40),1);
+}
+
+/* ===================== Hardware Info ===================== */
+static void hw_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+18,y=w->y+TH+14; char b[200],cpu[64],v[16],fl[200];
+    cpu_brand(cpu); cpu_vendor(v); cpu_features(fl,sizeof fl);
+    gfx_text(x,y,"Processor",p.accent,1); gfx_text(x+110,y,cpu,p.text,1); y+=20;
+    gfx_text(x,y,"Vendor",p.dim,1); gfx_text(x+110,y,v,p.text,1); y+=20;
+    gfx_text(x,y,"Features",p.dim,1); gfx_text(x+110,y,fl,p.text,1); y+=20;
+    gfx_text(x,y,"Cores",p.dim,1); gfx_text(x+110,y,"1 in use (SMP not implemented)",RGB(224,160,40),1); y+=20;
+    ksnprintf(b,sizeof b,"%lu MiB usable of %lu MiB",g_boot.mem_usable>>20,g_boot.mem_total>>20); gfx_text(x,y,"Memory",p.dim,1); gfx_text(x+110,y,b,p.text,1); y+=20;
+    ksnprintf(b,sizeof b,"%ux%u 32bpp (UEFI GOP / VBE via bootloader)",g_boot.fb_w,g_boot.fb_h); gfx_text(x,y,"Display",p.dim,1); gfx_text(x+110,y,b,p.text,1); y+=30;
+    gfx_fill(x,y,w->w-36,1,p.line); y+=8;
+    gfx_text(x,y,"PCI",p.dim,1); gfx_text(x+80,y,"ID",p.dim,1); gfx_text(x+170,y,"Device",p.dim,1); gfx_text(x+w->w-250,y,"Driver",p.dim,1); y+=22;
+    int rows=(w->h-(y-w->y)-28)/20, n=pci_count();
+    for(int i=0;i<n&&i<rows;i++){ const pci_dev_t *d=pci_get(i);
+        ksnprintf(b,sizeof b,"%02x:%02x.%x",d->bus,d->dev,d->fn); gfx_text(x,y,b,p.text,1);
+        ksnprintf(b,sizeof b,"%04x:%04x",d->vendor,d->device); gfx_text(x+80,y,b,p.dim,1);
+        const char *dn=pci_device_name(d->vendor,d->device); ksnprintf(b,sizeof b,"%s%s%s",pci_vendor_name(d->vendor),dn[0]?" ":"",dn[0]?dn:pci_class_name(d->cls,d->sub));
+        gfx_text(x+170,y,b,p.text,1); const char *dr=pci_driver(d); gfx_text(x+w->w-250,y,dr,dr[0]=='n'?RGB(224,160,40):RGB(46,185,115),1); y+=20; }
+    if(n>rows){ ksnprintf(b,sizeof b,"... %d more",n-rows); gfx_text(x,y,b,p.dim,1); }
+}
+
+/* ===================== Install ORBIS (durum penceresi) ===================== */
+static void inst_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
+    gfx_logo(x+30,y+34,56); gfx_text(x+90,y+2,"Install ORBIS",p.text,2); gfx_text(x+90,y+44,"Status: not available yet",RGB(224,160,40),1); y+=92;
+    const char *l[]={"The graphical installer needs these parts first:","","  [ ] storage driver (AHCI / NVMe)","  [ ] ORBFS on-disk filesystem + partitioning",
+        "  [ ] bootloader installer (Limine, UEFI)","  [x] kernel, framebuffer, input, PCI scan, ramfs","","Your disks are never touched in Live Mode.","Planned for v0.6.0 (see ROADMAP.md)."};
+    for(int i=0;i<9;i++){ gfx_text(x,y,l[i],i>=7?p.dim:p.text,1); y+=20; }
+}
+
+void apps_init(void){ f_cur=0; c_clear(); }
+void apps_place(int W,int H){
+    int cols=W>=1600?112:96, rows=H>=1000?34:30; if(W<1000) cols=(W-60)/8; if(H<700) rows=(H-180)/16;
+    term=term_create(cols,rows); shell_init(term);
+    g_win[W_TERM]=(win_t){ 50,60,cols*8+16,rows*16+TH+14,"ORBIS Terminal",true,term_win_draw,term_win_key,0 };
+    g_win[W_FILES]=(win_t){ W/2-310,100,620,440,"Files",false,files_draw,files_key,files_click };
+    g_win[W_EDIT]=(win_t){ W/2-330,120,660,460,"Text Editor",false,editor_draw,editor_key,0 };
+    g_win[W_CALC]=(win_t){ W-380,90,300,440,"Calculator",false,calc_draw,calc_key,calc_click };
+    g_win[W_SETS]=(win_t){ W/2-270,110,540,380,"Settings",false,sets_draw,0,sets_click };
+    g_win[W_MON]=(win_t){ W-500,80,460,290,"System Monitor",false,mon_draw,0,0 };
+    g_win[W_HW]=(win_t){ W/2-360,70,720,500,"Hardware Info",false,hw_draw,0,0 };
+    g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIS",false,inst_draw,0,0 };
+}

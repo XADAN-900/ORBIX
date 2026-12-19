@@ -1,4 +1,10 @@
 # Changelog
+## 0.0.1 "Genesis" (güncelleme)
+- feat: kenar yumuşatmalı font, 1920x1080
+- feat: Files, Text Editor, Calculator, Settings, Hardware Info uygulamaları
+- feat: PCI taraması ve CPU özellik tespiti
+- feat: Ctrl+Alt+T/F/E/C/S/M/H kısayolları
+
 ## 0.0.1 "Genesis"
 - feat: ilk kernel başlangıcı (Limine, higher-half, GDT/IDT/TSS)
 - feat: bellek yöneticisi (PMM + heap)

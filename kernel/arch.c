@@ -64,11 +64,9 @@ void irq_register(int irq, irq_fn fn){ irq_handlers[irq]=fn; pic_unmask(irq); }
 /* ---------------- panic ekrani ---------------- */
 static void raw_text(int x,int y,const char *s,uint32_t c){
     if(!g_boot.fb) return;
-    for(;*s;s++,x+=8){
-        for(int r=0;r<16;r++){ uint8_t bits=orbis_font[(uint8_t)*s & 127][r];
-            for(int b=0;b<8;b++) if(bits & (0x80>>b)){
-                uint32_t *p = (uint32_t*)((uint8_t*)g_boot.fb + (size_t)(y+r)*g_boot.fb_pitch) + x+b; *p=c; } }
-    }
+    for(;*s;s++,x+=8)
+        for(int r=0;r<16;r++) for(int b=0;b<8;b++) if(orbis_font_a[(uint8_t)*s & 127][r][b] > 100){
+            uint32_t *p = (uint32_t*)((uint8_t*)g_boot.fb + (size_t)(y+r)*g_boot.fb_pitch) + x+b; *p=c; }
 }
 void panic(const char *fmt,...){
     cli();
@@ -117,4 +115,16 @@ void cpu_brand(char *out){
 
 void arch_init(void){
     gdt_init(); idt_init(); pic_init();
+}
+
+void cpu_features(char *out,size_t n){
+    uint32_t a,b,c,d; __asm__ volatile("cpuid":"=a"(a),"=b"(b),"=c"(c),"=d"(d):"a"(1));
+    uint32_t a7=0,b7=0,c7=0,d7=0; __asm__ volatile("cpuid":"=a"(a7),"=b"(b7),"=c"(c7),"=d"(d7):"a"(7),"c"(0));
+    out[0]=0; size_t o=0;
+    #define F(cond,name) if(cond){ o+=ksnprintf(out+o,n-o,"%s ",name); }
+    F(d&(1<<25),"sse") F(d&(1<<26),"sse2") F(c&1,"sse3") F(c&(1<<19),"sse4.1") F(c&(1<<20),"sse4.2")
+    F(c&(1<<25),"aes") F(c&(1<<28),"avx") F(c&(1<<30),"rdrand") F(c&(1<<21),"x2apic") F(d&(1<<9),"apic")
+    F(b7&(1<<5),"avx2") F(c&(1u<<31),"hypervisor") F(d&(1<<4),"tsc")
+    #undef F
+    (void)a;(void)a7;(void)c7;(void)d7;
 }

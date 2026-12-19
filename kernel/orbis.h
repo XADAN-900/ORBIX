@@ -114,7 +114,10 @@ uint32_t gfx_mix(uint32_t a,uint32_t b,int t256);
 void gfx_cursor(int x,int y);
 void gfx_wallpaper_build(void);
 void gfx_wallpaper_blit(void);
-extern const uint8_t orbis_font[128][16];
+extern const uint8_t orbis_font_a[128][16][8];
+extern const uint8_t orbis_font_big[128][32][16];
+void gfx_wallpaper_style(int style);
+extern int g_wall;
 
 /* ---- ramfs ---- */
 #define FS_NAME 32
@@ -147,6 +150,29 @@ void shell_init(term_t *t);
 void shell_key(term_t *t, key_event_t *e);
 bool shell_exit_requested(void);
 extern int g_theme; /* 0 koyu 1 acik */
+
+/* ---- donanim ---- */
+typedef struct { uint8_t bus,dev,fn; uint16_t vendor,device; uint8_t cls,sub,prog; } pci_dev_t;
+void pci_init(void); int pci_count(void); const pci_dev_t *pci_get(int i);
+const char *pci_class_name(uint8_t c,uint8_t s); const char *pci_vendor_name(uint16_t v);
+const char *pci_device_name(uint16_t v,uint16_t d); const char *pci_driver(const pci_dev_t *d);
+void cpu_features(char *out,size_t n);
+
+/* ---- pencere sistemi / uygulamalar ---- */
+typedef struct win { int x,y,w,h; const char *title; bool open;
+    void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int); } win_t;
+enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, NWIN };
+typedef struct { uint32_t bg, panel, title, text, dim, line, accent; } pal_t;
+extern win_t g_win[NWIN];
+extern int g_mx, g_my;
+pal_t ui_pal(void);
+bool ui_hover(int x,int y,int w,int h);
+void ui_button(int x,int y,int w,int h,const char *label,bool primary);
+extern int g_focus; extern uint32_t g_fps;
+void wm_open(int id);
+void apps_init(void);
+void apps_place(int W,int H);
+void editor_open(int node);
 
 /* ---- masaustu ---- */
 void desktop_run(void) __attribute__((noreturn));

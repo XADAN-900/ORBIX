@@ -72,17 +72,19 @@ static void ring_ex(int cx,int cy,int r16,int th16,uint32_t c1,uint32_t c2,int a
 void gfx_circle(int cx,int cy,int r,uint32_t c){ ring_ex(cx,cy,r*16,r*32,c,c,256,true); }
 void gfx_ring(int cx,int cy,int r,int thick,uint32_t c1,uint32_t c2){ ring_ex(cx,cy,r*16,thick*16,c1,c2,256,false); }
 
-void gfx_char(int x,int y,char ch,uint32_t fg,int s){
-    const uint8_t *g = orbis_font[(uint8_t)ch & 127];
-    for(int r=0;r<16;r++){ uint8_t bits=g[r]; if(!bits) continue;
-        for(int b=0;b<8;b++) if(bits&(0x80>>b)){
-            if(s==1) px(x+b,y+r,fg); else gfx_fill(x+b*s,y+r*s,s,s,fg); } }
+void gfx_char(int x,int y,char ch,uint32_t fg,int sc){
+    int c = (uint8_t)ch & 127;
+    if(sc>=2){
+        for(int r=0;r<32;r++) for(int b=0;b<16;b++){ int a=orbis_font_big[c][r][b]; if(a) pxa(x+b,y+r,fg,a+(a>>7)); }
+    } else {
+        for(int r=0;r<16;r++) for(int b=0;b<8;b++){ int a=orbis_font_a[c][r][b]; if(a) pxa(x+b,y+r,fg,a+(a>>7)); }
+    }
 }
 void gfx_text(int x,int y,const char *str,uint32_t fg,int s){
-    for(;*str;str++,x+=8*s) gfx_char(x,y,*str,fg,s);
+    for(;*str;str++,x+=8*(s>=2?2:1)) gfx_char(x,y,*str,fg,s);
 }
 void gfx_text_c(int cx,int y,const char *str,uint32_t fg,int s){
-    gfx_text(cx - (int)strlen(str)*4*s, y, str, fg, s);
+    gfx_text(cx - (int)strlen(str)*4*(s>=2?2:1), y, str, fg, s);
 }
 
 /* ORBIS logosu: gradyan halka + yorungede bir uydu */
@@ -96,17 +98,20 @@ void gfx_logo(int cx,int cy,int size){
     ring_ex(dx,dy,size/12*16,0,RGB(230,234,245),RGB(230,234,245),256,true);
 }
 
+int g_wall = 0;
 void gfx_wallpaper_build(void){
-    uint32_t *save = tgt; tgt = wall;
-    uint32_t top = RGB(10,13,24), bot = RGB(24,18,52);
-    for(uint32_t y=0;y<H;y++){ uint32_t c = gfx_mix(top,bot,(int)(y*256/H));
+    static const uint32_t pal_top[3]={RGB(10,13,24),RGB(8,22,30),RGB(20,22,28)}, pal_bot[3]={RGB(24,18,52),RGB(10,52,60),RGB(42,44,56)};
+    static const uint32_t acc_a[3]={RGB(125,249,255),RGB(120,255,190),RGB(200,205,220)}, acc_b[3]={RGB(108,92,231),RGB(40,150,220),RGB(120,125,145)};
+    int st=g_wall%3; uint32_t *save = tgt; tgt = wall;
+    for(uint32_t y=0;y<H;y++){ uint32_t c = gfx_mix(pal_top[st],pal_bot[st],(int)(y*256/H));
         uint32_t *row = wall + (size_t)y*W; for(uint32_t x=0;x<W;x++) row[x]=c; }
     int cx = W*70/100, cy = H*45/100, s = H*70/100;
-    ring_ex(cx,cy,s*8,s*16*10/100,RGB(125,249,255),RGB(108,92,231),22,false);
-    ring_ex(cx,cy,(s*78*16)/100*10/10,24,RGB(230,234,245),RGB(230,234,245),20,false);
-    ring_ex(cx,cy,s*8*14/10,16,RGB(108,92,231),RGB(108,92,231),18,false);
+    ring_ex(cx,cy,s*8,s*16*10/100,acc_a[st],acc_b[st],22,false);
+    ring_ex(cx,cy,(s*78*16)/100,24,RGB(230,234,245),RGB(230,234,245),20,false);
+    ring_ex(cx,cy,s*8*14/10,16,acc_b[st],acc_b[st],18,false);
     tgt = save;
 }
+void gfx_wallpaper_style(int style){ g_wall=style; gfx_wallpaper_build(); }
 void gfx_wallpaper_blit(void){ memcpy(bb,wall,(size_t)W*H*4); }
 
 static const char *cur[19] = {

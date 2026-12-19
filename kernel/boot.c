@@ -14,13 +14,13 @@ boot_info_t g_boot;
 struct limine_memmap_response *g_memmap;
 
 /* ---- acilis ekrani: gercek baslatma adimlarini gosterir ---- */
-static int step_n; static const int STEPS = 8;
+static int step_n; static const int STEPS = 9;
 static void splash(const char *msg){
     kprintf("[boot] %s\n", msg);
     int W=gfx_w(),H=gfx_h(); uint32_t *save=gfx_target(); (void)save;
     gfx_fill(0,0,W,H,RGB(10,13,24));
     gfx_logo(W/2,H/2-70,120);
-    gfx_text_c(W/2,H/2+30,"O R B I S",RGB(230,234,245),3);
+    gfx_text_c(W/2,H/2+30,"O R B I S",RGB(230,234,245),2);
     gfx_text_c(W/2,H/2+76,msg,RGB(134,142,172),1);
     int bw=260,bx=W/2-bw/2,by=H/2+104; gfx_rrect(bx,by,bw,4,2,RGB(34,40,66));
     int fw=bw*(++step_n)/STEPS; if(fw>bw) fw=bw; gfx_rrect(bx,by,fw,4,2,RGB(125,249,255));
@@ -58,6 +58,7 @@ void kmain(void){
     fs_init();                         splash("RAM filesystem");
     kbd_init();                        splash("Keyboard driver");
     mouse_init();                      splash("Pointer driver");
+    pci_init();                        splash("Scanning PCI bus");
     sti();                             kprintf("[cpu] kesmeler etkin\n");
     splash("Interrupts enabled");
     char cpu[64]; cpu_brand(cpu); kprintf("[cpu] %s\n", cpu);

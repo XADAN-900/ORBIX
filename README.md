@@ -19,12 +19,14 @@
 | **ORBIS Terminal + ORBIS Shell** (tek terminal; Live ve Recovery'de aynı) | ✅ geçmiş, Tab tamamlama, sözdizimi renklendirme, `\|` (`find`,`count`), `>` / `>>` |
 | RAM dosya sistemi (dizinler, dosyalar) | ✅ geçici |
 | ORBIS Desktop: üst çubuk, dock, sürüklenebilir pencereler, koyu/açık tema | ✅ |
-| Uygulamalar: Terminal, System Monitor | ✅ |
+| Uygulamalar: Terminal, **Files**, **Text Editor**, **Calculator**, **Settings**, System Monitor, **Hardware Info** (hepsi gerçek çalışır; şimdilik kernel içinde) | ✅ |
+| Kenar yumuşatmalı font, 1920x1080 | ✅ |
+| PCI bus taraması (cihaz listesi, `hardware pci`), CPU özellikleri | ✅ yalnızca algılama |
 | Live Mode / Recovery Mode (Limine boot menüsünden) | ✅ |
 
 ## Henüz YOK (komutlar bunu açıkça söyler)
 
-Diske kurulum (Installer), AHCI/NVMe/USB sürücüleri, ORBFS, ağ (TCP/IP), OPM paket yöneticisi, çoklu görev/scheduler, userspace, SMP/APIC, ses, kalıcı depolama. Dock'taki **Install ORBIS** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
+Diske kurulum (Installer), AHCI/NVMe/USB sürücüleri (PCI cihazları yalnızca *algılanır*, sürücüsü yoktur), ORBFS, ağ (TCP/IP), OPM paket yöneticisi, çoklu görev/scheduler, userspace, SMP/APIC, ses, kalıcı depolama. Dock'taki **Install ORBIS** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
 
 ## ISO indirme ve çalıştırma
 
