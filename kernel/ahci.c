@@ -1,5 +1,5 @@
 #include "orbis.h"
-/* AHCI (SATA) surucusu: tanima (IDENTIFY) ve sektor okuma. Yazma bilerek yok (veri guvenligi, ORBFS gelene kadar). */
+/* AHCI (SATA) surucusu: tanima (IDENTIFY), sektor okuma ve yazma (WRITE DMA EXT). Yazma yalnizca ORBFS tarafindan, acik onayla cagrilir. */
 static volatile uint8_t *hba; static disk_t disks[8]; static int ndisk;
 static struct { uint8_t *clb,*fb,*ct,*buf; } ps[32];
 static inline uint32_t H(int o){ return *(volatile uint32_t*)(hba+o); }
@@ -13,7 +13,7 @@ static bool stop(int p){ uint32_t c=H(PB(p)+0x18); HW(PB(p)+0x18,c&~(1u|(1u<<4))
 static void start(int p){ while(H(PB(p)+0x18)&(1u<<15)); HW(PB(p)+0x18,H(PB(p)+0x18)|(1u<<4)|1u); }
 
 static bool issue(int p,uint8_t cmd,uint64_t lba,uint32_t cnt,uint8_t *buf,uint32_t bytes){
-    uint32_t *hd=(uint32_t*)ps[p].clb; hd[0]=5|(1u<<16); hd[1]=0; hd[2]=phys(ps[p].ct)&0xFFFFFFFF; hd[3]=phys(ps[p].ct)>>32;
+    uint32_t *hd=(uint32_t*)ps[p].clb; hd[0]=5|(1u<<16)|(cmd==0x35?(1u<<6):0); hd[1]=0; hd[2]=phys(ps[p].ct)&0xFFFFFFFF; hd[3]=phys(ps[p].ct)>>32;
     uint8_t *ct=ps[p].ct; memset(ct,0,0x90); ct[0]=0x27; ct[1]=0x80; ct[2]=cmd; ct[7]=(cmd==0xEC)?0:(1<<6);
     ct[4]=lba;ct[5]=lba>>8;ct[6]=lba>>16;ct[8]=lba>>24;ct[9]=lba>>32;ct[10]=lba>>40; ct[12]=cnt;ct[13]=cnt>>8;
     uint32_t *pr=(uint32_t*)(ct+0x80); uint64_t pa=phys(buf); pr[0]=pa&0xFFFFFFFF; pr[1]=pa>>32; pr[2]=0; pr[3]=(bytes-1)|(1u<<31);
@@ -46,4 +46,8 @@ int disk_count(void){ return ndisk; } const disk_t *disk_get(int i){ return i>=0
 int disk_read(int dk,uint64_t lba,uint32_t cnt,void *buf){
     if(dk<0||dk>=ndisk||cnt==0||cnt>128) return -1; if(lba+cnt>disks[dk].sectors) return -2;
     int p=disks[dk].port; if(!issue(p,0x25,lba,cnt,ps[p].buf,cnt*512)) return -3; memcpy(buf,ps[p].buf,cnt*512); return 0;
+}
+int disk_write(int dk,uint64_t lba,uint32_t cnt,const void *buf){
+    if(dk<0||dk>=ndisk||cnt==0||cnt>128) return -1; if(lba+cnt>disks[dk].sectors) return -2;
+    int p=disks[dk].port; memcpy(ps[p].buf,buf,cnt*512); if(!issue(p,0x35,lba,cnt,ps[p].buf,cnt*512)) return -3; return 0;
 }

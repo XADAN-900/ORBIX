@@ -29,11 +29,12 @@
 * **Ağ:** e1000 sürücüsü (polling), ARP, IPv4, ICMP ping, statik IP. `network status/ping/configure`
 * **Disk:** AHCI/SATA algılama (IDENTIFY) ve **salt-okunur** sektör okuma. `disk list`, `disk read <disk> <lba>`
 * **Scheduler:** çekirdek thread'leri, PIT ile preemptive round-robin, tek CPU. `process spawn/list/kill/info` (userspace/ring 3 yok)
+* **ORBFS v1:** SATA diske kalıcı, düz isim alanlı dosya sistemi (disk yazma dahil). `orbfs format <disk> --yes`, `mount`, `list`, `save`, `load`, `remove`. Alt dizin, journal ve silinen alanın geri kazanımı yok.
 * Yeniden tasarlanmış logo (açık halka + uydu), kernel içinde çizilir.
 
 ## Henüz YOK (komutlar bunu açıkça söyler)
 
-Diske kurulum (Installer), diske **yazma**, ORBFS, NVMe/USB sürücüleri, DHCP/DNS/UDP/TCP/TLS, Wi-Fi, OPM paket yöneticisi, userspace (ring 3), SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIS** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
+Diske kurulum (Installer), ORBFS'ten açılış (boot), NVMe/USB sürücüleri, DHCP/DNS/UDP/TCP/TLS, Wi-Fi, OPM paket yöneticisi, userspace (ring 3), SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIS** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
 
 ## ISO indirme ve çalıştırma
 

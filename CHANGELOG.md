@@ -1,4 +1,7 @@
 # Changelog
+## 0.0.1 (ORBFS)
+- feat: AHCI WRITE DMA EXT, ORBFS v1 (format/mount/save/load/remove), kalıcılık testi
+
 ## 0.0.1 (scheduler)
 - feat: preemptive kernel-thread scheduler (context switch, round-robin, 100 Hz)
 - feat: process spawn/list/kill/info gerçek veriyle; test 14 kontrol

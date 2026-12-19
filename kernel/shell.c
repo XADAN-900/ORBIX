@@ -80,6 +80,22 @@ static int c_sysreboot(int ac,char **av){ (void)ac;(void)av; out("Rebooting...\n
 static int c_sysshutdown(int ac,char **av){ (void)ac;(void)av; out("Shutting down...\n"); system_shutdown(); }
 static int c_syslog(int ac,char **av){ (void)ac;(void)av; static char b[16384]; klog_read(b,sizeof b); out("%s",b); return 0; }
 
+/* ---------- ORBFS (persistent, on disk) ---------- */
+static int c_orbfs(int ac,char **av){ bool o; const char *sub=ac>1?av[1]:"";
+    if(!strcmp(sub,"format")){ if(ac<4||strcmp(av[3],"--yes")){ outc(C_ERR,"usage: orbfs format <disk> --yes   (ERASES the ORBFS header on that disk)\n"); return 1; }
+        int d=(int)parse_u64(av[2],&o); int r=orbfs_format(d); if(r){ outc(C_ERR,"format failed (%d)\n",r); return 1; } out("disk %d formatted as ORBFS v1\n",d); return 0; }
+    if(!strcmp(sub,"mount")){ if(ac<3){ outc(C_ERR,"usage: orbfs mount <disk>\n"); return 1; } int r=orbfs_mount((int)parse_u64(av[2],&o)); if(r){ outc(C_ERR,r==-2?"no ORBFS on that disk\n":"mount failed\n"); return 1; } out("mounted\n"); return 0; }
+    if(!orbfs_mounted()){ outc(C_ERR,"ORBFS not mounted. Use: orbfs format <disk> --yes  or  orbfs mount <disk>\n"); return 1; }
+    if(!strcmp(sub,"list")||!strcmp(sub,"info")){ out("%-32s %s\n","NAME","SIZE"); const orbfs_ent_t *e; for(int i=0;(e=orbfs_entry(i));i++) out("%-32s %u\n",e->name,e->size);
+        outc(C_DIM,"%lu MiB free (flat namespace, deleted space is not reclaimed)\n",orbfs_free_sectors()>>11); return 0; }
+    if(!strcmp(sub,"save")){ if(ac<3){ outc(C_ERR,"usage: orbfs save <ramfs-file> [name]\n"); return 1; } int n=fs_lookup(av[2],cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file\n"); return 1; }
+        const char *nm=ac>3?av[3]:f->name; int r=orbfs_save(nm,f->data,f->size); if(r){ outc(C_ERR,"save failed (%d)\n",r); return 1; } kprintf("[orbfs] saved %s %lu bytes\n",nm,(unsigned long)f->size); out("saved %s (%lu bytes)\n",nm,(unsigned long)f->size); return 0; }
+    if(!strcmp(sub,"load")){ if(ac<3){ outc(C_ERR,"usage: orbfs load <name> [ramfs-file]\n"); return 1; } uint8_t *b=kmalloc(1<<20); if(!b){ outc(C_ERR,"out of memory\n"); return 1; } size_t sz=0;
+        int r=orbfs_load(av[2],b,1<<20,&sz); if(r){ kfree(b); outc(C_ERR,"load failed (%d)\n",r); return 1; }
+        const char *dst=ac>3?av[3]:av[2]; int n=fs_lookup(dst,cwd); if(n<0) n=fs_create(dst,cwd,false); if(n<0||fs_write(n,b,sz,false)<0){ kfree(b); outc(C_ERR,"cannot write ramfs file\n"); return 1; }
+        kfree(b); kprintf("[orbfs] loaded %s %lu bytes\n",av[2],(unsigned long)sz); out("loaded %s (%lu bytes)\n",dst,(unsigned long)sz); return 0; }
+    if(!strcmp(sub,"remove")){ if(ac<3){ outc(C_ERR,"usage: orbfs remove <name>\n"); return 1; } if(orbfs_remove(av[2])){ outc(C_ERR,"no such file\n"); return 1; } out("removed\n"); return 0; }
+    outc(C_ERR,"usage: orbfs format|mount|list|save|load|remove\n"); return 1; }
 /* ---------- process / memory / disk ---------- */
 static void worker_fn(void *arg){ (void)arg; extern uint64_t *sched_my_counter(void); volatile uint64_t *c=sched_my_counter();
     kprintf("[sched] worker alive\n"); for(;;){ (*c)++; } }
@@ -108,7 +124,7 @@ static int c_diskread(int ac,char **av){ if(ac<4){ outc(C_ERR,"usage: disk read 
     if(!o1||!o2){ outc(C_ERR,"numbers expected\n"); return 1; } static uint8_t b[512]; int r=disk_read((int)dk,lba,1,b);
     if(r){ outc(C_ERR,"read failed (%d)\n",r); return 1; } kprintf("[ahci] read lba=%lu ok: %.16s\n",lba,(char*)b);
     for(int i=0;i<128;i+=16){ out("%04x  ",i); for(int j=0;j<16;j++) out("%02x ",b[i+j]); out(" "); for(int j=0;j<16;j++) out("%c",b[i+j]>=32&&b[i+j]<127?b[i+j]:'.'); out("\n"); }
-    outc(C_DIM,"(first 128 of 512 bytes; writing to disks is intentionally not implemented)\n"); return 0; }
+    outc(C_DIM,"(first 128 of 512 bytes; raw sector writes are not exposed; use orbfs)\n"); return 0; }
 static int c_diskusage(int ac,char **av){ (void)ac;(void)av; size_t u=0; for(int i=0;i<256;i++){ fsnode_t *n=fs_node(i); if(n) u+=n->size; }
     out("ramfs: %d nodes, %lu bytes in files. Persistent disks: not implemented.\n",fs_count(),(uint64_t)u); return 0; }
 
@@ -199,6 +215,7 @@ static const cmd_t cmds[] = {
  {"process kill",c_prockill,"process kill <pid>","Kill a kernel thread"},
  {"process info",c_procinfo,"process info <pid>","Process details"},
  {"memory info",c_meminfo,"memory info","Physical memory and heap"},
+ {"orbfs",c_orbfs,"orbfs format|mount|list|save|load|remove","Persistent ORBFS on a SATA disk"},
  {"disk list",c_disklist,"disk list","List SATA disks (AHCI)"},
  {"disk read",c_diskread,"disk read <disk> <lba>","Hexdump one sector (read-only)"},
  {"disk usage",c_diskusage,"disk usage","ramfs usage"},
