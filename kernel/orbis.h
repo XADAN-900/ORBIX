@@ -170,6 +170,13 @@ uint64_t net_rxcount(void); uint64_t net_txcount(void);
 int net_ping(uint32_t ip,int *ticks);               /* 0 tamam, -1 ARP yok, -2 zaman asimi, -3 surucu yok */
 bool net_parse_ip(const char *s,uint32_t *ip);
 
+/* ---- scheduler (kernel threads, preemptive round-robin) ---- */
+typedef struct { int pid; char name[16]; int state; uint64_t ticks; uint64_t counter; } thread_info_t;
+void sched_init(void); void sched_tick(void); void sched_exit(void);
+int sched_spawn(const char *name,void (*fn)(void*),void *arg);   /* pid veya -1 */
+int sched_kill(int pid); int sched_count(void); bool sched_info(int idx,thread_info_t *out);
+extern volatile uint64_t g_sched_switches;
+
 /* ---- disk (AHCI/SATA, salt-okunur) ---- */
 typedef struct { char model[41]; uint64_t sectors; int port; } disk_t;
 void ahci_init(void); int disk_count(void); const disk_t *disk_get(int i);

@@ -1,4 +1,8 @@
 # Changelog
+## 0.0.1 (scheduler)
+- feat: preemptive kernel-thread scheduler (context switch, round-robin, 100 Hz)
+- feat: process spawn/list/kill/info gerçek veriyle; test 14 kontrol
+
 ## 0.0.1 "Genesis" (ağ + disk)
 - feat: e1000 ağ sürücüsü, ARP/IPv4/ICMP, `network ping`
 - feat: AHCI salt-okunur disk sürücüsü, `disk list`, `disk read`

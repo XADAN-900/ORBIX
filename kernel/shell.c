@@ -81,13 +81,20 @@ static int c_sysshutdown(int ac,char **av){ (void)ac;(void)av; out("Shutting dow
 static int c_syslog(int ac,char **av){ (void)ac;(void)av; static char b[16384]; klog_read(b,sizeof b); out("%s",b); return 0; }
 
 /* ---------- process / memory / disk ---------- */
-static int c_proclist(int ac,char **av){ (void)ac;(void)av;
-    out("%-5s %-14s %-9s %s\n","PID","NAME","STATE","NOTE");
-    out("%-5d %-14s %-9s %s\n",0,"orbis-kernel","running","single execution context");
-    outc(C_DIM,"(scheduler and userspace are not implemented yet; no other processes exist)\n"); return 0; }
-static int c_prockill(int ac,char **av){ (void)ac;(void)av; not_impl("process kill","There are no killable processes before the scheduler/userspace (v0.0.5/0.0.7)."); return 1; }
-static int c_procinfo(int ac,char **av){ if(ac>1 && strcmp(av[1],"0")){ outc(C_ERR,"no such process: %s\n",av[1]); return 1; }
-    out("PID 0  orbis-kernel  kernel mode  RSP in boot stack  heap used %lu KiB\n",heap_used()>>10); return 0; }
+static void worker_fn(void *arg){ (void)arg; extern uint64_t *sched_my_counter(void); volatile uint64_t *c=sched_my_counter();
+    kprintf("[sched] worker alive\n"); for(;;){ (*c)++; } }
+static int c_proclist(int ac,char **av){ (void)ac;(void)av; thread_info_t t;
+    out("%-5s %-14s %-9s %-10s %s\n","PID","NAME","STATE","CPU TICKS","COUNTER");
+    for(int i=0;sched_info(i,&t);i++) out("%-5d %-14s %-9s %-10lu %lu\n",t.pid,t.name,t.state==2?"running":"ready",t.ticks,t.counter);
+    outc(C_DIM,"(kernel threads only, ring 0, 1 CPU; userspace/ring 3 is not implemented)  context switches: %lu\n",g_sched_switches); return 0; }
+static int c_procspawn(int ac,char **av){ (void)ac;(void)av; int id=sched_spawn("worker",worker_fn,0);
+    if(id<0){ outc(C_ERR,"cannot spawn: no free slot or memory\n"); return 1; } out("spawned kernel thread pid %d (busy counter loop, preempted by the timer)\n",id); return 0; }
+static int c_prockill(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: process kill <pid>\n"); return 1; }
+    int pid=0; for(const char*p=av[1];*p;p++){ if(*p<'0'||*p>'9'){ outc(C_ERR,"bad pid\n"); return 1; } pid=pid*10+(*p-'0'); }
+    if(sched_kill(pid)){ outc(C_ERR,"cannot kill %s\n",pid==0?"pid 0 (kernel)":"- no such thread"); return 1; } out("killed pid %d\n",pid); return 0; }
+static int c_procinfo(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: process info <pid>\n"); return 1; } int pid=0; for(const char*p=av[1];*p;p++) pid=pid*10+(*p-'0');
+    thread_info_t t; for(int i=0;sched_info(i,&t);i++) if(t.pid==pid){ out("PID %d  %s  kernel thread  state %s  cpu ticks %lu  counter %lu\n",t.pid,t.name,t.state==2?"running":"ready",t.ticks,t.counter); return 0; }
+    outc(C_ERR,"no such process: %s\n",av[1]); return 1; }
 static int c_meminfo(int ac,char **av){ (void)ac;(void)av;
     out("Physical (usable) : %lu MiB\n",g_boot.mem_usable>>20);
     out("  PMM frames     : %lu total, %lu free (4 KiB each)\n",pmm_total_pages(),pmm_free_pages());
@@ -188,7 +195,8 @@ static const cmd_t cmds[] = {
  {"system shutdown",c_sysshutdown,"system shutdown","Power off (QEMU/VirtualBox ports)"},
  {"system log",c_syslog,"system log","Show kernel log"},
  {"process list",c_proclist,"process list","List processes"},
- {"process kill",c_prockill,"process kill <pid>","[not implemented]"},
+ {"process spawn",c_procspawn,"process spawn","Start a demo kernel thread"},
+ {"process kill",c_prockill,"process kill <pid>","Kill a kernel thread"},
  {"process info",c_procinfo,"process info <pid>","Process details"},
  {"memory info",c_meminfo,"memory info","Physical memory and heap"},
  {"disk list",c_disklist,"disk list","List SATA disks (AHCI)"},

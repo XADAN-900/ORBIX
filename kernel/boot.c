@@ -54,7 +54,7 @@ void kmain(void){
     heap_init();                       kprintf("[mem] heap: %lu KiB\n", heap_size()>>10);
     gfx_init();
     splash("Memory manager ready");
-    timer_init(100);                   splash("System timer (PIT 100 Hz)");
+    timer_init(100); sched_init();                   splash("System timer (PIT 100 Hz)");
     fs_init();                         splash("RAM filesystem");
     kbd_init();                        splash("Keyboard driver");
     mouse_init();                      splash("Pointer driver");

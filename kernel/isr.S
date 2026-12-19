@@ -100,6 +100,33 @@ isr_common:
     add $16, %rsp
     iretq
 
+.section .text
+.global switch_to
+switch_to:                      # rdi = &old->rsp, rsi = new rsp
+    push %rbx
+    push %rbp
+    push %r12
+    push %r13
+    push %r14
+    push %r15
+    mov %rsp, (%rdi)
+    mov %rsi, %rsp
+    pop %r15
+    pop %r14
+    pop %r13
+    pop %r12
+    pop %rbp
+    pop %rbx
+    ret
+.global thread_start
+thread_start:                   # r12 = entry, r13 = arg
+    sti
+    mov %r13, %rdi
+    call *%r12
+    call sched_exit
+1:  hlt
+    jmp 1b
+
 .section .rodata
 .global isr_table
 isr_table:

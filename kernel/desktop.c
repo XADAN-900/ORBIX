@@ -59,7 +59,7 @@ static void draw_topbar(void){
     gfx_logo(15,14,22); gfx_text(36,6,"ORBIS",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
     ksnprintf(b,sizeof b,"v%s",ORBIS_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
-    gfx_text(W-16-(int)strlen(b)*8-24-23*8,6,"Ctrl+Alt+T/F/E/C/S/M/H/D/N",dm,1);
+    gfx_text(W-16-(int)strlen(b)*8-24-27*8,6,"Ctrl+Alt+T/F/E/C/S/M/H/D/N",dm,1);
 }
 
 static bool inside(win_t *w,int x,int y){ return w->open && x>=w->x&&x<w->x+w->w&&y>=w->y&&y<w->y+w->h; }

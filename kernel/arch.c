@@ -98,6 +98,7 @@ void isr_handler(frame_t *f){
     if(irq_handlers[irq]) irq_handlers[irq]();
     if(irq >= 8) outb(0xA0,0x20);
     outb(0x20,0x20);
+    if(irq==0) sched_tick();
 }
 
 void cpu_vendor(char *out){

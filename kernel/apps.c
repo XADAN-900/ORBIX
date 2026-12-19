@@ -196,7 +196,7 @@ static void mon_draw(win_t *w){
     ksnprintf(b,sizeof b,"%lu / %lu KiB",heap_used()>>10,heap_size()>>10); gfx_text(x,y,"Heap",p.dim,1); gfx_text(x+72,y,b,p.text,1); bar(x,y+22,w->w-36,8,heap_used(),heap_size(),RGB(125,200,255)); y+=48;
     uint64_t s=timer_ticks()/timer_hz(); ksnprintf(b,sizeof b,"%luh %02lum %02lus",s/3600,(s/60)%60,s%60); gfx_text(x,y,"Uptime",p.dim,1); gfx_text(x+72,y,b,p.text,1); y+=24;
     ksnprintf(b,sizeof b,"%ux%u  %u fps",gfx_w(),gfx_h(),g_fps); gfx_text(x,y,"Display",p.dim,1); gfx_text(x+72,y,b,p.text,1); y+=24;
-    gfx_text(x,y,"Tasks",p.dim,1); gfx_text(x+72,y,"1 (kernel). Scheduler: not implemented",p.text,1); y+=24;
+    gfx_text(x,y,"Tasks",p.dim,1); { char tb[48]; ksnprintf(tb,sizeof tb,"%d kernel thread(s), preemptive (no userspace)",sched_count()); gfx_text(x+72,y,tb,p.text,1); } if(0) gfx_text(x+72,y,"kernel threads, round-robin (no userspace)",p.text,1); y+=24;
     ksnprintf(b,sizeof b,"%d SATA disk(s), read-only",disk_count()); gfx_text(x,y,"Disks",p.dim,1); gfx_text(x+72,y,b,RGB(224,160,40),1);
 }
 
