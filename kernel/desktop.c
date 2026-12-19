@@ -1,5 +1,5 @@
-#include "orbis.h"
-/* ORBIS Desktop: pencere yoneticisi, ust cubuk, dock, kisayollar. Uygulamalar apps.c'de. */
+#include "orbix.h"
+/* ORBIX Desktop: pencere yoneticisi, ust cubuk, dock, kisayollar. Uygulamalar apps.c'de. */
 #define TITLE_H 30
 int g_focus = -1; uint32_t g_fps;
 static int zorder[NWIN] = { W_DISK, W_NET, W_INST, W_HW, W_MON, W_SETS, W_CALC, W_EDIT, W_FILES, W_TERM };
@@ -56,9 +56,9 @@ static void draw_dock(void){
 static void draw_topbar(void){
     int W=gfx_w(); uint32_t tx=g_theme?RGB(28,32,48):RGB(230,234,245), dm=g_theme?RGB(100,108,135):RGB(134,142,172);
     gfx_fill_alpha(0,0,W,28,g_theme?RGB(240,242,250):RGB(8,10,18),g_theme?200:170);
-    gfx_logo(15,14,22); gfx_text(36,6,"ORBIS",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
+    gfx_logo(15,14,22); gfx_text(36,6,"ORBIX",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
-    ksnprintf(b,sizeof b,"v%s",ORBIS_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
+    ksnprintf(b,sizeof b,"v%s",ORBIX_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
     gfx_text(W-16-(int)strlen(b)*8-24-27*8,6,"Ctrl+Alt+T/F/E/C/S/M/H/D/N",dm,1);
 }
 
@@ -109,11 +109,11 @@ void desktop_run(void){
     }
 }
 
-/* Recovery Mode: ayni ORBIS Terminal + Shell, tam ekran, tanilama ile baslar. */
+/* Recovery Mode: ayni ORBIX Terminal + Shell, tam ekran, tanilama ile baslar. */
 void desktop_recovery(void){
     int W=gfx_w(),H=gfx_h(); gfx_wallpaper_build();
     int cols=(W-32)/8, rows=(H-28-48)/16; term_t *term=term_create(cols,rows);
-    term_color(term,RGB(224,160,40)); term_puts(term,"ORBIS RECOVERY MODE\n"); term_color(term,0);
+    term_color(term,RGB(224,160,40)); term_puts(term,"ORBIX RECOVERY MODE\n"); term_color(term,0);
     term_puts(term,"Running self-checks...\n");
     void *p=kmalloc(4096); bool heap_ok=p!=0; kfree(p);
     term_printf(term,"  [%s] heap allocator\n", heap_ok?" ok ":"FAIL");
@@ -129,7 +129,7 @@ void desktop_recovery(void){
         uint64_t t=timer_ticks(), id=t/20;
         if(dirty||id!=last){ last=id; dirty=false;
             gfx_wallpaper_blit(); gfx_fill(0,0,W,28,RGB(40,30,10)); gfx_logo(15,14,22);
-            gfx_text(36,6,"ORBIS Recovery Mode",RGB(240,200,110),1);
+            gfx_text(36,6,"ORBIX Recovery Mode",RGB(240,200,110),1);
             gfx_fill(0,28,W,H-28,g_theme?RGB(248,249,252):RGB(13,16,27)); term_draw(term,16,36,true); gfx_flip();
         } else hlt();
     }

@@ -1,4 +1,7 @@
 # Changelog
+## 0.0.1 (installer)
+- feat: UEFI installer (MBR + FAT32 ESP + Limine + kernel), install_test.py, CI adımı
+
 ## 0.0.1 (ORBFS)
 - feat: AHCI WRITE DMA EXT, ORBFS v1 (format/mount/save/load/remove), kalıcılık testi
 
@@ -23,9 +26,9 @@
 ## 0.0.1 "Genesis"
 - feat: ilk kernel başlangıcı (Limine, higher-half, GDT/IDT/TSS)
 - feat: bellek yöneticisi (PMM + heap)
-- feat: framebuffer grafikleri ve ORBIS logosu
+- feat: framebuffer grafikleri ve ORBIX logosu
 - feat: PS/2 klavye/fare, PIT, RTC
-- feat: ORBIS Terminal + Shell (geçmiş, tamamlama, pipe, yönlendirme)
-- feat: ORBIS Desktop (dock, pencereler, tema), System Monitor
+- feat: ORBIX Terminal + Shell (geçmiş, tamamlama, pipe, yönlendirme)
+- feat: ORBIX Desktop (dock, pencereler, tema), System Monitor
 - feat: Live Mode ve Recovery Mode
 - build: GitHub Actions ile otomatik ISO derleme ve QEMU boot testi

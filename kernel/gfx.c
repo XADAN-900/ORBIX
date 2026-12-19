@@ -1,4 +1,4 @@
-#include "orbis.h"
+#include "orbix.h"
 
 static uint32_t W, H, P;                 /* P: piksel cinsinden pitch */
 static uint32_t *fbmem, *bb, *wall, *tgt;
@@ -75,9 +75,9 @@ void gfx_ring(int cx,int cy,int r,int thick,uint32_t c1,uint32_t c2){ ring_ex(cx
 void gfx_char(int x,int y,char ch,uint32_t fg,int sc){
     int c = (uint8_t)ch & 127;
     if(sc>=2){
-        for(int r=0;r<32;r++) for(int b=0;b<16;b++){ int a=orbis_font_big[c][r][b]; if(a) pxa(x+b,y+r,fg,a+(a>>7)); }
+        for(int r=0;r<32;r++) for(int b=0;b<16;b++){ int a=orbix_font_big[c][r][b]; if(a) pxa(x+b,y+r,fg,a+(a>>7)); }
     } else {
-        for(int r=0;r<16;r++) for(int b=0;b<8;b++){ int a=orbis_font_a[c][r][b]; if(a) pxa(x+b,y+r,fg,a+(a>>7)); }
+        for(int r=0;r<16;r++) for(int b=0;b<8;b++){ int a=orbix_font_a[c][r][b]; if(a) pxa(x+b,y+r,fg,a+(a>>7)); }
     }
 }
 void gfx_text(int x,int y,const char *str,uint32_t fg,int s){
@@ -87,7 +87,7 @@ void gfx_text_c(int cx,int y,const char *str,uint32_t fg,int s){
     gfx_text(cx - (int)strlen(str)*4*(s>=2?2:1), y, str, fg, s);
 }
 
-/* ORBIS logosu: acik gradyan halka + cekirdek + boslukta uydu. size = kare kenar uzunlugu. */
+/* ORBIX logosu: acik gradyan halka + cekirdek + boslukta uydu. size = kare kenar uzunlugu. */
 #define LOGO_A RGB(125,249,255)
 #define LOGO_B RGB(108,92,231)
 void gfx_logo(int cx,int cy,int size){

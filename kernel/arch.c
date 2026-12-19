@@ -1,4 +1,4 @@
-#include "orbis.h"
+#include "orbix.h"
 
 /* ---------------- GDT + TSS ---------------- */
 struct gdt_entry { uint16_t lim, base0; uint8_t base1, access, gran, base2; } __attribute__((packed));
@@ -65,17 +65,17 @@ void irq_register(int irq, irq_fn fn){ irq_handlers[irq]=fn; pic_unmask(irq); }
 static void raw_text(int x,int y,const char *s,uint32_t c){
     if(!g_boot.fb) return;
     for(;*s;s++,x+=8)
-        for(int r=0;r<16;r++) for(int b=0;b<8;b++) if(orbis_font_a[(uint8_t)*s & 127][r][b] > 100){
+        for(int r=0;r<16;r++) for(int b=0;b<8;b++) if(orbix_font_a[(uint8_t)*s & 127][r][b] > 100){
             uint32_t *p = (uint32_t*)((uint8_t*)g_boot.fb + (size_t)(y+r)*g_boot.fb_pitch) + x+b; *p=c; }
 }
 void panic(const char *fmt,...){
     cli();
     char b[256]; va_list ap; va_start(ap,fmt); kvsnprintf(b,sizeof b,fmt,ap); va_end(ap);
-    kprintf("\n*** ORBIS KERNEL PANIC ***\n%s\n", b);
+    kprintf("\n*** ORBIX KERNEL PANIC ***\n%s\n", b);
     if(g_boot.fb){
         for(uint32_t y=0;y<g_boot.fb_h;y++){ uint32_t *row=(uint32_t*)((uint8_t*)g_boot.fb+(size_t)y*g_boot.fb_pitch);
             for(uint32_t x=0;x<g_boot.fb_w;x++) row[x]=RGB(60,10,20); }
-        raw_text(32,32,"ORBIS KERNEL PANIC",RGB(255,255,255));
+        raw_text(32,32,"ORBIX KERNEL PANIC",RGB(255,255,255));
         raw_text(32,64,b,RGB(255,200,200));
         raw_text(32,96,"Sistem durduruldu. Yeniden baslatmak icin makineyi resetleyin.",RGB(255,200,200));
     }

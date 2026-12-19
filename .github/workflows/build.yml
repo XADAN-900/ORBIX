@@ -18,31 +18,33 @@ jobs:
         run: make iso LIMINE="$RUNNER_TEMP/limine" 2>&1 | tee build/build.log
       - name: ISO bütünlük kontrolü
         run: |
-          test -s build/orbis-x86_64.iso
-          xorriso -indev build/orbis-x86_64.iso -find / -name orbis.elf -exec lsdir 2>&1 | tail -3 || true
-          xorriso -indev build/orbis-x86_64.iso -ls /boot/limine /EFI/BOOT | grep -E "limine.conf|limine-bios.sys|BOOTX64.EFI"
-          sha256sum build/orbis-x86_64.iso | tee build/SHA256SUMS.txt
+          test -s build/orbix-x86_64.iso
+          xorriso -indev build/orbix-x86_64.iso -find / -name orbix.elf -exec lsdir 2>&1 | tail -3 || true
+          xorriso -indev build/orbix-x86_64.iso -ls /boot/limine /EFI/BOOT | grep -E "limine.conf|limine-bios.sys|BOOTX64.EFI"
+          sha256sum build/orbix-x86_64.iso | tee build/SHA256SUMS.txt
       - name: QEMU boot testi (BIOS, Live)
-        run: python3 tools/qemu_test.py build/orbis-x86_64.iso
+        run: python3 tools/qemu_test.py build/orbix-x86_64.iso
       - name: QEMU boot testi (UEFI, Live)
-        run: python3 tools/qemu_test.py build/orbis-x86_64.iso --uefi
+        run: python3 tools/qemu_test.py build/orbix-x86_64.iso --uefi
       - name: QEMU boot testi (BIOS, Recovery)
-        run: python3 tools/qemu_test.py build/orbis-x86_64.iso --recovery
+        run: python3 tools/qemu_test.py build/orbix-x86_64.iso --recovery
       - name: QEMU boot testi (UEFI, Recovery)
-        run: python3 tools/qemu_test.py build/orbis-x86_64.iso --uefi --recovery
+        run: python3 tools/qemu_test.py build/orbix-x86_64.iso --uefi --recovery
+      - name: Installer testi (UEFI, diske kur ve ISO'suz aç)
+        run: python3 tools/install_test.py build/orbix-x86_64.iso
       - name: ISO yükle (yalnızca başarılı derlemede)
         uses: actions/upload-artifact@v4
         with:
-          name: ORBIS-x86_64-ISO
+          name: ORBIX-x86_64-ISO
           path: |
-            build/orbis-x86_64.iso
+            build/orbix-x86_64.iso
             build/SHA256SUMS.txt
           if-no-files-found: error
       - name: Günlükleri ve ekran görüntülerini sakla
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ORBIS-build-logs
+          name: ORBIX-build-logs
           path: |
             build/build.log
             build/serial-*.log

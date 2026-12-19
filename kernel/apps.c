@@ -1,5 +1,5 @@
-#include "orbis.h"
-/* ORBIS yerel uygulamalari (su an kernel icinde, pencere sistemine kayitli). Userspace gelince tasinacak. */
+#include "orbix.h"
+/* ORBIX yerel uygulamalari (su an kernel icinde, pencere sistemine kayitli). Userspace gelince tasinacak. */
 win_t g_win[NWIN];
 int g_mx, g_my;
 static term_t *term;
@@ -173,7 +173,7 @@ static void sets_draw(win_t *w){
     gfx_text(x,y+6,"Wallpaper",p.text,1); const char *wn[3]={"Orbit","Aurora","Graphite"};
     for(int i=0;i<3;i++) ui_button(x+130+i*98,y,90,28,wn[i],g_wall==i); y+=56;
     gfx_text(x,y,"System",p.accent,2); y+=44;
-    char b[96]; ksnprintf(b,sizeof b,"ORBIS %s \"%s\"  (%s)",ORBIS_VERSION,ORBIS_CODENAME,g_boot.mode?"Recovery":"Live"); gfx_text(x,y,b,p.text,1); y+=24;
+    char b[96]; ksnprintf(b,sizeof b,"ORBIX %s \"%s\"  (%s)",ORBIX_VERSION,ORBIX_CODENAME,g_boot.mode?"Recovery":"Live"); gfx_text(x,y,b,p.text,1); y+=24;
     ksnprintf(b,sizeof b,"Display %ux%u   Language: English   Keyboard: US",gfx_w(),gfx_h()); gfx_text(x,y,b,p.text,1); y+=24;
     ksnprintf(b,sizeof b,"%d PCI devices detected   Persistent settings: not implemented",pci_count()); gfx_text(x,y,b,p.dim,1);
 }
@@ -245,12 +245,11 @@ static void net_draw(win_t *w){
     gfx_text(x,y,"Not implemented: DHCP, DNS, UDP, TCP, TLS, Wi-Fi.",RGB(224,160,40),1);
 }
 
-/* ===================== Install ORBIS (durum penceresi) ===================== */
+/* ===================== Install ORBIX (durum penceresi) ===================== */
 static void inst_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
-    gfx_logo(x+34,y+34,84); gfx_text(x+90,y+2,"Install ORBIS",p.text,2); gfx_text(x+90,y+44,"Status: not available yet",RGB(224,160,40),1); y+=92;
-    const char *l[]={"The graphical installer needs these parts first:","","  [~] storage driver (AHCI read-only done; NVMe, write: no)","  [ ] ORBFS on-disk filesystem + partitioning",
-        "  [ ] bootloader installer (Limine, UEFI)","  [x] kernel, framebuffer, input, PCI scan, ramfs","","Your disks are never touched in Live Mode.","Planned for v0.6.0 (see ROADMAP.md)."};
+    gfx_logo(x+34,y+34,84); gfx_text(x+90,y+2,"Install ORBIX",p.text,2); gfx_text(x+90,y+44,"Status: terminal only (UEFI)",RGB(224,160,40),1); y+=92;
+    const char *l[]={"Installs to a SATA disk (UEFI boot only):","","  install <disk> --yes      (in the ORBIX Terminal)","  see 'disk list' for disk numbers","","[x] MBR + FAT32 ESP + Limine + kernel written","[ ] graphical installer, BIOS boot, partitioning choices","This ERASES the chosen disk. Persistent ORBFS is separate.","Settings and files are not kept across reboots yet."};
     for(int i=0;i<9;i++){ gfx_text(x,y,l[i],i>=7?p.dim:p.text,1); y+=20; }
 }
 
@@ -258,7 +257,7 @@ void apps_init(void){ f_cur=0; c_clear(); }
 void apps_place(int W,int H){
     int cols=W>=1600?112:96, rows=H>=1000?34:30; if(W<1000) cols=(W-60)/8; if(H<700) rows=(H-180)/16;
     term=term_create(cols,rows); shell_init(term);
-    g_win[W_TERM]=(win_t){ 50,60,cols*8+16,rows*16+TH+14,"ORBIS Terminal",true,term_win_draw,term_win_key,0 };
+    g_win[W_TERM]=(win_t){ 50,60,cols*8+16,rows*16+TH+14,"ORBIX Terminal",true,term_win_draw,term_win_key,0 };
     g_win[W_FILES]=(win_t){ W/2-310,100,620,440,"Files",false,files_draw,files_key,files_click };
     g_win[W_EDIT]=(win_t){ W/2-330,120,660,460,"Text Editor",false,editor_draw,editor_key,0 };
     g_win[W_CALC]=(win_t){ W-380,90,300,440,"Calculator",false,calc_draw,calc_key,calc_click };
@@ -267,5 +266,5 @@ void apps_place(int W,int H){
     g_win[W_HW]=(win_t){ W/2-360,70,720,500,"Hardware Info",false,hw_draw,0,0 };
     g_win[W_DISK]=(win_t){ W/2-250,130,500,330,"Disk Utility",false,disk_draw,0,0 };
     g_win[W_NET]=(win_t){ W/2-260,140,520,320,"Network",false,net_draw,0,0 };
-    g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIS",false,inst_draw,0,0 };
+    g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIX",false,inst_draw,0,0 };
 }

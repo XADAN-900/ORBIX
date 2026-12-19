@@ -1,5 +1,5 @@
-#include "orbis.h"
-/* ORBIS Shell: yerel komut yorumlayici. Bash/PowerShell degildir: "<isim> <eylem> [argumanlar]" bicimi. */
+#include "orbix.h"
+/* ORBIX Shell: yerel komut yorumlayici. Bash/PowerShell degildir: "<isim> <eylem> [argumanlar]" bicimi. */
 void term_get_cursor(term_t *t,int *x,int *y,int *sc);
 void term_set_cursor(term_t *t,int x,int y);
 int  term_cols(term_t *t);
@@ -38,11 +38,11 @@ static const cmd_t cmds[];
 /* ---------- genel ---------- */
 static int c_help(int ac,char **av);
 static int c_clear(int ac,char **av){ (void)ac;(void)av; term_clear(T); return 0; }
-static int c_version(int ac,char **av){ (void)ac;(void)av; out("ORBIS %s \"%s\"  (x86_64, build %s %s)\n",ORBIS_VERSION,ORBIS_CODENAME,__DATE__,__TIME__); return 0; }
+static int c_version(int ac,char **av){ (void)ac;(void)av; out("ORBIX %s \"%s\"  (x86_64, build %s %s)\n",ORBIX_VERSION,ORBIX_CODENAME,__DATE__,__TIME__); return 0; }
 static int c_about(int ac,char **av){ (void)ac;(void)av;
-    outc(C_ACC,"ORBIS"); out(" - ground-up 64-bit operating system.\n");
+    outc(C_ACC,"ORBIX"); out(" - ground-up 64-bit operating system.\n");
     out("Kernel, shell, terminal, filesystem and desktop are written from scratch in C and x86_64 assembly.\n");
-    out("Bootloader: Limine. Status: early development (v%s). Unfinished subsystems say so openly.\n",ORBIS_VERSION); return 0; }
+    out("Bootloader: Limine. Status: early development (v%s). Unfinished subsystems say so openly.\n",ORBIX_VERSION); return 0; }
 static int c_exit(int ac,char **av){ (void)ac;(void)av;
     if(g_boot.mode==MODE_RECOVERY){ outc(C_WARN,"Recovery terminal cannot be closed. Use: system reboot\n"); return 1; }
     exit_req=true; return 0; }
@@ -60,7 +60,7 @@ static int c_theme(int ac,char **av){
 /* ---------- system ---------- */
 static const char *mode_name(void){ return g_boot.mode==MODE_RECOVERY?"Recovery Mode":"Live Mode"; }
 static int c_sysinfo(int ac,char **av){ (void)ac;(void)av; char v[16],b[64],up[32]; cpu_vendor(v); cpu_brand(b); fmt_up(up,sizeof up);
-    outc(C_ACC,"ORBIS %s \"%s\"\n",ORBIS_VERSION,ORBIS_CODENAME);
+    outc(C_ACC,"ORBIX %s \"%s\"\n",ORBIX_VERSION,ORBIX_CODENAME);
     out("  Mode        : %s\n",mode_name());
     out("  CPU         : %s (%s)\n",b,v);
     out("  Memory      : %lu MiB total, %lu MiB usable, %lu MiB free\n",g_boot.mem_total>>20,g_boot.mem_usable>>20,(pmm_free_pages()*4096)>>20);
@@ -96,6 +96,9 @@ static int c_orbfs(int ac,char **av){ bool o; const char *sub=ac>1?av[1]:"";
         kfree(b); kprintf("[orbfs] loaded %s %lu bytes\n",av[2],(unsigned long)sz); out("loaded %s (%lu bytes)\n",dst,(unsigned long)sz); return 0; }
     if(!strcmp(sub,"remove")){ if(ac<3){ outc(C_ERR,"usage: orbfs remove <name>\n"); return 1; } if(orbfs_remove(av[2])){ outc(C_ERR,"no such file\n"); return 1; } out("removed\n"); return 0; }
     outc(C_ERR,"usage: orbfs format|mount|list|save|load|remove\n"); return 1; }
+static int c_install(int ac,char **av){ bool o; if(ac<3||strcmp(av[2],"--yes")){ outc(C_ERR,"usage: install <disk> --yes\nThis ERASES the whole disk (MBR + 128 MiB EFI System Partition) and makes it UEFI-bootable.\n"); return 1; }
+    int d=(int)parse_u64(av[1],&o); out("installing ORBIX to disk %d ...\n",d); int r=install_to_disk(d);
+    if(r){ outc(C_ERR,"install failed (%d)\n",r); return 1; } out("done. Remove the ISO and boot this disk with UEFI. (no BIOS boot, no ORBFS on this disk)\n"); return 0; }
 /* ---------- process / memory / disk ---------- */
 static void worker_fn(void *arg){ (void)arg; extern uint64_t *sched_my_counter(void); volatile uint64_t *c=sched_my_counter();
     kprintf("[sched] worker alive\n"); for(;;){ (*c)++; } }
@@ -185,7 +188,7 @@ static int c_netping(int ac,char **av){ uint32_t ip; if(ac<3||!net_parse_ip(av[2
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
     net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
 static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package manager (OPM)","Needs userspace + filesystem on disk (planned v0.0.9)."); return 1; }
-static int n_svc(int ac,char **av){ (void)ac;(void)av; not_impl("service control","orbis-init does not exist yet; kernel services cannot be stopped."); return 1; }
+static int n_svc(int ac,char **av){ (void)ac;(void)av; not_impl("service control","orbix-init does not exist yet; kernel services cannot be stopped."); return 1; }
 static int c_svclist(int ac,char **av){ (void)ac;(void)av; out("%-12s %-9s %s\n","SERVICE","STATE","TYPE");
     const char *s[][3]={{"timer-pit","running","kernel driver"},{"keyboard","running","kernel driver (PS/2)"},{"mouse","running","kernel driver (PS/2)"},
       {"serial-com1","running","kernel driver"},{"ramfs","running","kernel fs"},{"desktop","running","kernel-mode GUI"}};
@@ -197,8 +200,8 @@ static int c_svcstatus(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: service s
 static const cmd_t cmds[] = {
  {"help",c_help,"help [command]","Show commands"},
  {"clear",c_clear,"clear","Clear the terminal"},
- {"version",c_version,"version","Show ORBIS version"},
- {"about",c_about,"about","About ORBIS"},
+ {"version",c_version,"version","Show ORBIX version"},
+ {"about",c_about,"about","About ORBIX"},
  {"exit",c_exit,"exit","Close this terminal window"},
  {"echo",c_echo,"echo <text>","Print text"},
  {"uptime",c_uptime,"uptime","Time since boot"},
@@ -215,6 +218,7 @@ static const cmd_t cmds[] = {
  {"process kill",c_prockill,"process kill <pid>","Kill a kernel thread"},
  {"process info",c_procinfo,"process info <pid>","Process details"},
  {"memory info",c_meminfo,"memory info","Physical memory and heap"},
+ {"install",c_install,"install <disk> --yes","Install ORBIX to a SATA disk (UEFI)"},
  {"orbfs",c_orbfs,"orbfs format|mount|list|save|load|remove","Persistent ORBFS on a SATA disk"},
  {"disk list",c_disklist,"disk list","List SATA disks (AHCI)"},
  {"disk read",c_diskread,"disk read <disk> <lba>","Hexdump one sector (read-only)"},
@@ -252,7 +256,7 @@ static int c_help(int ac,char **av){
     if(ac>1){ char k[64]=""; for(int i=1;i<ac;i++){ if(i>1) strcat_(k,sizeof k," "); strcat_(k,sizeof k,av[i]); }
         for(int i=0;i<NCMD;i++) if(!strcmp(cmds[i].name,k)){ outc(C_ACC,"%s\n",cmds[i].usage); out("  %s\n",cmds[i].desc); return 0; }
         outc(C_ERR,"no help for '%s'\n",k); return 1; }
-    outc(C_ACC,"ORBIS Shell - commands (type 'help <command>' for details)\n");
+    outc(C_ACC,"ORBIX Shell - commands (type 'help <command>' for details)\n");
     const char *last=""; char lastn[16]="";
     for(int i=0;i<NCMD;i++){ const char *sp=cmds[i].name; int l=0; while(sp[l]&&sp[l]!=' ') l++;
         if(strncmp(lastn,sp,l)||lastn[l]){ out("\n"); ksnprintf(lastn,sizeof lastn,"%.*s",l,sp); if(strchr_(sp,' ')) outc(C_DIM,"%s:",lastn); else outc(C_DIM,"general:"); }
@@ -311,7 +315,7 @@ static void execute(char *s){
 static int sc_seen, last_len;
 static void prompt(void){
     char p[160]; fs_path(cwd,p,sizeof p); bool rec=g_boot.mode==MODE_RECOVERY;
-    term_color(T,rec?C_WARN:C_OK); term_puts(T,rec?"recovery@orbis":"live@orbis"); term_color(T,C_DIM); term_puts(T,":");
+    term_color(T,rec?C_WARN:C_OK); term_puts(T,rec?"recovery@orbix":"live@orbix"); term_color(T,C_DIM); term_puts(T,":");
     term_color(T,C_ACC); term_puts(T,p); term_color(T,C_DIM); term_puts(T,rec?"# ":"$ "); term_color(T,0);
     int c; term_get_cursor(T,&sx,&sy,&c); sc_seen=c; last_len=0;
 }
@@ -363,8 +367,8 @@ static void complete(void){
 
 void shell_init(term_t *t){
     T=t; cwd=0; exit_req=false; len=pos=0; line[0]=0;
-    term_color(T,C_ACC); term_puts(T,"ORBIS Terminal"); term_color(T,C_DIM);
-    term_printf(T,"  v%s \"%s\"  -  %s\n",ORBIS_VERSION,ORBIS_CODENAME,mode_name()); term_color(T,0);
+    term_color(T,C_ACC); term_puts(T,"ORBIX Terminal"); term_color(T,C_DIM);
+    term_printf(T,"  v%s \"%s\"  -  %s\n",ORBIX_VERSION,ORBIX_CODENAME,mode_name()); term_color(T,0);
     term_puts(T,"Type 'help' for commands. Unimplemented features say so instead of pretending.\n\n");
     prompt();
 }

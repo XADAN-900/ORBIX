@@ -1,4 +1,4 @@
-#include "orbis.h"
+#include "orbix.h"
 /* PCI yapilandirma uzayi taramasi (mekanizma #1, 0xCF8/0xCFC). Yalnizca algilar; surucu yukleme yok. */
 static pci_dev_t devs[64]; static int ndev;
 static inline void outl(uint16_t p,uint32_t v){ __asm__ volatile("outl %0,%1"::"a"(v),"Nd"(p)); }

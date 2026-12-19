@@ -1,12 +1,12 @@
-/* ORBIS ortak kernel basligi */
+/* ORBIX ortak kernel basligi */
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdarg.h>
 
-#define ORBIS_VERSION "0.0.1"
-#define ORBIS_CODENAME "Genesis"
+#define ORBIX_VERSION "0.0.1"
+#define ORBIX_CODENAME "Genesis"
 
 /* ---- port G/C ---- */
 static inline void outb(uint16_t p, uint8_t v){ __asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p)); }
@@ -116,8 +116,8 @@ uint32_t gfx_mix(uint32_t a,uint32_t b,int t256);
 void gfx_cursor(int x,int y);
 void gfx_wallpaper_build(void);
 void gfx_wallpaper_blit(void);
-extern const uint8_t orbis_font_a[128][16][8];
-extern const uint8_t orbis_font_big[128][32][16];
+extern const uint8_t orbix_font_a[128][16][8];
+extern const uint8_t orbix_font_big[128][32][16];
 void gfx_wallpaper_style(int style);
 extern int g_wall;
 
@@ -182,6 +182,7 @@ typedef struct { char model[41]; uint64_t sectors; int port; } disk_t;
 void ahci_init(void); int disk_count(void); const disk_t *disk_get(int i);
 int disk_read(int disk,uint64_t lba,uint32_t count,void *buf);
 int disk_write(int disk,uint64_t lba,uint32_t count,const void *buf);
+int install_to_disk(int disk);   /* UEFI: MBR + FAT32 ESP + Limine + kernel */
 /* ---- ORBFS (duz, tek dizinli, diske kalici; alt dizin ve bosluk geri kazanimi yok) ---- */
 #define ORBFS_MAXF 64
 typedef struct { char name[32]; uint32_t start, size; uint8_t pad[24]; } orbfs_ent_t;

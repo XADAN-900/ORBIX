@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ORBIS font uretici: DejaVu Sans Mono -> kenar yumusatmali (8-bit alfa) atlaslar.
+"""ORBIX font uretici: DejaVu Sans Mono -> kenar yumusatmali (8-bit alfa) atlaslar.
 kucuk: 8x16 hucre, buyuk: 16x32 hucre."""
 from PIL import Image, ImageDraw, ImageFont
 import sys
@@ -17,5 +17,5 @@ def atlas(name, size, w, h, base):
     out.append("};")
     return "\n".join(out)
 src = ["/* otomatik uretildi: tools/genfont.py */", "#include <stdint.h>",
-       atlas("orbis_font_a", 13, 8, 16, 12), atlas("orbis_font_big", 26, 16, 32, 24)]
+       atlas("orbix_font_a", 13, 8, 16, 12), atlas("orbix_font_big", 26, 16, 32, 24)]
 open(sys.argv[1], "w").write("\n".join(src) + "\n")

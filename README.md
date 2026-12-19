@@ -1,8 +1,8 @@
-<p align="center"><img src="assets/orbis-logo.png" width="120" alt="ORBIS"></p>
+<p align="center"><img src="assets/orbix-logo.png" width="120" alt="ORBIX"></p>
 
-# ORBIS
+# ORBIX
 
-> ORBIS is an independent 64-bit operating system built from the ground up, featuring a custom kernel, native terminal, package manager, live environment and graphical desktop.
+> ORBIX is an independent 64-bit operating system built from the ground up, featuring a custom kernel, native terminal, package manager, live environment and graphical desktop.
 
 **Durum: v0.0.1 "Genesis" — erken geliştirme.** Bu belge neyin çalıştığını ve neyin çalışmadığını açıkça belirtir.
 
@@ -15,10 +15,10 @@
 | Fiziksel bellek yöneticisi (bitmap) + kernel heap | ✅ |
 | Seri port günlüğü, kernel log, panic ekranı | ✅ |
 | PS/2 klavye ve fare, RTC | ✅ |
-| Framebuffer grafik katmanı, ORBIS logosu | ✅ |
-| **ORBIS Terminal + ORBIS Shell** (tek terminal; Live ve Recovery'de aynı) | ✅ geçmiş, Tab tamamlama, sözdizimi renklendirme, `\|` (`find`,`count`), `>` / `>>` |
+| Framebuffer grafik katmanı, ORBIX logosu | ✅ |
+| **ORBIX Terminal + ORBIX Shell** (tek terminal; Live ve Recovery'de aynı) | ✅ geçmiş, Tab tamamlama, sözdizimi renklendirme, `\|` (`find`,`count`), `>` / `>>` |
 | RAM dosya sistemi (dizinler, dosyalar) | ✅ geçici |
-| ORBIS Desktop: üst çubuk, dock, sürüklenebilir pencereler, koyu/açık tema | ✅ |
+| ORBIX Desktop: üst çubuk, dock, sürüklenebilir pencereler, koyu/açık tema | ✅ |
 | Uygulamalar: Terminal, **Files**, **Text Editor**, **Calculator**, **Settings**, System Monitor, **Hardware Info** (hepsi gerçek çalışır; şimdilik kernel içinde) | ✅ |
 | Kenar yumuşatmalı font, 1920x1080 | ✅ |
 | PCI bus taraması (cihaz listesi, `hardware pci`), CPU özellikleri | ✅ yalnızca algılama |
@@ -30,23 +30,24 @@
 * **Disk:** AHCI/SATA algılama (IDENTIFY) ve **salt-okunur** sektör okuma. `disk list`, `disk read <disk> <lba>`
 * **Scheduler:** çekirdek thread'leri, PIT ile preemptive round-robin, tek CPU. `process spawn/list/kill/info` (userspace/ring 3 yok)
 * **ORBFS v1:** SATA diske kalıcı, düz isim alanlı dosya sistemi (disk yazma dahil). `orbfs format <disk> --yes`, `mount`, `list`, `save`, `load`, `remove`. Alt dizin, journal ve silinen alanın geri kazanımı yok.
+* **Installer (UEFI):** `install <disk> --yes` SATA diske MBR + FAT32 ESP + Limine + çekirdek yazar; disk ISO'suz UEFI ile açılır (QEMU/OVMF'de test edildi). Grafik installer, BIOS boot ve bölümleme seçenekleri yok. Gerçek donanımda denenmedi.
 * Yeniden tasarlanmış logo (açık halka + uydu), kernel içinde çizilir.
 
 ## Henüz YOK (komutlar bunu açıkça söyler)
 
-Diske kurulum (Installer), ORBFS'ten açılış (boot), NVMe/USB sürücüleri, DHCP/DNS/UDP/TCP/TLS, Wi-Fi, OPM paket yöneticisi, userspace (ring 3), SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIS** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
+Grafik installer, BIOS ile diskten açılış, NVMe/USB sürücüleri, DHCP/DNS/UDP/TCP/TLS, Wi-Fi, OPM paket yöneticisi, userspace (ring 3), SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIX** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
 
 ## ISO indirme ve çalıştırma
 
-* GitHub → **Actions** → son başarılı `build` → Artifact **ORBIS-x86_64-ISO** → `orbis-x86_64.iso`
+* GitHub → **Actions** → son başarılı `build` → Artifact **ORBIX-x86_64-ISO** → `orbix-x86_64.iso`
 * Sürümler için **Releases** sayfası.
 
 ```sh
-qemu-system-x86_64 -m 512M -cdrom orbis-x86_64.iso -serial stdio
+qemu-system-x86_64 -m 512M -cdrom orbix-x86_64.iso -serial stdio
 ```
 VirtualBox: Type *Other/Unknown (64-bit)*, ≥256 MB RAM, ISO'yu optik sürücüye bağlayın. Gerçek donanım denenmedi.
 
-Boot menüsü: **Start ORBIS Live Mode** / **Recovery Mode**. İlk komutlar: `help`, `system info`, `system status`, `file list`.
+Boot menüsü: **Start ORBIX Live Mode** / **Recovery Mode**. İlk komutlar: `help`, `system info`, `system status`, `file list`.
 
 ## Derleme
 

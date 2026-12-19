@@ -1,4 +1,4 @@
-#include "orbis.h"
+#include "orbix.h"
 /* Intel e1000 (82540EM/82574L) surucusu + ARP, IPv4, ICMP echo. Polling tabanli, statik IP. DHCP/DNS/UDP/TCP yok. */
 #define NRX 32
 #define NTX 8

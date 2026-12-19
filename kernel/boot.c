@@ -1,5 +1,5 @@
 #include "limine.h"
-#include "orbis.h"
+#include "orbix.h"
 
 __attribute__((used, section(".limine_requests"))) static volatile LIMINE_BASE_REVISION(3)
 __attribute__((used, section(".limine_requests_start"))) static volatile LIMINE_REQUESTS_START_MARKER
@@ -8,9 +8,12 @@ __attribute__((used, section(".limine_requests"))) static volatile struct limine
 __attribute__((used, section(".limine_requests"))) static volatile struct limine_hhdm_request hhdm_req = { .id = LIMINE_HHDM_REQUEST, .revision = 0 };
 __attribute__((used, section(".limine_requests"))) static volatile struct limine_executable_file_request file_req = { .id = LIMINE_EXECUTABLE_FILE_REQUEST, .revision = 0 };
 __attribute__((used, section(".limine_requests"))) static volatile struct limine_bootloader_info_request bl_req = { .id = LIMINE_BOOTLOADER_INFO_REQUEST, .revision = 0 };
+__attribute__((used, section(".limine_requests"))) static volatile struct limine_module_request mod_req = { .id = LIMINE_MODULE_REQUEST, .revision = 0 };
 __attribute__((used, section(".limine_requests_end"))) static volatile LIMINE_REQUESTS_END_MARKER
 
 boot_info_t g_boot;
+const void *boot_kernel_image(size_t *n){ if(!file_req.response||!file_req.response->executable_file) return 0; *n=file_req.response->executable_file->size; return file_req.response->executable_file->address; }
+const void *boot_efi_image(size_t *n){ if(!mod_req.response||!mod_req.response->module_count) return 0; struct limine_file *f=mod_req.response->modules[0]; *n=f->size; return f->address; }
 struct limine_memmap_response *g_memmap;
 
 /* ---- acilis ekrani: gercek baslatma adimlarini gosterir ---- */
@@ -20,7 +23,7 @@ static void splash(const char *msg){
     int W=gfx_w(),H=gfx_h(); uint32_t *save=gfx_target(); (void)save;
     gfx_fill(0,0,W,H,RGB(10,13,24));
     gfx_logo(W/2,H/2-80,210);
-    gfx_text_c(W/2,H/2+30,"O R B I S",RGB(230,234,245),2);
+    gfx_text_c(W/2,H/2+30,"O R B I X",RGB(230,234,245),2);
     gfx_text_c(W/2,H/2+76,msg,RGB(134,142,172),1);
     int bw=260,bx=W/2-bw/2,by=H/2+104; gfx_rrect(bx,by,bw,4,2,RGB(34,40,66));
     int fw=bw*(++step_n)/STEPS; if(fw>bw) fw=bw; gfx_rrect(bx,by,fw,4,2,RGB(125,249,255));
@@ -32,7 +35,7 @@ void _start(void){ kmain(); for(;;) hlt(); }
 
 void kmain(void){
     serial_init();
-    kprintf("\nORBIS %s \"%s\" - kernel basliyor\n", ORBIS_VERSION, ORBIS_CODENAME);
+    kprintf("\nORBIX %s \"%s\" - kernel basliyor\n", ORBIX_VERSION, ORBIX_CODENAME);
     if(!LIMINE_BASE_REVISION_SUPPORTED) { kprintf("Limine base revision desteklenmiyor\n"); for(;;) hlt(); }
     if(!fb_req.response || !fb_req.response->framebuffer_count) { kprintf("Framebuffer yok!\n"); for(;;) hlt(); }
     if(!mm_req.response || !hhdm_req.response) { kprintf("Bellek haritasi yok!\n"); for(;;) hlt(); }
@@ -64,8 +67,8 @@ void kmain(void){
     sti();                             kprintf("[cpu] kesmeler etkin\n");
     splash("Interrupts enabled");
     char cpu[64]; cpu_brand(cpu); kprintf("[cpu] %s\n", cpu);
-    splash(g_boot.mode==MODE_RECOVERY ? "Starting Recovery Mode" : "Starting ORBIS Desktop");
+    splash(g_boot.mode==MODE_RECOVERY ? "Starting Recovery Mode" : "Starting ORBIX Desktop");
     uint64_t t0=timer_ticks(); while(timer_ticks()-t0<60) hlt();
-    kprintf("[orbis] ORBIS READY (%s)\n", g_boot.mode?"recovery":"live");
+    kprintf("[orbix] ORBIX READY (%s)\n", g_boot.mode?"recovery":"live");
     if(g_boot.mode==MODE_RECOVERY) desktop_recovery(); else desktop_run();
 }

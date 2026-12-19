@@ -1,4 +1,4 @@
-#include "orbis.h"
+#include "orbix.h"
 /* ORBFS v1: sektor 0 = superblock, 1..8 = dizin (64 giris), 16.. = veri (artan tahsis).
    Sinirlar: duz isim alani, dosya <= 1 MiB, silinen alan geri kazanilmaz, journal yok. Yazma sirasi: veri, dizin, superblock. */
 #define DATA0 16
@@ -6,7 +6,7 @@ typedef struct { char magic[8]; uint32_t version, count; uint64_t next; uint8_t 
 static int dk=-1; static sb_t sb; static orbfs_ent_t dir[ORBFS_MAXF]; static bool mounted;
 bool orbfs_mounted(void){ return mounted; }
 static int flush_meta(void){ if(disk_write(dk,1,8,dir)) return -1; return disk_write(dk,0,1,&sb); }
-int orbfs_format(int d){ const disk_t *k=disk_get(d); if(!k||k->sectors<64) return -1; dk=d;
+int orbfs_format(int d){ const disk_t *k=disk_get(d); if(!k||k->sectors<64) return -1; { uint8_t m[512]; if(disk_read(d,0,1,m)) return -1; if(m[510]==0x55&&m[511]==0xAA) return -8; } dk=d;
     memset(&sb,0,sizeof sb); memcpy(sb.magic,"ORBFS001",8); sb.version=1; sb.next=DATA0; memset(dir,0,sizeof dir);
     mounted=true; if(flush_meta()){ mounted=false; return -2; } kprintf("[orbfs] formatted disk %d\n",d); return 0; }
 int orbfs_mount(int d){ uint8_t b[512]; if(disk_read(d,0,1,b)) return -1; memcpy(&sb,b,512);

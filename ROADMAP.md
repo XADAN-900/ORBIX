@@ -13,4 +13,4 @@
 | 0.6 | Grafik Installer (gerçek disk işlemleri) | ⏳ |
 | 1.0 | Kararlı genel sürüm | ⏳ |
 
-Not: Tek terminal ilkesi korunur; Live, kurulu sistem ve Recovery aynı ORBIS Terminal/Shell'i kullanır.
+Not: Tek terminal ilkesi korunur; Live, kurulu sistem ve Recovery aynı ORBIX Terminal/Shell'i kullanır.

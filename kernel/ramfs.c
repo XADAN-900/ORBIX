@@ -1,5 +1,5 @@
-#include "orbis.h"
-/* ORBIS gecici (RAM) dosya sistemi. Kalici ORBFS henuz uygulanmadi. */
+#include "orbix.h"
+/* ORBIX gecici (RAM) dosya sistemi. Kalici ORBFS henuz uygulanmadi. */
 #define MAXN 256
 static fsnode_t nodes[MAXN];
 

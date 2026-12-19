@@ -1,4 +1,4 @@
-#include "orbis.h"
+#include "orbix.h"
 /* AHCI (SATA) surucusu: tanima (IDENTIFY), sektor okuma ve yazma (WRITE DMA EXT). Yazma yalnizca ORBFS tarafindan, acik onayla cagrilir. */
 static volatile uint8_t *hba; static disk_t disks[8]; static int ndisk;
 static struct { uint8_t *clb,*fb,*ct,*buf; } ps[32];

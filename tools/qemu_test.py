@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ORBIS QEMU boot testi. Kullanim: qemu_test.py <iso> [--uefi] [--recovery] [--shots dizin]
+"""ORBIX QEMU boot testi. Kullanim: qemu_test.py <iso> [--uefi] [--recovery] [--shots dizin]
 Seri port ciktisini dogrular, tusa basar, ekran goruntusu alir. Basarisizsa cikis kodu 1."""
 import subprocess, sys, time, socket, os, shutil, argparse
 ap = argparse.ArgumentParser()
@@ -8,12 +8,12 @@ ap.add_argument("--shots", default="build/shots"); ap.add_argument("--timeout", 
 a = ap.parse_args()
 os.makedirs(a.shots, exist_ok=True)
 tag = ("uefi" if a.uefi else "bios") + ("-recovery" if a.recovery else "-live")
-serial = f"build/serial-{tag}.log"; sock = f"/tmp/orbis-mon-{tag}.sock"
+serial = f"build/serial-{tag}.log"; sock = f"/tmp/orbix-mon-{tag}.sock"
 for f in (serial, sock):
     if os.path.exists(f): os.remove(f)
 disk = "build/test-disk.img"
 if not os.path.exists(disk):
-    img = bytearray(8 * 1024 * 1024); img[512:512 + 26] = b"ORBIS-DISK-TEST sector one"; open(disk, "wb").write(img)
+    img = bytearray(8 * 1024 * 1024); img[512:512 + 26] = b"ORBIX-DISK-TEST sector one"; open(disk, "wb").write(img)
 cmd = ["qemu-system-x86_64", "-m", "512M", "-cdrom", a.iso, "-boot", "d",
        "-device", "ahci,id=ahci0", "-drive", f"id=d0,file={disk},if=none,format=raw,snapshot=on", "-device", "ide-hd,drive=d0,bus=ahci0.0",
        "-nic", "user,model=e1000", "-serial", f"file:{serial}",
@@ -58,8 +58,8 @@ try:
         mcmd("sendkey down"); mcmd("sendkey ret")
     else:
         time.sleep(4); shot("menu"); mcmd("sendkey ret")
-    ok = wait("ORBIS READY", a.timeout)
-    check("kernel boot (ORBIS READY on serial)", ok)
+    ok = wait("ORBIX READY", a.timeout)
+    check("kernel boot (ORBIX READY on serial)", ok)
     L = log()
     check("bootloader reported", "Limine" in L)
     check("framebuffer detected", "framebuffer" in L)
@@ -70,12 +70,12 @@ try:
         time.sleep(3); shot("desktop")
         keys("system info\n"); time.sleep(1.5); shot("sysinfo")
         keys("hardware pci\n"); keys("hardware cpu\n"); time.sleep(1)
-        keys("file write note.txt hello orbis\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1)
+        keys("file write note.txt hello orbix\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1)
         keys("disk list\n"); time.sleep(1); keys("disk read 0 1\n"); time.sleep(1.5)
         keys("network ping 10.0.2.2\n"); time.sleep(6); keys("file write keep.txt persisted on orbfs\n"); time.sleep(0.5); keys("orbfs format 0 --yes\n"); time.sleep(1.5); keys("orbfs save keep.txt\n"); time.sleep(1.5); keys("file remove keep.txt\n"); time.sleep(0.5); keys("orbfs mount 0\n"); time.sleep(1.5); keys("orbfs load keep.txt\n"); time.sleep(1.5); keys("file read keep.txt\n"); time.sleep(1); keys("process spawn\n"); time.sleep(2); keys("process list\n"); time.sleep(1); shot("commands")
         if not a.recovery:
             mcmd("sendkey ctrl-alt-e"); time.sleep(0.8)
-            keys("hello orbis editor"); mcmd("sendkey ret"); keys("line two"); mcmd("sendkey ctrl-s"); time.sleep(0.8); shot("editor")
+            keys("hello orbix editor"); mcmd("sendkey ret"); keys("line two"); mcmd("sendkey ctrl-s"); time.sleep(0.8); shot("editor")
             mcmd("sendkey ctrl-alt-c"); time.sleep(0.8); keys("12"); mcmd("sendkey shift-8"); keys("3"); mcmd("sendkey equal"); time.sleep(0.8); shot("calculator")
             mcmd("sendkey ctrl-alt-h"); time.sleep(0.8); shot("hardware")
             mcmd("sendkey ctrl-alt-s"); time.sleep(0.8); shot("settings")
@@ -85,7 +85,7 @@ try:
         check("kernel thread preempted and desktop still alive", "[sched] worker alive" in L)
         check("ORBFS format/save/remount/load roundtrip on disk", "[orbfs] saved keep.txt" in L and "[orbfs] mounted disk 0, 1 files" in L and "[orbfs] loaded keep.txt 19 bytes" in L)
         check("AHCI disk identified", "[ahci] disk 0:" in L)
-        check("disk sector read OK (data verified)", "[ahci] read lba=1 ok: ORBIS-DISK-TEST" in L)
+        check("disk sector read OK (data verified)", "[ahci] read lba=1 ok: ORBIX-DISK-TEST" in L)
         check("e1000 initialised, link up", "[net] e1000" in L and "link=up" in L)
         check("ICMP ping reply from gateway", "[net] ping reply from 10.0.2.2" in L)
         check("PCI devices detected", "[pci]" in log() and "cihaz bulundu" in log())

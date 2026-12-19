@@ -1,4 +1,4 @@
-#include "orbis.h"
+#include "orbix.h"
 /* Cekirdek thread'leri: her thread kendi yigininda calisir, PIT kesmesinde (100 Hz) round-robin ile degistirilir.
    Userspace / ring 3 YOK; tum thread'ler ring 0'da calisir. Tek CPU. */
 enum { TS_FREE, TS_READY, TS_RUN, TS_DEAD };
@@ -9,7 +9,7 @@ static th_t T[MAXT]; static int cur=0; static bool on=false;
 volatile uint64_t g_sched_switches;
 extern void switch_to(uint64_t *old,uint64_t nw); extern void thread_start(void);
 
-void sched_init(void){ memset(T,0,sizeof T); T[0].state=TS_RUN; strcpy(T[0].name,"orbis-kernel"); cur=0; on=true; }
+void sched_init(void){ memset(T,0,sizeof T); T[0].state=TS_RUN; strcpy(T[0].name,"orbix-kernel"); cur=0; on=true; }
 static void reap(void){ for(int i=1;i<MAXT;i++) if(T[i].state==TS_DEAD && i!=cur){ if(T[i].stack) kfree(T[i].stack); T[i].stack=0; T[i].state=TS_FREE; } }
 int sched_spawn(const char *name,void (*fn)(void*),void *arg){
     __asm__ volatile("cli"); reap(); int id=-1; for(int i=1;i<MAXT;i++) if(T[i].state==TS_FREE){ id=i; break; }

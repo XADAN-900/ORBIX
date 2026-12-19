@@ -1,5 +1,5 @@
-#include "orbis.h"
-/* ORBIS Terminal: karakter hucreli terminal widget'i. Tek terminal, her modda ayni kod kullanilir. */
+#include "orbix.h"
+/* ORBIX Terminal: karakter hucreli terminal widget'i. Tek terminal, her modda ayni kod kullanilir. */
 typedef struct { char ch; uint32_t fg; } cell_t;
 struct term {
     int cols, rows, cx, cy; cell_t *cells; uint32_t fg; int scrolled;
