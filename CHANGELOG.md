@@ -4,6 +4,7 @@
 - feat: AHCI salt-okunur disk sürücüsü, `disk list`, `disk read`
 - feat: MMIO eşleyici (vmm_map_mmio), printf `%.Ns`
 - feat: yeni logo (kernel + assets)
+- feat: Disk Utility (Ctrl+Alt+D) ve Network (Ctrl+Alt+N) pencereleri, gerçek veriyle
 - test: QEMU testleri AHCI diski ve e1000 ile genişletildi (4 senaryo x 13 kontrol)
 
 ## 0.0.1 "Genesis" (güncelleme)

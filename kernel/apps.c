@@ -197,7 +197,7 @@ static void mon_draw(win_t *w){
     uint64_t s=timer_ticks()/timer_hz(); ksnprintf(b,sizeof b,"%luh %02lum %02lus",s/3600,(s/60)%60,s%60); gfx_text(x,y,"Uptime",p.dim,1); gfx_text(x+72,y,b,p.text,1); y+=24;
     ksnprintf(b,sizeof b,"%ux%u  %u fps",gfx_w(),gfx_h(),g_fps); gfx_text(x,y,"Display",p.dim,1); gfx_text(x+72,y,b,p.text,1); y+=24;
     gfx_text(x,y,"Tasks",p.dim,1); gfx_text(x+72,y,"1 (kernel). Scheduler: not implemented",p.text,1); y+=24;
-    ksnprintf(b,sizeof b,"%d PCI devices, no storage driver yet",pci_count()); gfx_text(x,y,"Disks",p.dim,1); gfx_text(x+72,y,b,RGB(224,160,40),1);
+    ksnprintf(b,sizeof b,"%d SATA disk(s), read-only",disk_count()); gfx_text(x,y,"Disks",p.dim,1); gfx_text(x+72,y,b,RGB(224,160,40),1);
 }
 
 /* ===================== Hardware Info ===================== */
@@ -221,11 +221,35 @@ static void hw_draw(win_t *w){
     if(n>rows){ ksnprintf(b,sizeof b,"... %d more",n-rows); gfx_text(x,y,b,p.dim,1); }
 }
 
+/* ===================== Disk Utility / Network (real data) ===================== */
+static void disk_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+20,y=w->y+TH+16; char b[96];
+    gfx_text(x,y,"Disks (SATA/AHCI, read-only)",p.accent,2); y+=44;
+    if(!disk_count()){ gfx_text(x,y,"No disk detected.",p.dim,1); return; }
+    for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i);
+        gfx_rrect(x,y,w->w-40,64,10,p.bg);
+        ksnprintf(b,sizeof b,"disk %d  %.40s",i,d->model); gfx_text(x+14,y+10,b,p.text,1);
+        ksnprintf(b,sizeof b,"%lu MiB  (%lu sectors)  port %d",d->sectors>>11,d->sectors,d->port); gfx_text(x+14,y+34,b,p.dim,1); y+=74; }
+    gfx_text(x,y+10,"Partitioning, formatting and writing: not implemented.",RGB(224,160,40),1);
+}
+static void net_draw(win_t *w){
+    pal_t p=ui_pal(); int x=w->x+20,y=w->y+TH+16; char b[96]; uint8_t m[6];
+    gfx_text(x,y,"Network",p.accent,2); y+=44;
+    if(!net_present()){ gfx_text(x,y,"No supported network card (only Intel e1000).",RGB(224,160,40),1); return; }
+    net_mac(m); uint32_t ip=net_getip(), gw=net_getgw();
+    ksnprintf(b,sizeof b,"e1000   link %s",net_link()?"UP":"DOWN"); gfx_text(x,y,b,p.text,1); y+=24;
+    ksnprintf(b,sizeof b,"MAC %02x:%02x:%02x:%02x:%02x:%02x",m[0],m[1],m[2],m[3],m[4],m[5]); gfx_text(x,y,b,p.text,1); y+=24;
+    ksnprintf(b,sizeof b,"IPv4 %u.%u.%u.%u  gateway %u.%u.%u.%u (static)",ip>>24&255,ip>>16&255,ip>>8&255,ip&255,gw>>24&255,gw>>16&255,gw>>8&255,gw&255); gfx_text(x,y,b,p.text,1); y+=24;
+    ksnprintf(b,sizeof b,"rx %lu  tx %lu packets",net_rxcount(),net_txcount()); gfx_text(x,y,b,p.text,1); y+=34;
+    gfx_text(x,y,"Use 'network ping <ip>' in the terminal.",p.dim,1); y+=22;
+    gfx_text(x,y,"Not implemented: DHCP, DNS, UDP, TCP, TLS, Wi-Fi.",RGB(224,160,40),1);
+}
+
 /* ===================== Install ORBIS (durum penceresi) ===================== */
 static void inst_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
     gfx_logo(x+34,y+34,84); gfx_text(x+90,y+2,"Install ORBIS",p.text,2); gfx_text(x+90,y+44,"Status: not available yet",RGB(224,160,40),1); y+=92;
-    const char *l[]={"The graphical installer needs these parts first:","","  [ ] storage driver (AHCI / NVMe)","  [ ] ORBFS on-disk filesystem + partitioning",
+    const char *l[]={"The graphical installer needs these parts first:","","  [~] storage driver (AHCI read-only done; NVMe, write: no)","  [ ] ORBFS on-disk filesystem + partitioning",
         "  [ ] bootloader installer (Limine, UEFI)","  [x] kernel, framebuffer, input, PCI scan, ramfs","","Your disks are never touched in Live Mode.","Planned for v0.6.0 (see ROADMAP.md)."};
     for(int i=0;i<9;i++){ gfx_text(x,y,l[i],i>=7?p.dim:p.text,1); y+=20; }
 }
@@ -241,5 +265,7 @@ void apps_place(int W,int H){
     g_win[W_SETS]=(win_t){ W/2-270,110,540,380,"Settings",false,sets_draw,0,sets_click };
     g_win[W_MON]=(win_t){ W-500,80,460,290,"System Monitor",false,mon_draw,0,0 };
     g_win[W_HW]=(win_t){ W/2-360,70,720,500,"Hardware Info",false,hw_draw,0,0 };
+    g_win[W_DISK]=(win_t){ W/2-250,130,500,330,"Disk Utility",false,disk_draw,0,0 };
+    g_win[W_NET]=(win_t){ W/2-260,140,520,320,"Network",false,net_draw,0,0 };
     g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIS",false,inst_draw,0,0 };
 }

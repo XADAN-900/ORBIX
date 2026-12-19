@@ -178,7 +178,7 @@ int disk_read(int disk,uint64_t lba,uint32_t count,void *buf);
 /* ---- pencere sistemi / uygulamalar ---- */
 typedef struct win { int x,y,w,h; const char *title; bool open;
     void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int); } win_t;
-enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, NWIN };
+enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, NWIN };
 typedef struct { uint32_t bg, panel, title, text, dim, line, accent; } pal_t;
 extern win_t g_win[NWIN];
 extern int g_mx, g_my;

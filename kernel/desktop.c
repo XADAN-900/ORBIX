@@ -2,7 +2,7 @@
 /* ORBIS Desktop: pencere yoneticisi, ust cubuk, dock, kisayollar. Uygulamalar apps.c'de. */
 #define TITLE_H 30
 int g_focus = -1; uint32_t g_fps;
-static int zorder[NWIN] = { W_INST, W_HW, W_MON, W_SETS, W_CALC, W_EDIT, W_FILES, W_TERM };
+static int zorder[NWIN] = { W_DISK, W_NET, W_INST, W_HW, W_MON, W_SETS, W_CALC, W_EDIT, W_FILES, W_TERM };
 static int drag = -1, dgx, dgy; static uint32_t frames, fps_tick;
 
 static void raise_win(int id){
@@ -59,7 +59,7 @@ static void draw_topbar(void){
     gfx_logo(15,14,22); gfx_text(36,6,"ORBIS",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
     ksnprintf(b,sizeof b,"v%s",ORBIS_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
-    gfx_text(W-16-(int)strlen(b)*8-24-23*8,6,"Ctrl+Alt+T/F/E/C/S/M/H",dm,1);
+    gfx_text(W-16-(int)strlen(b)*8-24-23*8,6,"Ctrl+Alt+T/F/E/C/S/M/H/D/N",dm,1);
 }
 
 static bool inside(win_t *w,int x,int y){ return w->open && x>=w->x&&x<w->x+w->w&&y>=w->y&&y<w->y+w->h; }
@@ -83,7 +83,7 @@ static void on_mouse(mouse_state_t *m,bool *prev_l){
 
 static void shortcut(int k){
     int id=-1; switch(k){ case 't':id=W_TERM;break; case 'f':id=W_FILES;break; case 'e':id=W_EDIT;break; case 'c':id=W_CALC;break;
-        case 's':id=W_SETS;break; case 'm':id=W_MON;break; case 'h':id=W_HW;break; case 'i':id=W_INST;break; }
+        case 's':id=W_SETS;break; case 'm':id=W_MON;break; case 'h':id=W_HW;break; case 'i':id=W_INST;break; case 'd':id=W_DISK;break; case 'n':id=W_NET;break; }
     if(id>=0) wm_open(id);
 }
 
