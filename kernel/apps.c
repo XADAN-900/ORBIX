@@ -224,7 +224,7 @@ static void hw_draw(win_t *w){
 /* ===================== Install ORBIS (durum penceresi) ===================== */
 static void inst_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
-    gfx_logo(x+30,y+34,56); gfx_text(x+90,y+2,"Install ORBIS",p.text,2); gfx_text(x+90,y+44,"Status: not available yet",RGB(224,160,40),1); y+=92;
+    gfx_logo(x+34,y+34,84); gfx_text(x+90,y+2,"Install ORBIS",p.text,2); gfx_text(x+90,y+44,"Status: not available yet",RGB(224,160,40),1); y+=92;
     const char *l[]={"The graphical installer needs these parts first:","","  [ ] storage driver (AHCI / NVMe)","  [ ] ORBFS on-disk filesystem + partitioning",
         "  [ ] bootloader installer (Limine, UEFI)","  [x] kernel, framebuffer, input, PCI scan, ramfs","","Your disks are never touched in Live Mode.","Planned for v0.6.0 (see ROADMAP.md)."};
     for(int i=0;i<9;i++){ gfx_text(x,y,l[i],i>=7?p.dim:p.text,1); y+=20; }

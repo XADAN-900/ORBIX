@@ -87,15 +87,30 @@ void gfx_text_c(int cx,int y,const char *str,uint32_t fg,int s){
     gfx_text(cx - (int)strlen(str)*4*(s>=2?2:1), y, str, fg, s);
 }
 
-/* ORBIS logosu: gradyan halka + yorungede bir uydu */
+/* ORBIS logosu: acik gradyan halka + cekirdek + boslukta uydu. size = kare kenar uzunlugu. */
 #define LOGO_A RGB(125,249,255)
 #define LOGO_B RGB(108,92,231)
 void gfx_logo(int cx,int cy,int size){
-    int r16 = size*8;                      /* yaricap = size/2 */
-    ring_ex(cx,cy,(size*78*16)/100,32,RGB(230,234,245),RGB(230,234,245),110,false);   /* ince yorunge */
-    ring_ex(cx,cy,r16,size*16*18/100,LOGO_A,LOGO_B,256,false);
-    int dx = cx + size*695/1000, dy = cy - size*354/1000;
-    ring_ex(dx,dy,size/12*16,0,RGB(230,234,245),RGB(230,234,245),256,true);
+    int R=size*30/100; if(R<3) R=3;
+    int r16=R*16, T16=size*115*16/1000, outer=r16+T16/2, inner=r16-T16/2, ext=outer/16+2;
+    ring_ex(cx,cy,size*426*16/1000,16,RGB(230,234,245),RGB(230,234,245),70,false);          /* dis yorunge */
+    for(int y=cy-ext;y<=cy+ext;y++) for(int x=cx-ext;x<=cx+ext;x++){
+        int dx=x-cx, dy=y-cy;
+        int dot=788*dx-616*dy, cr=788*dy+616*dx; if(cr<0) cr=-cr;
+        if(dot>0 && cr*1000 < dot*445) continue;                                              /* acik kisim (yay boslugu) */
+        int d=(int)isqrt64(((uint64_t)(dx*dx+dy*dy))<<8);
+        int a1=d-inner+8; if(a1<0)a1=0; if(a1>16)a1=16; int a2=outer-d+8; if(a2<0)a2=0; if(a2>16)a2=16;
+        int cov=(a1<a2?a1:a2)*16; if(cov<=0) continue; if(cov>255) cov=255;
+        int t=128+((dx-dy)*707/1000)*256/(2*R); if(t<0)t=0; if(t>256)t=256;
+        pxa(x,y,gfx_mix(LOGO_B,LOGO_A,t),cov);
+    }
+    int capr16=size*92/100;                                                                    /* yuvarlak yay uclari */
+    ring_ex(cx+R*970/1000,cy-R*242/1000,capr16,0,gfx_mix(LOGO_B,LOGO_A,230),gfx_mix(LOGO_B,LOGO_A,230),256,true);
+    ring_ex(cx+R*469/1000,cy-R*883/1000,capr16,0,LOGO_A,LOGO_A,256,true);
+    ring_ex(cx,cy,size*168/100,0,gfx_mix(LOGO_B,LOGO_A,140),gfx_mix(LOGO_B,LOGO_A,140),256,true);   /* cekirdek */
+    int sx=cx+R*1119/1000, sy=cy-R*875/1000;
+    ring_ex(sx,sy,size*150/100,0,LOGO_A,LOGO_A,60,true);                                        /* parilti */
+    ring_ex(sx,sy,size*72/100,0,RGB(240,244,252),RGB(240,244,252),256,true);                   /* uydu */
 }
 
 int g_wall = 0;

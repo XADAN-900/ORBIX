@@ -64,6 +64,8 @@ void cpu_brand(char *out);
 /* ---- bellek ---- */
 void pmm_init(void);
 uint64_t pmm_total_pages(void);
+uint64_t pmm_alloc_page(void);
+bool vmm_map_mmio(uint64_t phys,uint64_t size);
 uint64_t pmm_free_pages(void);
 void heap_init(void);
 void *kmalloc(size_t n);
@@ -157,6 +159,21 @@ void pci_init(void); int pci_count(void); const pci_dev_t *pci_get(int i);
 const char *pci_class_name(uint8_t c,uint8_t s); const char *pci_vendor_name(uint16_t v);
 const char *pci_device_name(uint16_t v,uint16_t d); const char *pci_driver(const pci_dev_t *d);
 void cpu_features(char *out,size_t n);
+
+uint32_t pci_read32(int b,int d,int f,int off); void pci_write32(int b,int d,int f,int off,uint32_t v);
+const pci_dev_t *pci_find_id(uint16_t v,uint16_t d); const pci_dev_t *pci_find_class(uint8_t c,uint8_t s);
+
+/* ---- ag (e1000 + ARP/IPv4/ICMP, statik IP) ---- */
+void net_init(void); bool net_present(void); bool net_link(void); void net_poll(void);
+void net_mac(uint8_t *m); uint32_t net_getip(void); uint32_t net_getgw(void); void net_setip(uint32_t ip,uint32_t gw);
+uint64_t net_rxcount(void); uint64_t net_txcount(void);
+int net_ping(uint32_t ip,int *ticks);               /* 0 tamam, -1 ARP yok, -2 zaman asimi, -3 surucu yok */
+bool net_parse_ip(const char *s,uint32_t *ip);
+
+/* ---- disk (AHCI/SATA, salt-okunur) ---- */
+typedef struct { char model[41]; uint64_t sectors; int port; } disk_t;
+void ahci_init(void); int disk_count(void); const disk_t *disk_get(int i);
+int disk_read(int disk,uint64_t lba,uint32_t count,void *buf);
 
 /* ---- pencere sistemi / uygulamalar ---- */
 typedef struct win { int x,y,w,h; const char *title; bool open;

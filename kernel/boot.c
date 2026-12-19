@@ -14,12 +14,12 @@ boot_info_t g_boot;
 struct limine_memmap_response *g_memmap;
 
 /* ---- acilis ekrani: gercek baslatma adimlarini gosterir ---- */
-static int step_n; static const int STEPS = 9;
+static int step_n; static const int STEPS = 10;
 static void splash(const char *msg){
     kprintf("[boot] %s\n", msg);
     int W=gfx_w(),H=gfx_h(); uint32_t *save=gfx_target(); (void)save;
     gfx_fill(0,0,W,H,RGB(10,13,24));
-    gfx_logo(W/2,H/2-70,120);
+    gfx_logo(W/2,H/2-80,210);
     gfx_text_c(W/2,H/2+30,"O R B I S",RGB(230,234,245),2);
     gfx_text_c(W/2,H/2+76,msg,RGB(134,142,172),1);
     int bw=260,bx=W/2-bw/2,by=H/2+104; gfx_rrect(bx,by,bw,4,2,RGB(34,40,66));
@@ -59,6 +59,8 @@ void kmain(void){
     kbd_init();                        splash("Keyboard driver");
     mouse_init();                      splash("Pointer driver");
     pci_init();                        splash("Scanning PCI bus");
+    ahci_init();                       splash("Storage (AHCI)");
+    net_init();                        splash("Network (e1000)");
     sti();                             kprintf("[cpu] kesmeler etkin\n");
     splash("Interrupts enabled");
     char cpu[64]; cpu_brand(cpu); kprintf("[cpu] %s\n", cpu);

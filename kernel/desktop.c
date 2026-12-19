@@ -43,7 +43,7 @@ static void icon(int i,int cx,int cy){
     case 4: gfx_ring(cx,cy,10,6,wh,wh); gfx_fill(cx-2,cy-17,4,6,wh); gfx_fill(cx-2,cy+11,4,6,wh); gfx_fill(cx-17,cy-2,6,4,wh); gfx_fill(cx+11,cy-2,6,4,wh); break;
     case 5: gfx_fill(cx-14,cy+4,7,10,wh); gfx_fill(cx-3,cy-6,7,20,wh); gfx_fill(cx+8,cy-14,7,28,wh); break;
     case 6: gfx_rrect(cx-11,cy-11,22,22,4,wh); for(int k=0;k<3;k++){ gfx_fill(cx-8+k*7,cy-16,3,5,wh); gfx_fill(cx-8+k*7,cy+11,3,5,wh); gfx_fill(cx-16,cy-8+k*7,5,3,wh); gfx_fill(cx+11,cy-8+k*7,5,3,wh); } break;
-    default: gfx_logo(cx,cy,26); }
+    default: gfx_logo(cx,cy,46); }
 }
 static void draw_dock(void){
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh); gfx_rrect_alpha(dx,dy,dw,dh,18,g_theme?RGB(255,255,255):RGB(16,20,34),g_theme?190:205);
@@ -56,7 +56,7 @@ static void draw_dock(void){
 static void draw_topbar(void){
     int W=gfx_w(); uint32_t tx=g_theme?RGB(28,32,48):RGB(230,234,245), dm=g_theme?RGB(100,108,135):RGB(134,142,172);
     gfx_fill_alpha(0,0,W,28,g_theme?RGB(240,242,250):RGB(8,10,18),g_theme?200:170);
-    gfx_logo(18,14,14); gfx_text(36,6,"ORBIS",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
+    gfx_logo(15,14,22); gfx_text(36,6,"ORBIS",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
     ksnprintf(b,sizeof b,"v%s",ORBIS_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
     gfx_text(W-16-(int)strlen(b)*8-24-23*8,6,"Ctrl+Alt+T/F/E/C/S/M/H",dm,1);
@@ -91,6 +91,7 @@ void desktop_run(void){
     gfx_wallpaper_build(); apps_init(); apps_place(gfx_w(),gfx_h()); raise_win(W_TERM);
     mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke; bool dirty=true;
     for(;;){
+        net_poll();
         mouse_state_t n; while(mouse_poll(&n)){ ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); dirty=true; }
         while(kbd_poll(&ke)){ dirty=true;
             if(ke.ctrl&&ke.alt){ shortcut(ke.key); continue; }
@@ -124,10 +125,10 @@ void desktop_recovery(void){
     shell_init(term);
     uint64_t last=~0ull; key_event_t ke; bool dirty=true;
     for(;;){
-        while(kbd_poll(&ke)){ dirty=true; shell_key(term,&ke); shell_exit_requested(); }
+        net_poll(); while(kbd_poll(&ke)){ dirty=true; shell_key(term,&ke); shell_exit_requested(); }
         uint64_t t=timer_ticks(), id=t/20;
         if(dirty||id!=last){ last=id; dirty=false;
-            gfx_wallpaper_blit(); gfx_fill(0,0,W,28,RGB(40,30,10)); gfx_logo(18,14,14);
+            gfx_wallpaper_blit(); gfx_fill(0,0,W,28,RGB(40,30,10)); gfx_logo(15,14,22);
             gfx_text(36,6,"ORBIS Recovery Mode",RGB(240,200,110),1);
             gfx_fill(0,28,W,H-28,g_theme?RGB(248,249,252):RGB(13,16,27)); term_draw(term,16,36,true); gfx_flip();
         } else hlt();

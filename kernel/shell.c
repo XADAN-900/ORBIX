@@ -73,8 +73,8 @@ static int c_sysstatus(int ac,char **av){ (void)ac;(void)av;
     outc(C_OK,"memory  "); out("heap %lu/%lu KiB used, PMM %lu/%lu frames free\n",heap_used()>>10,heap_size()>>10,pmm_free_pages(),pmm_total_pages());
     outc(C_OK,"fs      "); out("ramfs, %d nodes (volatile)\n",fs_count());
     outc(C_WARN,"smp     "); out("not implemented (BSP only)\n");
-    outc(C_WARN,"storage "); out("not implemented (no AHCI/NVMe driver)\n");
-    outc(C_WARN,"network "); out("not implemented\n"); return 0; }
+    if(disk_count()){ outc(C_OK,"storage "); out("%d SATA disk(s), read-only (NVMe/USB: not implemented)\n",disk_count()); } else { outc(C_WARN,"storage "); out("no SATA disk (NVMe/USB: not implemented)\n"); }
+    if(net_present()){ outc(C_OK,"network "); out("e1000, ARP/IPv4/ICMP, static IP (no DHCP/DNS/TCP)\n"); } else { outc(C_WARN,"network "); out("no supported NIC\n"); } return 0; }
 static int c_sysupdate(int ac,char **av){ (void)ac;(void)av; not_impl("system update","Needs OPM and a repository (roadmap v0.0.9+)."); return 1; }
 static int c_sysreboot(int ac,char **av){ (void)ac;(void)av; out("Rebooting...\n"); system_reboot(); }
 static int c_sysshutdown(int ac,char **av){ (void)ac;(void)av; out("Shutting down...\n"); system_shutdown(); }
@@ -94,7 +94,14 @@ static int c_meminfo(int ac,char **av){ (void)ac;(void)av;
     out("Kernel heap      : %lu KiB used of %lu KiB\n",heap_used()>>10,heap_size()>>10);
     out("HHDM offset      : %lx\n",g_boot.hhdm);
     outc(C_DIM,"Paging: bootloader page tables (own VMM not implemented yet)\n"); return 0; }
-static int c_disklist(int ac,char **av){ (void)ac;(void)av; not_impl("disk list","No storage driver (AHCI/NVMe) exists yet; installer needs it (v0.0.6+)."); return 1; }
+static int c_disklist(int ac,char **av){ (void)ac;(void)av;
+    if(!disk_count()){ outc(C_WARN,"No SATA disks found. "); out("Only AHCI/SATA is supported; NVMe and USB storage are not implemented.\n"); return 1; }
+    out("%-5s %-34s %-10s %s\n","DISK","MODEL","SIZE","BUS"); for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i); out("%-5d %-34s %-6lu MiB SATA/AHCI (read-only)\n",i,d->model,d->sectors>>11); } return 0; }
+static int c_diskread(int ac,char **av){ if(ac<4){ outc(C_ERR,"usage: disk read <disk> <lba>\n"); return 1; } bool o1,o2; uint64_t dk=parse_u64(av[2],&o1), lba=parse_u64(av[3],&o2);
+    if(!o1||!o2){ outc(C_ERR,"numbers expected\n"); return 1; } static uint8_t b[512]; int r=disk_read((int)dk,lba,1,b);
+    if(r){ outc(C_ERR,"read failed (%d)\n",r); return 1; } kprintf("[ahci] read lba=%lu ok: %.16s\n",lba,(char*)b);
+    for(int i=0;i<128;i+=16){ out("%04x  ",i); for(int j=0;j<16;j++) out("%02x ",b[i+j]); out(" "); for(int j=0;j<16;j++) out("%c",b[i+j]>=32&&b[i+j]<127?b[i+j]:'.'); out("\n"); }
+    outc(C_DIM,"(first 128 of 512 bytes; writing to disks is intentionally not implemented)\n"); return 0; }
 static int c_diskusage(int ac,char **av){ (void)ac;(void)av; size_t u=0; for(int i=0;i<256;i++){ fsnode_t *n=fs_node(i); if(n) u+=n->size; }
     out("ramfs: %d nodes, %lu bytes in files. Persistent disks: not implemented.\n",fs_count(),(uint64_t)u); return 0; }
 
@@ -140,7 +147,20 @@ static int c_hwpci(int ac,char **av){ (void)ac;(void)av; out("%-8s %-10s %-28s %
     outc(C_DIM,"%d devices. Only the framebuffer/PS2/PIT/serial are driven; everything else is detected only.\n",pci_count()); return 0; }
 static int c_hwcpu(int ac,char **av){ (void)ac;(void)av; char v[16],b[64],f[200]; cpu_vendor(v); cpu_brand(b); cpu_features(f,sizeof f);
     out("Model    : %s\nVendor   : %s\nFeatures : %s\nCores    : 1 in use (SMP/APIC not implemented)\n",b,v,f); return 0; }
-static int n_net(int ac,char **av){ (void)ac;(void)av; not_impl("network","No NIC driver or TCP/IP stack yet (planned v0.5.0)."); return 1; }
+static void ipstr(uint32_t ip,char *o){ ksnprintf(o,20,"%u.%u.%u.%u",ip>>24,(ip>>16)&255,(ip>>8)&255,ip&255); }
+static int c_netstatus(int ac,char **av){ (void)ac;(void)av; if(!net_present()){ not_impl("network","No supported NIC (only Intel e1000/e1000e is implemented)."); return 1; }
+    uint8_t m[6]; char a[20],g[20]; net_mac(m); ipstr(net_getip(),a); ipstr(net_getgw(),g);
+    out("Interface : e1000   link %s\nMAC       : %02x:%02x:%02x:%02x:%02x:%02x\nIPv4      : %s/24  gateway %s (static)\nPackets   : rx %lu  tx %lu\n",
+        net_link()?"UP":"DOWN",m[0],m[1],m[2],m[3],m[4],m[5],a,g,net_rxcount(),net_txcount());
+    outc(C_DIM,"Implemented: Ethernet, ARP, IPv4, ICMP. Not implemented: DHCP, DNS, UDP, TCP, IPv6, TLS.\n"); return 0; }
+static int c_netping(int ac,char **av){ uint32_t ip; if(ac<3||!net_parse_ip(av[2],&ip)){ outc(C_ERR,"usage: network ping <a.b.c.d>   (DNS names not implemented)\n"); return 1; }
+    int ok=0; for(int i=0;i<4;i++){ int t=0; int r=net_ping(ip,&t);
+        if(r==0){ ok++; out("reply from %s: seq=%d time=%s%d ms\n",av[2],i+1,t<=1?"<":"",t<=1?10:t*10); }
+        else if(r==-1){ outc(C_ERR,"no ARP reply for next hop (is the cable/gateway up?)\n"); break; } else if(r==-3){ outc(C_ERR,"no network driver\n"); return 1; }
+        else outc(C_WARN,"request timed out (seq=%d)\n",i+1); }
+    out("%d/4 replies\n",ok); return ok?0:1; }
+static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
+    net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
 static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package manager (OPM)","Needs userspace + filesystem on disk (planned v0.0.9)."); return 1; }
 static int n_svc(int ac,char **av){ (void)ac;(void)av; not_impl("service control","orbis-init does not exist yet; kernel services cannot be stopped."); return 1; }
 static int c_svclist(int ac,char **av){ (void)ac;(void)av; out("%-12s %-9s %s\n","SERVICE","STATE","TYPE");
@@ -171,7 +191,8 @@ static const cmd_t cmds[] = {
  {"process kill",c_prockill,"process kill <pid>","[not implemented]"},
  {"process info",c_procinfo,"process info <pid>","Process details"},
  {"memory info",c_meminfo,"memory info","Physical memory and heap"},
- {"disk list",c_disklist,"disk list","[not implemented]"},
+ {"disk list",c_disklist,"disk list","List SATA disks (AHCI)"},
+ {"disk read",c_diskread,"disk read <disk> <lba>","Hexdump one sector (read-only)"},
  {"disk usage",c_diskusage,"disk usage","ramfs usage"},
  {"file list",flist,"file list [path]","List a directory"},
  {"file create",fcreate,"file create <path>","Create an empty file"},
@@ -185,9 +206,9 @@ static const cmd_t cmds[] = {
  {"file pwd",fpwd,"file pwd","Print directory"},
  {"hardware pci",c_hwpci,"hardware pci","List PCI devices (real scan)"},
  {"hardware cpu",c_hwcpu,"hardware cpu","CPU model and features"},
- {"network status",n_net,"network status","[not implemented]"},
- {"network ping",n_net,"network ping <host>","[not implemented]"},
- {"network configure",n_net,"network configure","[not implemented]"},
+ {"network status",c_netstatus,"network status","Interface, IP, counters"},
+ {"network ping",c_netping,"network ping <ip>","ICMP echo (IPv4 address)"},
+ {"network configure",c_netcfg,"network configure <ip> <gw>","Set static IPv4"},
  {"package search",n_pkg,"package search <q>","[not implemented]"},
  {"package install",n_pkg,"package install <pkg>","[not implemented]"},
  {"package remove",n_pkg,"package remove <pkg>","[not implemented]"},

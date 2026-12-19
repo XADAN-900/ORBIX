@@ -11,7 +11,12 @@ tag = ("uefi" if a.uefi else "bios") + ("-recovery" if a.recovery else "-live")
 serial = f"build/serial-{tag}.log"; sock = f"/tmp/orbis-mon-{tag}.sock"
 for f in (serial, sock):
     if os.path.exists(f): os.remove(f)
-cmd = ["qemu-system-x86_64", "-m", "512M", "-cdrom", a.iso, "-boot", "d", "-serial", f"file:{serial}",
+disk = "build/test-disk.img"
+if not os.path.exists(disk):
+    img = bytearray(8 * 1024 * 1024); img[512:512 + 26] = b"ORBIS-DISK-TEST sector one"; open(disk, "wb").write(img)
+cmd = ["qemu-system-x86_64", "-m", "512M", "-cdrom", a.iso, "-boot", "d",
+       "-device", "ahci,id=ahci0", "-drive", f"id=d0,file={disk},if=none,format=raw,snapshot=on", "-device", "ide-hd,drive=d0,bus=ahci0.0",
+       "-nic", "user,model=e1000", "-serial", f"file:{serial}",
        "-monitor", f"unix:{sock},server,nowait", "-display", "none", "-vga", "std", "-no-reboot"]
 if a.uefi:
     vars_ = f"/tmp/OVMF_VARS-{tag}.fd"; shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.fd", vars_)
@@ -65,7 +70,9 @@ try:
         time.sleep(3); shot("desktop")
         keys("system info\n"); time.sleep(1.5); shot("sysinfo")
         keys("hardware pci\n"); keys("hardware cpu\n"); time.sleep(1)
-        keys("file write note.txt hello orbis\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1); shot("commands")
+        keys("file write note.txt hello orbis\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1)
+        keys("disk list\n"); time.sleep(1); keys("disk read 0 1\n"); time.sleep(1.5)
+        keys("network ping 10.0.2.2\n"); time.sleep(6); shot("commands")
         if not a.recovery:
             mcmd("sendkey ctrl-alt-e"); time.sleep(0.8)
             keys("hello orbis editor"); mcmd("sendkey ret"); keys("line two"); mcmd("sendkey ctrl-s"); time.sleep(0.8); shot("editor")
@@ -74,6 +81,11 @@ try:
             mcmd("sendkey ctrl-alt-s"); time.sleep(0.8); shot("settings")
             mcmd("sendkey ctrl-alt-f"); time.sleep(0.8); shot("files")
             mcmd("sendkey ctrl-alt-t"); time.sleep(0.5); keys("file list\n"); time.sleep(1.0)
+        L = log()
+        check("AHCI disk identified", "[ahci] disk 0:" in L)
+        check("disk sector read OK (data verified)", "[ahci] read lba=1 ok: ORBIS-DISK-TEST" in L)
+        check("e1000 initialised, link up", "[net] e1000" in L and "link=up" in L)
+        check("ICMP ping reply from gateway", "[net] ping reply from 10.0.2.2" in L)
         check("PCI devices detected", "[pci]" in log() and "cihaz bulundu" in log())
         check("still alive after commands", p.poll() is None and "PANIC" not in log())
     check("no kernel panic", "PANIC" not in log())

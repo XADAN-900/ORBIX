@@ -1,4 +1,11 @@
 # Changelog
+## 0.0.1 "Genesis" (ağ + disk)
+- feat: e1000 ağ sürücüsü, ARP/IPv4/ICMP, `network ping`
+- feat: AHCI salt-okunur disk sürücüsü, `disk list`, `disk read`
+- feat: MMIO eşleyici (vmm_map_mmio), printf `%.Ns`
+- feat: yeni logo (kernel + assets)
+- test: QEMU testleri AHCI diski ve e1000 ile genişletildi (4 senaryo x 13 kontrol)
+
 ## 0.0.1 "Genesis" (güncelleme)
 - feat: kenar yumuşatmalı font, 1920x1080
 - feat: Files, Text Editor, Calculator, Settings, Hardware Info uygulamaları

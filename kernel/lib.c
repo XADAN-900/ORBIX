@@ -53,6 +53,7 @@ int kvsnprintf(char *buf, size_t n, const char *fmt, va_list ap){
         if(*fmt=='-'){ left=true; fmt++; }
         if(*fmt=='0'){ pad='0'; fmt++; }
         while(*fmt>='0'&&*fmt<='9'){ width=width*10+(*fmt-'0'); fmt++; }
+        int prec=-1; if(*fmt=='.'){ fmt++; prec=0; while(*fmt>='0'&&*fmt<='9'){ prec=prec*10+(*fmt-'0'); fmt++; } }
         int lng=0; while(*fmt=='l'){ lng++; fmt++; }
         switch(*fmt){
         case 'd': { int64_t v = lng ? va_arg(ap,int64_t) : va_arg(ap,int);
@@ -67,9 +68,9 @@ int kvsnprintf(char *buf, size_t n, const char *fmt, va_list ap){
                     putnum(&s, v, 16, 16, '0', false, false); break; }
         case 'c': put(&s,(char)va_arg(ap,int)); break;
         case 's': { const char *str = va_arg(ap,const char*); if(!str) str="(null)";
-                    int l=(int)strlen(str);
+                    int l=(int)strlen(str); if(prec>=0&&l>prec) l=prec;
                     if(!left) for(int i=l;i<width;i++) put(&s,' ');
-                    while(*str) put(&s,*str++);
+                    for(int q=0;q<l;q++) put(&s,str[q]);
                     if(left) for(int i=l;i<width;i++) put(&s,' ');
                     break; }
         case '%': put(&s,'%'); break;

@@ -37,11 +37,39 @@ void pmm_init(void){
     total_usable_frames = free_frames;
     for(uint64_t p=0;p<bmpages;p++){ if(!btst((bm_phys>>12)+p)){ bset((bm_phys>>12)+p); free_frames--; } }
 }
+/* Tek 4 KiB fiziksel sayfa ayir (sifirlanmis). 0 = bellek yok. */
+uint64_t pmm_alloc_page(void){
+    for(uint64_t i=0x100;i<nframes;i++) if(!btst(i)){ bset(i); free_frames--; memset((void*)(g_boot.hhdm+(i<<12)),0,4096); return i<<12; }
+    return 0;
+}
+/* Cihaz belleklerini (MMIO) HHDM adresine, onbellegi kapali olarak esler. Bootloader yalnizca RAM'i eslemis olabilir. */
+#define PG_P 1ull
+#define PG_RW 2ull
+#define PG_PWT 8ull
+#define PG_PCD 16ull
+#define PG_PS 128ull
+#define PG_NX (1ull<<63)
+static uint64_t *tbl_next(uint64_t *t,int idx,bool *ps){
+    *ps=false; if(t[idx]&PG_P){ if(t[idx]&PG_PS){ *ps=true; return 0; } return (uint64_t*)(g_boot.hhdm+(t[idx]&0x000FFFFFFFFFF000ull)); }
+    uint64_t pg=pmm_alloc_page(); if(!pg) return 0; t[idx]=pg|PG_P|PG_RW; return (uint64_t*)(g_boot.hhdm+pg);
+}
+bool vmm_map_mmio(uint64_t phys,uint64_t size){
+    uint64_t cr3; __asm__ volatile("mov %%cr3,%0":"=r"(cr3)); uint64_t *pml4=(uint64_t*)(g_boot.hhdm+(cr3&0x000FFFFFFFFFF000ull));
+    for(uint64_t a=phys&~4095ull;a<phys+size;a+=4096){
+        uint64_t va=g_boot.hhdm+a; bool ps;
+        uint64_t *pdpt=tbl_next(pml4,(va>>39)&511,&ps); if(ps||!pdpt) return false;
+        uint64_t *pd=tbl_next(pdpt,(va>>30)&511,&ps);  if(ps) continue; if(!pd) return false;     /* 1 GiB sayfayla zaten esli */
+        uint64_t *pt=tbl_next(pd,(va>>21)&511,&ps);    if(ps) continue; if(!pt) return false;     /* 2 MiB sayfayla zaten esli */
+        pt[(va>>12)&511]=a|PG_P|PG_RW|PG_PWT|PG_PCD|PG_NX;
+        __asm__ volatile("invlpg (%0)"::"r"(va):"memory");
+    }
+    return true;
+}
 uint64_t pmm_total_pages(void){ return total_usable_frames; }
 uint64_t pmm_free_pages(void){ return free_frames; }
 
 /* ---------------- heap ---------------- */
-typedef struct blk { size_t size; struct blk *next; bool free; } blk_t;
+typedef struct blk { size_t size; struct blk *next; bool free; uint64_t pad; } blk_t;   /* 32 bayt: yuk 16-hizali */
 static blk_t *head; static uint64_t hsize, hused;
 
 void heap_init(void){
