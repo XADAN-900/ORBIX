@@ -1,0 +1,119 @@
+#include "orbis.h"
+
+static uint32_t W, H, P;                 /* P: piksel cinsinden pitch */
+static uint32_t *fbmem, *bb, *wall, *tgt;
+
+static uint64_t isqrt64(uint64_t n){
+    uint64_t r=0, bit=1ull<<62; while(bit>n) bit>>=2;
+    while(bit){ if(n>=r+bit){ n-=r+bit; r=(r>>1)+bit; } else r>>=1; bit>>=2; } return r;
+}
+uint32_t gfx_w(void){ return W; } uint32_t gfx_h(void){ return H; }
+uint32_t *gfx_target(void){ return tgt; }
+
+void gfx_init(void){
+    fbmem = g_boot.fb; W = g_boot.fb_w; H = g_boot.fb_h; P = g_boot.fb_pitch/4;
+    bb = kmalloc((size_t)W*H*4); wall = kmalloc((size_t)W*H*4);
+    if(!bb || !wall) panic("gfx: arka tampon ayrilamadi (%ux%u)", W, H);
+    tgt = bb;
+}
+void gfx_flip(void){
+    for(uint32_t y=0;y<H;y++) memcpy(fbmem + (size_t)y*P, bb + (size_t)y*W, (size_t)W*4);
+}
+uint32_t gfx_mix(uint32_t a, uint32_t b, int t){      /* t: 0..256, a->b (paketlenmis kanal aritmetigi) */
+    uint32_t it = 256 - t;
+    uint32_t rb = (((a & 0xFF00FF) * it + (b & 0xFF00FF) * t) >> 8) & 0xFF00FF;
+    uint32_t g  = (((a & 0x00FF00) * it + (b & 0x00FF00) * t) >> 8) & 0x00FF00;
+    return rb | g;
+}
+static inline void px(int x,int y,uint32_t c){ if((unsigned)x<W && (unsigned)y<H) tgt[(size_t)y*W+x]=c; }
+static inline void pxa(int x,int y,uint32_t c,int a){
+    if((unsigned)x<W && (unsigned)y<H && a>0){ uint32_t *p=&tgt[(size_t)y*W+x]; *p = a>=256 ? c : gfx_mix(*p,c,a); } }
+
+void gfx_fill(int x,int y,int w,int h,uint32_t c){
+    if(x<0){w+=x;x=0;} if(y<0){h+=y;y=0;}
+    if(x+w>(int)W) w=W-x; if(y+h>(int)H) h=H-y; if(w<=0||h<=0) return;
+    for(int j=0;j<h;j++){ uint32_t *p=tgt+(size_t)(y+j)*W+x;
+        uint64_t n=w; __asm__ volatile("rep stosl":"+D"(p),"+c"(n):"a"(c):"memory"); }
+}
+void gfx_fill_alpha(int x,int y,int w,int h,uint32_t c,int a){
+    if(x<0){w+=x;x=0;} if(y<0){h+=y;y=0;}
+    if(x+w>(int)W) w=W-x; if(y+h>(int)H) h=H-y; if(w<=0||h<=0) return;
+    for(int j=0;j<h;j++){ uint32_t *p=tgt+(size_t)(y+j)*W+x; for(int i=0;i<w;i++) p[i]=gfx_mix(p[i],c,a); }
+}
+void gfx_rect(int x,int y,int w,int h,uint32_t c){
+    gfx_fill(x,y,w,1,c); gfx_fill(x,y+h-1,w,1,c); gfx_fill(x,y,1,h,c); gfx_fill(x+w-1,y,1,h,c);
+}
+static void rrect_impl(int x,int y,int w,int h,int r,uint32_t c,int a){
+    for(int j=0;j<h;j++){
+        int inset=0;
+        if(j<r){ int dy=r-j; inset = r - (int)isqrt64((uint64_t)(r*r - (dy-1)*(dy-1)) ); if(inset<0) inset=0; }
+        else if(j>=h-r){ int dy=j-(h-r-1); inset = r - (int)isqrt64((uint64_t)(r*r - (dy-1)*(dy-1))); if(inset<0) inset=0; }
+        if(a>=256) gfx_fill(x+inset,y+j,w-2*inset,1,c); else gfx_fill_alpha(x+inset,y+j,w-2*inset,1,c,a);
+    }
+}
+void gfx_rrect(int x,int y,int w,int h,int r,uint32_t c){ rrect_impl(x,y,w,h,r,c,256); }
+void gfx_rrect_alpha(int x,int y,int w,int h,int r,uint32_t c,int a){ rrect_impl(x,y,w,h,r,c,a); }
+
+static void ring_ex(int cx,int cy,int r16,int th16,uint32_t c1,uint32_t c2,int alpha,bool filled){
+    int outer = r16 + th16/2, inner = filled ? -64 : r16 - th16/2;
+    int ext = outer/16 + 2;
+    for(int y=cy-ext;y<=cy+ext;y++) for(int x=cx-ext;x<=cx+ext;x++){
+        int dx=x-cx, dy=y-cy;
+        int d = (int)isqrt64(((uint64_t)(dx*dx+dy*dy))<<8);
+        int a1 = d - inner + 8; if(a1<0) a1=0; if(a1>16) a1=16;
+        int a2 = outer - d + 8; if(a2<0) a2=0; if(a2>16) a2=16;
+        int cov = (a1<a2?a1:a2)*16; if(filled) cov = (a2)*16;
+        if(cov<=0) continue; if(cov>255) cov=255;
+        int t = ((dx+dy)*256)/(4*(ext)) + 128; if(t<0)t=0; if(t>256)t=256;
+        uint32_t c = c1==c2 ? c1 : gfx_mix(c1,c2,t);
+        pxa(x,y,c,(cov*alpha)>>8);
+    }
+}
+void gfx_circle(int cx,int cy,int r,uint32_t c){ ring_ex(cx,cy,r*16,r*32,c,c,256,true); }
+void gfx_ring(int cx,int cy,int r,int thick,uint32_t c1,uint32_t c2){ ring_ex(cx,cy,r*16,thick*16,c1,c2,256,false); }
+
+void gfx_char(int x,int y,char ch,uint32_t fg,int s){
+    const uint8_t *g = orbis_font[(uint8_t)ch & 127];
+    for(int r=0;r<16;r++){ uint8_t bits=g[r]; if(!bits) continue;
+        for(int b=0;b<8;b++) if(bits&(0x80>>b)){
+            if(s==1) px(x+b,y+r,fg); else gfx_fill(x+b*s,y+r*s,s,s,fg); } }
+}
+void gfx_text(int x,int y,const char *str,uint32_t fg,int s){
+    for(;*str;str++,x+=8*s) gfx_char(x,y,*str,fg,s);
+}
+void gfx_text_c(int cx,int y,const char *str,uint32_t fg,int s){
+    gfx_text(cx - (int)strlen(str)*4*s, y, str, fg, s);
+}
+
+/* ORBIS logosu: gradyan halka + yorungede bir uydu */
+#define LOGO_A RGB(125,249,255)
+#define LOGO_B RGB(108,92,231)
+void gfx_logo(int cx,int cy,int size){
+    int r16 = size*8;                      /* yaricap = size/2 */
+    ring_ex(cx,cy,(size*78*16)/100,32,RGB(230,234,245),RGB(230,234,245),110,false);   /* ince yorunge */
+    ring_ex(cx,cy,r16,size*16*18/100,LOGO_A,LOGO_B,256,false);
+    int dx = cx + size*695/1000, dy = cy - size*354/1000;
+    ring_ex(dx,dy,size/12*16,0,RGB(230,234,245),RGB(230,234,245),256,true);
+}
+
+void gfx_wallpaper_build(void){
+    uint32_t *save = tgt; tgt = wall;
+    uint32_t top = RGB(10,13,24), bot = RGB(24,18,52);
+    for(uint32_t y=0;y<H;y++){ uint32_t c = gfx_mix(top,bot,(int)(y*256/H));
+        uint32_t *row = wall + (size_t)y*W; for(uint32_t x=0;x<W;x++) row[x]=c; }
+    int cx = W*70/100, cy = H*45/100, s = H*70/100;
+    ring_ex(cx,cy,s*8,s*16*10/100,RGB(125,249,255),RGB(108,92,231),22,false);
+    ring_ex(cx,cy,(s*78*16)/100*10/10,24,RGB(230,234,245),RGB(230,234,245),20,false);
+    ring_ex(cx,cy,s*8*14/10,16,RGB(108,92,231),RGB(108,92,231),18,false);
+    tgt = save;
+}
+void gfx_wallpaper_blit(void){ memcpy(bb,wall,(size_t)W*H*4); }
+
+static const char *cur[19] = {
+ "X           ","XX          ","X.X         ","X..X        ","X...X       ","X....X      ","X.....X     ",
+ "X......X    ","X.......X   ","X........X  ","X.....XXXXX ","X..X..X     ","X.X X..X    ","XX  X..X    ",
+ "X    X..X   ","     X..X   ","      X..X  ","      X..X  ","       XX   " };
+void gfx_cursor(int x,int y){
+    for(int j=0;j<19;j++) for(int i=0;i<12;i++){
+        char c=cur[j][i]; if(c=='X') px(x+i,y+j,RGB(10,10,16)); else if(c=='.') px(x+i,y+j,RGB(245,247,252)); }
+}

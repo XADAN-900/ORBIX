@@ -1,0 +1,56 @@
+<p align="center"><img src="assets/orbis-logo.png" width="120" alt="ORBIS"></p>
+
+# ORBIS
+
+> ORBIS is an independent 64-bit operating system built from the ground up, featuring a custom kernel, native terminal, package manager, live environment and graphical desktop.
+
+**Durum: v0.0.1 "Genesis" — erken geliştirme.** Bu belge neyin çalıştığını ve neyin çalışmadığını açıkça belirtir.
+
+## Şu an gerçekten çalışanlar (QEMU BIOS + UEFI'de test edilir)
+
+| Bileşen | Durum |
+|---|---|
+| x86_64 monolithic kernel (C + Assembly), Limine ile önyükleme | ✅ |
+| GDT/TSS/IDT, istisna yönetimi, PIC, PIT (100 Hz) | ✅ |
+| Fiziksel bellek yöneticisi (bitmap) + kernel heap | ✅ |
+| Seri port günlüğü, kernel log, panic ekranı | ✅ |
+| PS/2 klavye ve fare, RTC | ✅ |
+| Framebuffer grafik katmanı, ORBIS logosu | ✅ |
+| **ORBIS Terminal + ORBIS Shell** (tek terminal; Live ve Recovery'de aynı) | ✅ geçmiş, Tab tamamlama, sözdizimi renklendirme, `\|` (`find`,`count`), `>` / `>>` |
+| RAM dosya sistemi (dizinler, dosyalar) | ✅ geçici |
+| ORBIS Desktop: üst çubuk, dock, sürüklenebilir pencereler, koyu/açık tema | ✅ |
+| Uygulamalar: Terminal, System Monitor | ✅ |
+| Live Mode / Recovery Mode (Limine boot menüsünden) | ✅ |
+
+## Henüz YOK (komutlar bunu açıkça söyler)
+
+Diske kurulum (Installer), AHCI/NVMe/USB sürücüleri, ORBFS, ağ (TCP/IP), OPM paket yöneticisi, çoklu görev/scheduler, userspace, SMP/APIC, ses, kalıcı depolama. Dock'taki **Install ORBIS** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
+
+## ISO indirme ve çalıştırma
+
+* GitHub → **Actions** → son başarılı `build` → Artifact **ORBIS-x86_64-ISO** → `orbis-x86_64.iso`
+* Sürümler için **Releases** sayfası.
+
+```sh
+qemu-system-x86_64 -m 512M -cdrom orbis-x86_64.iso -serial stdio
+```
+VirtualBox: Type *Other/Unknown (64-bit)*, ≥256 MB RAM, ISO'yu optik sürücüye bağlayın. Gerçek donanım denenmedi.
+
+Boot menüsü: **Start ORBIS Live Mode** / **Recovery Mode**. İlk komutlar: `help`, `system info`, `system status`, `file list`.
+
+## Derleme
+
+Bkz. [BUILD.md](BUILD.md). Kısaca: `sudo apt install build-essential xorriso qemu-system-x86 ovmf mtools` → Limine binary dalını klonla → `make iso LIMINE=<yol>` → `make test`.
+
+## Mimari
+
+```
+boot/      Limine yapılandırması (Boot Menu)
+kernel/    boot.c arch.c isr.S mem.c drivers.c gfx.c ramfs.c term.c shell.c desktop.c
+tools/     genfont.py (font), qemu_test.py (otomatik boot testi)
+assets/    logo
+```
+Kernel `-mcmodel=kernel` ile higher-half (0xffffffff80000000) adreste çalışır, Limine'ın sayfa tablolarını kullanır (kendi VMM'imiz planlanıyor). Aynı kernel iki modda açılır (`cmdline: mode=live|recovery`); Recovery, aynı Terminal/Shell'i tanılama ile tam ekran başlatır.
+
+## Lisans
+BSD-2-Clause, bkz. [LICENSE](LICENSE).

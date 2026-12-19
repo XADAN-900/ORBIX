@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""ORBIS QEMU boot testi. Kullanim: qemu_test.py <iso> [--uefi] [--recovery] [--shots dizin]
+Seri port ciktisini dogrular, tusa basar, ekran goruntusu alir. Basarisizsa cikis kodu 1."""
+import subprocess, sys, time, socket, os, shutil, argparse
+ap = argparse.ArgumentParser()
+ap.add_argument("iso"); ap.add_argument("--uefi", action="store_true"); ap.add_argument("--recovery", action="store_true")
+ap.add_argument("--shots", default="build/shots"); ap.add_argument("--timeout", type=int, default=90)
+a = ap.parse_args()
+os.makedirs(a.shots, exist_ok=True)
+tag = ("uefi" if a.uefi else "bios") + ("-recovery" if a.recovery else "-live")
+serial = f"build/serial-{tag}.log"; sock = f"/tmp/orbis-mon-{tag}.sock"
+for f in (serial, sock):
+    if os.path.exists(f): os.remove(f)
+cmd = ["qemu-system-x86_64", "-m", "512M", "-cdrom", a.iso, "-boot", "d", "-serial", f"file:{serial}",
+       "-monitor", f"unix:{sock},server,nowait", "-display", "none", "-vga", "std", "-no-reboot"]
+if a.uefi:
+    vars_ = f"/tmp/OVMF_VARS-{tag}.fd"; shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.fd", vars_)
+    cmd += ["-machine", "q35", "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
+            "-drive", f"if=pflash,format=raw,file={vars_}"]
+p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+def log(): 
+    try: return open(serial, errors="replace").read()
+    except FileNotFoundError: return ""
+for _ in range(50):
+    if os.path.exists(sock): break
+    time.sleep(0.1)
+mon = socket.socket(socket.AF_UNIX); mon.connect(sock); mon.settimeout(2); time.sleep(0.3)
+def mcmd(c):
+    mon.sendall((c + "\n").encode()); time.sleep(0.15)
+    try: mon.recv(65536)
+    except Exception: pass
+def keys(s):
+    names = {" ": "spc", "\n": "ret", "|": "shift-backslash", ">": "shift-dot", "-": "minus", "/": "slash", ".": "dot", "_": "shift-minus", "\"": "shift-apostrophe"}
+    for ch in s:
+        mcmd("sendkey " + names.get(ch, ch)); time.sleep(0.05)
+def shot(name):
+    ppm = f"{a.shots}/{tag}-{name}.ppm"; mcmd(f"screendump {ppm}"); time.sleep(0.4)
+    try:
+        from PIL import Image; Image.open(ppm).save(ppm[:-4] + ".png"); os.remove(ppm)
+    except Exception as e: print("shot error", e)
+def wait(s, t):
+    end = time.time() + t
+    while time.time() < end:
+        if s in log(): return True
+        if p.poll() is not None: return False
+        time.sleep(0.5)
+    return False
+results = []
+def check(name, ok): results.append((name, ok)); print(("PASS " if ok else "FAIL ") + name)
+try:
+    if a.recovery:
+        time.sleep(4); shot("menu"); keys("down"); keys("\n") if False else None
+        mcmd("sendkey down"); mcmd("sendkey ret")
+    else:
+        time.sleep(4); shot("menu"); mcmd("sendkey ret")
+    ok = wait("ORBIS READY", a.timeout)
+    check("kernel boot (ORBIS READY on serial)", ok)
+    L = log()
+    check("bootloader reported", "Limine" in L)
+    check("framebuffer detected", "framebuffer" in L)
+    check("memory manager up", "[mem] heap" in L)
+    check("interrupts enabled", "kesmeler etkin" in L)
+    check("mode selected correctly", ("mode: recovery" in L) == a.recovery)
+    if ok:
+        time.sleep(2); shot("desktop")
+        keys("system info\n"); time.sleep(1.5); shot("sysinfo")
+        keys("memory info\n"); time.sleep(1); 
+        keys("file write note.txt hello orbis\n"); keys("file read note.txt\n"); time.sleep(1)
+        keys("file list | count\n"); keys("network status\n"); time.sleep(1); shot("commands")
+        [mcmd("mouse_move 0 43") for _ in range(9)]; mcmd("mouse_button 1"); time.sleep(0.2); mcmd("mouse_button 0"); time.sleep(0.6)
+        [mcmd("mouse_move 43 0") for _ in range(2)]; mcmd("mouse_button 1"); time.sleep(0.2); mcmd("mouse_button 0"); time.sleep(0.8); shot("apps")
+        check("still alive after commands", p.poll() is None and "PANIC" not in log())
+    check("no kernel panic", "PANIC" not in log())
+finally:
+    p.terminate()
+    try: p.wait(5)
+    except Exception: p.kill()
+print("--- serial log ---"); print(log())
+sys.exit(0 if results and all(o for _, o in results) else 1)

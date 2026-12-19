@@ -1,0 +1,130 @@
+#include "orbis.h"
+
+/* ---------------- seri port (COM1) ---------------- */
+#define COM1 0x3F8
+void serial_init(void){
+    outb(COM1+1,0); outb(COM1+3,0x80); outb(COM1+0,1); outb(COM1+1,0);   /* 115200 baud */
+    outb(COM1+3,0x03); outb(COM1+2,0xC7); outb(COM1+4,0x0B);
+}
+void serial_putc(char c){
+    for(int i=0;i<100000 && !(inb(COM1+5)&0x20);i++);
+    outb(COM1,c);
+}
+
+/* ---------------- PIT zamanlayici ---------------- */
+static volatile uint64_t ticks; static uint32_t thz;
+static void timer_irq(void){ ticks++; }
+void timer_init(uint32_t hz){
+    thz = hz; uint32_t div = 1193182 / hz;
+    outb(0x43,0x36); outb(0x40,div&0xFF); outb(0x40,div>>8);
+    irq_register(0,timer_irq);
+}
+uint64_t timer_ticks(void){ return ticks; }
+uint32_t timer_hz(void){ return thz; }
+
+/* ---------------- PS/2 ---------------- */
+static void ps2_wait_w(void){ for(int i=0;i<100000 && (inb(0x64)&2);i++); }
+static bool ps2_wait_r(void){ for(int i=0;i<100000;i++) if(inb(0x64)&1) return true; return false; }
+static void ps2_drain(void){ while(inb(0x64)&1) inb(0x60); }
+
+#define KQ 64
+static key_event_t kq[KQ]; static volatile int kh, kt;
+static bool k_shift,k_ctrl,k_alt,k_caps,k_e0;
+static const char sc_lo[128] = {0,27,'1','2','3','4','5','6','7','8','9','0','-','=','\b','\t',
+ 'q','w','e','r','t','y','u','i','o','p','[',']','\n',0,'a','s','d','f','g','h','j','k','l',';','\'','`',
+ 0,'\\','z','x','c','v','b','n','m',',','.','/',0,'*',0,' '};
+static const char sc_hi[128] = {0,27,'!','@','#','$','%','^','&','*','(',')','_','+','\b','\t',
+ 'Q','W','E','R','T','Y','U','I','O','P','{','}','\n',0,'A','S','D','F','G','H','J','K','L',':','"','~',
+ 0,'|','Z','X','C','V','B','N','M','<','>','?',0,'*',0,' '};
+static void kq_push(int key){
+    int n=(kt+1)%KQ; if(n==kh) return;
+    kq[kt]=(key_event_t){ key,k_ctrl,k_alt,k_shift }; kt=n;
+}
+static void kbd_irq(void){
+    uint8_t sc = inb(0x60);
+    if(sc==0xE0){ k_e0=true; return; }
+    bool rel = sc & 0x80; uint8_t c = sc & 0x7F; bool e0=k_e0; k_e0=false;
+    if(c==0x2A||c==0x36){ k_shift=!rel; return; }
+    if(c==0x1D){ k_ctrl=!rel; return; }
+    if(c==0x38){ k_alt=!rel; return; }
+    if(c==0x3A){ if(!rel) k_caps=!k_caps; return; }
+    if(e0 && (c==0x5B||c==0x5C)){ if(!rel) kq_push(KEY_SUPER); return; }
+    if(rel) return;
+    if(e0){
+        switch(c){ case 0x48:kq_push(KEY_UP);break; case 0x50:kq_push(KEY_DOWN);break;
+            case 0x4B:kq_push(KEY_LEFT);break; case 0x4D:kq_push(KEY_RIGHT);break;
+            case 0x47:kq_push(KEY_HOME);break; case 0x4F:kq_push(KEY_END);break;
+            case 0x53:kq_push(KEY_DEL);break; case 0x49:kq_push(KEY_PGUP);break; case 0x51:kq_push(KEY_PGDN);break; }
+        return;
+    }
+    if(c>=0x3B && c<=0x3E){ kq_push(KEY_F1 + (c-0x3B)); return; }
+    if(c>=sizeof sc_lo) return;
+    char ch = (k_shift ? sc_hi : sc_lo)[c];
+    if(k_caps && ch>='a' && ch<='z') ch -= 32; else if(k_caps && k_shift && ch>='A' && ch<='Z') ch += 32;
+    if(ch) kq_push((uint8_t)ch);
+}
+bool kbd_poll(key_event_t *e){
+    if(kh==kt) return false; *e = kq[kh]; kh=(kh+1)%KQ; return true;
+}
+void kbd_init(void){ ps2_drain(); irq_register(1,kbd_irq); }
+
+static mouse_state_t ms; static bool ms_dirty; static uint8_t mpk[3]; static int mpi;
+static void mouse_irq(void){
+    uint8_t b = inb(0x60);
+    if(mpi==0 && !(b&8)) return;                  /* senkron degil */
+    mpk[mpi++]=b; if(mpi<3) return; mpi=0;
+    int dx = (int8_t)mpk[1], dy = -(int8_t)mpk[2];
+    if(mpk[0] & 0xC0) return;                     /* tasma */
+    ms.x += dx; ms.y += dy;
+    if(ms.x<0) ms.x=0; if(ms.y<0) ms.y=0;
+    if(ms.x>=(int)gfx_w()) ms.x=gfx_w()-1; if(ms.y>=(int)gfx_h()) ms.y=gfx_h()-1;
+    ms.l = mpk[0]&1; ms.r = mpk[0]&2; ms.m = mpk[0]&4; ms_dirty = true;
+}
+static bool mouse_cmd(uint8_t c){
+    ps2_wait_w(); outb(0x64,0xD4); ps2_wait_w(); outb(0x60,c);
+    return ps2_wait_r() && inb(0x60)==0xFA;
+}
+void mouse_init(void){
+    ms.x = gfx_w()/2; ms.y = gfx_h()/2;
+    ps2_wait_w(); outb(0x64,0xA8);
+    ps2_wait_w(); outb(0x64,0x20); ps2_wait_r(); uint8_t cfg = inb(0x60);
+    cfg |= 2; cfg &= ~0x20;
+    ps2_wait_w(); outb(0x64,0x60); ps2_wait_w(); outb(0x60,cfg);
+    bool ok = mouse_cmd(0xF6) && mouse_cmd(0xF4);
+    ps2_drain();
+    kprintf("[mouse] PS/2 fare %s\n", ok ? "etkin" : "BULUNAMADI");
+    if(ok) irq_register(12,mouse_irq);
+}
+bool mouse_poll(mouse_state_t *m){
+    if(!ms_dirty) return false;
+    cli(); *m = ms; ms_dirty=false; sti(); return true;
+}
+
+/* ---------------- RTC ---------------- */
+static uint8_t cmos(uint8_t r){ outb(0x70,r); return inb(0x71); }
+void rtc_get(int *y,int *mo,int *d,int *h,int *mi,int *s){
+    while(cmos(0x0A)&0x80);
+    uint8_t sec=cmos(0),min=cmos(2),hr=cmos(4),day=cmos(7),mon=cmos(8),yr=cmos(9),b=cmos(0x0B);
+    if(!(b&4)){
+        #define BCD(x) (((x)&0xF)+((x)>>4)*10)
+        bool pm = hr & 0x80; sec=BCD(sec);min=BCD(min);hr=BCD(hr&0x7F);day=BCD(day);mon=BCD(mon);yr=BCD(yr);
+        if(!(b&2) && pm) hr=(hr+12)%24;
+    }
+    *y=2000+yr; *mo=mon; *d=day; *h=hr; *mi=min; *s=sec;
+}
+
+/* ---------------- guc ---------------- */
+void system_reboot(void){
+    cli();
+    for(int i=0;i<100000 && (inb(0x64)&2);i++);
+    outb(0x64,0xFE);
+    for(;;) hlt();
+}
+void system_shutdown(void){
+    cli();
+    outw(0x604,0x2000);    /* QEMU / ACPI PM1a (QEMU) */
+    outw(0xB004,0x2000);   /* eski QEMU / Bochs */
+    outw(0x4004,0x3400);   /* VirtualBox */
+    kprintf("[power] ACPI kapatma henuz uygulanmadi, CPU durduruluyor\n");
+    for(;;) hlt();
+}

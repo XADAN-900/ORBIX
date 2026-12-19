@@ -1,0 +1,153 @@
+/* ORBIS ortak kernel basligi */
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdarg.h>
+
+#define ORBIS_VERSION "0.0.1"
+#define ORBIS_CODENAME "Genesis"
+
+/* ---- port G/C ---- */
+static inline void outb(uint16_t p, uint8_t v){ __asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p)); }
+static inline uint8_t inb(uint16_t p){ uint8_t v; __asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p)); return v; }
+static inline void outw(uint16_t p, uint16_t v){ __asm__ volatile("outw %0,%1"::"a"(v),"Nd"(p)); }
+static inline void io_wait(void){ outb(0x80,0); }
+static inline void cli(void){ __asm__ volatile("cli"); }
+static inline void sti(void){ __asm__ volatile("sti"); }
+static inline void hlt(void){ __asm__ volatile("hlt"); }
+static inline uint64_t rdtsc(void){ uint32_t a,d; __asm__ volatile("rdtsc":"=a"(a),"=d"(d)); return ((uint64_t)d<<32)|a; }
+
+/* ---- string / printf ---- */
+void *memcpy(void *d, const void *s, size_t n);
+void *memset(void *d, int c, size_t n);
+void *memmove(void *d, const void *s, size_t n);
+int memcmp(const void *a, const void *b, size_t n);
+size_t strlen(const char *s);
+int strcmp(const char *a, const char *b);
+int strncmp(const char *a, const char *b, size_t n);
+char *strcpy(char *d, const char *s);
+char *strncpy(char *d, const char *s, size_t n);
+int kvsnprintf(char *buf, size_t n, const char *fmt, va_list ap);
+int ksnprintf(char *buf, size_t n, const char *fmt, ...);
+void kprintf(const char *fmt, ...);          /* seri porta + kernel log */
+size_t klog_read(char *out, size_t max);
+uint64_t parse_u64(const char *s, bool *ok);
+
+/* ---- boot ---- */
+typedef struct {
+    uint64_t hhdm;
+    uint64_t mem_total, mem_usable;
+    char cmdline[128];
+    char bootloader[48];
+    bool uefi_like;
+    int mode;                 /* 0=live 1=recovery */
+    uint32_t fb_w, fb_h, fb_pitch, fb_bpp;
+    uint32_t *fb;
+    uint64_t kernel_phys;
+} boot_info_t;
+extern boot_info_t g_boot;
+enum { MODE_LIVE = 0, MODE_RECOVERY = 1 };
+
+/* ---- mimari ---- */
+typedef struct {
+    uint64_t r15,r14,r13,r12,r11,r10,r9,r8,rbp,rdi,rsi,rdx,rcx,rbx,rax;
+    uint64_t vec, err, rip, cs, rflags, rsp, ss;
+} frame_t;
+void arch_init(void);
+typedef void (*irq_fn)(void);
+void irq_register(int irq, irq_fn fn);
+void panic(const char *fmt, ...) __attribute__((noreturn));
+void cpu_vendor(char *out);
+void cpu_brand(char *out);
+
+/* ---- bellek ---- */
+void pmm_init(void);
+uint64_t pmm_total_pages(void);
+uint64_t pmm_free_pages(void);
+void heap_init(void);
+void *kmalloc(size_t n);
+void *kzalloc(size_t n);
+void kfree(void *p);
+void *krealloc(void *p, size_t n);
+uint64_t heap_used(void);
+uint64_t heap_size(void);
+
+/* ---- suruculer ---- */
+void serial_init(void);
+void serial_putc(char c);
+void timer_init(uint32_t hz);
+uint64_t timer_ticks(void);
+uint32_t timer_hz(void);
+void kbd_init(void);
+void mouse_init(void);
+void rtc_get(int *y,int *mo,int *d,int *h,int *mi,int *s);
+void system_reboot(void) __attribute__((noreturn));
+void system_shutdown(void) __attribute__((noreturn));
+
+/* girdi olaylari */
+enum { KEY_NONE=0, KEY_UP=0x100, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_END,
+       KEY_DEL, KEY_PGUP, KEY_PGDN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_SUPER };
+typedef struct { int key; bool ctrl, alt, shift; } key_event_t;
+bool kbd_poll(key_event_t *e);
+typedef struct { int x, y; bool l, r, m; bool moved, changed; } mouse_state_t;
+bool mouse_poll(mouse_state_t *m);
+
+/* ---- grafik ---- */
+#define RGB(r,g,b) (((uint32_t)(r)<<16)|((uint32_t)(g)<<8)|(uint32_t)(b))
+void gfx_init(void);
+uint32_t gfx_w(void); uint32_t gfx_h(void);
+uint32_t *gfx_target(void);
+void gfx_flip(void);
+void gfx_fill(int x,int y,int w,int h,uint32_t c);
+void gfx_fill_alpha(int x,int y,int w,int h,uint32_t c,int a);
+void gfx_rect(int x,int y,int w,int h,uint32_t c);
+void gfx_rrect(int x,int y,int w,int h,int r,uint32_t c);
+void gfx_rrect_alpha(int x,int y,int w,int h,int r,uint32_t c,int a);
+void gfx_circle(int cx,int cy,int r,uint32_t c);
+void gfx_ring(int cx,int cy,int r,int thick,uint32_t c1,uint32_t c2);
+void gfx_char(int x,int y,char ch,uint32_t fg,int scale);
+void gfx_text(int x,int y,const char *s,uint32_t fg,int scale);
+void gfx_text_c(int cx,int y,const char *s,uint32_t fg,int scale);
+void gfx_logo(int cx,int cy,int size);
+uint32_t gfx_mix(uint32_t a,uint32_t b,int t256);
+void gfx_cursor(int x,int y);
+void gfx_wallpaper_build(void);
+void gfx_wallpaper_blit(void);
+extern const uint8_t orbis_font[128][16];
+
+/* ---- ramfs ---- */
+#define FS_NAME 32
+typedef struct fsnode {
+    char name[FS_NAME]; bool dir, used; int parent;
+    uint8_t *data; size_t size, cap; uint64_t mtime;
+} fsnode_t;
+void fs_init(void);
+int  fs_lookup(const char *path, int cwd);
+int  fs_create(const char *path, int cwd, bool dir);
+int  fs_remove(int node);
+int  fs_write(int node, const void *d, size_t n, bool append);
+int  fs_root(void);
+fsnode_t *fs_node(int i);
+int  fs_count(void);
+void fs_path(int node, char *out, size_t n);
+int  fs_children(int dir, int *out, int max);
+
+/* ---- terminal / shell ---- */
+typedef struct term term_t;
+term_t *term_create(int cols, int rows);
+void term_putc(term_t *t, char c);
+void term_puts(term_t *t, const char *s);
+void term_printf(term_t *t, const char *fmt, ...);
+void term_color(term_t *t, uint32_t fg);
+void term_clear(term_t *t);
+void term_draw(term_t *t, int x, int y, bool focused);
+void term_resize_dims(term_t *t, int *cols, int *rows);
+void shell_init(term_t *t);
+void shell_key(term_t *t, key_event_t *e);
+bool shell_exit_requested(void);
+extern int g_theme; /* 0 koyu 1 acik */
+
+/* ---- masaustu ---- */
+void desktop_run(void) __attribute__((noreturn));
+void desktop_recovery(void) __attribute__((noreturn));

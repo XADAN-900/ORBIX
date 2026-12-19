@@ -1,0 +1,45 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bağımlılıkları yükle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential xorriso qemu-system-x86 ovmf mtools python3-pil
+          git clone --depth=1 --branch=v8.x-binary https://github.com/limine-bootloader/limine.git "$RUNNER_TEMP/limine" && make -C "$RUNNER_TEMP/limine"
+      - name: Derle ve test et
+        run: |
+          make iso LIMINE="$RUNNER_TEMP/limine"
+          python3 tools/qemu_test.py build/orbis-x86_64.iso
+          python3 tools/qemu_test.py build/orbis-x86_64.iso --uefi
+          python3 tools/qemu_test.py build/orbis-x86_64.iso --recovery
+          python3 tools/qemu_test.py build/orbis-x86_64.iso --uefi --recovery
+      - name: Sürüm dosyalarını hazırla
+        run: |
+          mkdir -p release && cp build/orbis-x86_64.iso release/
+          (cd release && sha256sum orbis-x86_64.iso > SHA256SUMS.txt)
+          { echo "ORBIS ${GITHUB_REF_NAME}"; echo "Commit: ${GITHUB_SHA}"; echo "Derleme tarihi: $(date -u +%FT%TZ)";
+            echo "GCC: $(gcc --version | head -1)"; echo "Limine: v8.x-binary"; echo "Testler: QEMU BIOS+UEFI, Live+Recovery"; } > release/build-information.txt
+          cat > release/NOTES.md <<NOTES
+          ## ORBIS ${GITHUB_REF_NAME}
+          Bağımsız 64-bit ORBIS işletim sisteminin erken geliştirme sürümü. Kendi kernelimiz, terminalimiz ve masaüstümüz ile QEMU'da (BIOS/UEFI) önyüklenir.
+
+          **Çalışanlar:** Limine önyükleme, Live Mode, Recovery Mode, ORBIS Terminal + Shell, RAM dosya sistemi, klavye/fare, grafik masaüstü.
+          **Henüz yok:** diske kurulum, depolama/ağ sürücüleri, OPM, çoklu görev. Ayrıntı: ROADMAP.md
+
+          Doğrulama: \`sha256sum -c SHA256SUMS.txt\`
+          NOTES
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: release/NOTES.md
+          files: |
+            release/orbis-x86_64.iso
+            release/SHA256SUMS.txt
+            release/build-information.txt

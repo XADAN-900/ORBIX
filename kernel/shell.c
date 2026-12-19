@@ -1,0 +1,339 @@
+#include "orbis.h"
+/* ORBIS Shell: yerel komut yorumlayici. Bash/PowerShell degildir: "<isim> <eylem> [argumanlar]" bicimi. */
+void term_get_cursor(term_t *t,int *x,int *y,int *sc);
+void term_set_cursor(term_t *t,int x,int y);
+int  term_cols(term_t *t);
+
+#define C_OK   RGB(46,185,115)
+#define C_WARN RGB(224,160,40)
+#define C_ERR  RGB(235,75,90)
+#define C_ACC  RGB(70,170,235)
+#define C_DIM  RGB(130,138,165)
+
+static void strcat_(char *d,size_t n,const char *s){ size_t l=strlen(d); size_t i=0; while(s[i] && l+i+1<n){ d[l+i]=s[i]; i++; } d[l+i]=0; }
+static const char *strchr_(const char *s,char c){ for(;*s;s++) if(*s==c) return s; return 0; }
+static term_t *T; static int cwd; static bool exit_req;
+static char line[256]; static int len, pos;
+static char hist[16][256]; static int hn, hi = -1;
+static int sx, sy;                     /* girdi satirinin baslangic konumu */
+static char *cap; static size_t cap_n, cap_max;   /* yakalama (pipe / yonlendirme) */
+static uint32_t cur_col;
+
+static void out_col(uint32_t c){ cur_col=c; }
+static void out(const char *fmt,...){
+    char b[1024]; va_list ap; va_start(ap,fmt); kvsnprintf(b,sizeof b,fmt,ap); va_end(ap);
+    if(cap){ size_t l=strlen(b); if(cap_n+l<cap_max){ memcpy(cap+cap_n,b,l); cap_n+=l; cap[cap_n]=0; } }
+    else { term_color(T,cur_col); term_puts(T,b); term_color(T,0); }
+}
+static void outc(uint32_t c,const char *fmt,...){
+    char b[1024]; va_list ap; va_start(ap,fmt); kvsnprintf(b,sizeof b,fmt,ap); va_end(ap); out_col(c); out("%s",b); out_col(0);
+}
+static void not_impl(const char *what,const char *plan){
+    outc(C_WARN,"[not implemented] "); out("%s\n",what); outc(C_DIM,"  %s\n",plan);
+}
+
+typedef struct { const char *name; int (*fn)(int,char**); const char *usage; const char *desc; } cmd_t;
+static const cmd_t cmds[];
+
+/* ---------- genel ---------- */
+static int c_help(int ac,char **av);
+static int c_clear(int ac,char **av){ (void)ac;(void)av; term_clear(T); return 0; }
+static int c_version(int ac,char **av){ (void)ac;(void)av; out("ORBIS %s \"%s\"  (x86_64, build %s %s)\n",ORBIS_VERSION,ORBIS_CODENAME,__DATE__,__TIME__); return 0; }
+static int c_about(int ac,char **av){ (void)ac;(void)av;
+    outc(C_ACC,"ORBIS"); out(" - ground-up 64-bit operating system.\n");
+    out("Kernel, shell, terminal, filesystem and desktop are written from scratch in C and x86_64 assembly.\n");
+    out("Bootloader: Limine. Status: early development (v%s). Unfinished subsystems say so openly.\n",ORBIS_VERSION); return 0; }
+static int c_exit(int ac,char **av){ (void)ac;(void)av;
+    if(g_boot.mode==MODE_RECOVERY){ outc(C_WARN,"Recovery terminal cannot be closed. Use: system reboot\n"); return 1; }
+    exit_req=true; return 0; }
+static int c_echo(int ac,char **av){ for(int i=1;i<ac;i++) out("%s%s",av[i],i+1<ac?" ":""); out("\n"); return 0; }
+static void fmt_up(char *b,size_t n){ uint64_t s=timer_ticks()/timer_hz(); ksnprintf(b,n,"%luh %02lum %02lus",s/3600,(s/60)%60,s%60); }
+static int c_uptime(int ac,char **av){ (void)ac;(void)av; char b[32]; fmt_up(b,sizeof b); out("up %s (%lu ticks @ %u Hz)\n",b,timer_ticks(),timer_hz()); return 0; }
+static int c_date(int ac,char **av){ (void)ac;(void)av; int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s);
+    out("%04d-%02d-%02d %02d:%02d:%02d (RTC, UTC varsayimi)\n",y,mo,d,h,mi,s); return 0; }
+static int c_theme(int ac,char **av){
+    if(ac<2){ out("theme: %s\n",g_theme?"light":"dark"); return 0; }
+    if(!strcmp(av[1],"dark")) g_theme=0; else if(!strcmp(av[1],"light")) g_theme=1;
+    else { outc(C_ERR,"usage: theme dark|light\n"); return 1; }
+    return 0; }
+
+/* ---------- system ---------- */
+static const char *mode_name(void){ return g_boot.mode==MODE_RECOVERY?"Recovery Mode":"Live Mode"; }
+static int c_sysinfo(int ac,char **av){ (void)ac;(void)av; char v[16],b[64],up[32]; cpu_vendor(v); cpu_brand(b); fmt_up(up,sizeof up);
+    outc(C_ACC,"ORBIS %s \"%s\"\n",ORBIS_VERSION,ORBIS_CODENAME);
+    out("  Mode        : %s\n",mode_name());
+    out("  CPU         : %s (%s)\n",b,v);
+    out("  Memory      : %lu MiB total, %lu MiB usable, %lu MiB free\n",g_boot.mem_total>>20,g_boot.mem_usable>>20,(pmm_free_pages()*4096)>>20);
+    out("  Display     : %ux%u, %u bpp framebuffer\n",g_boot.fb_w,g_boot.fb_h,g_boot.fb_bpp);
+    out("  Bootloader  : %s\n",g_boot.bootloader);
+    out("  Cmdline     : %s\n",g_boot.cmdline[0]?g_boot.cmdline:"(none)");
+    out("  Uptime      : %s\n",up); return 0; }
+static int c_sysstatus(int ac,char **av){ (void)ac;(void)av;
+    outc(C_OK,"kernel  "); out("running  (single CPU, interrupts on, PIT %u Hz)\n",timer_hz());
+    outc(C_OK,"memory  "); out("heap %lu/%lu KiB used, PMM %lu/%lu frames free\n",heap_used()>>10,heap_size()>>10,pmm_free_pages(),pmm_total_pages());
+    outc(C_OK,"fs      "); out("ramfs, %d nodes (volatile)\n",fs_count());
+    outc(C_WARN,"smp     "); out("not implemented (BSP only)\n");
+    outc(C_WARN,"storage "); out("not implemented (no AHCI/NVMe driver)\n");
+    outc(C_WARN,"network "); out("not implemented\n"); return 0; }
+static int c_sysupdate(int ac,char **av){ (void)ac;(void)av; not_impl("system update","Needs OPM and a repository (roadmap v0.0.9+)."); return 1; }
+static int c_sysreboot(int ac,char **av){ (void)ac;(void)av; out("Rebooting...\n"); system_reboot(); }
+static int c_sysshutdown(int ac,char **av){ (void)ac;(void)av; out("Shutting down...\n"); system_shutdown(); }
+static int c_syslog(int ac,char **av){ (void)ac;(void)av; static char b[16384]; klog_read(b,sizeof b); out("%s",b); return 0; }
+
+/* ---------- process / memory / disk ---------- */
+static int c_proclist(int ac,char **av){ (void)ac;(void)av;
+    out("%-5s %-14s %-9s %s\n","PID","NAME","STATE","NOTE");
+    out("%-5d %-14s %-9s %s\n",0,"orbis-kernel","running","single execution context");
+    outc(C_DIM,"(scheduler and userspace are not implemented yet; no other processes exist)\n"); return 0; }
+static int c_prockill(int ac,char **av){ (void)ac;(void)av; not_impl("process kill","There are no killable processes before the scheduler/userspace (v0.0.5/0.0.7)."); return 1; }
+static int c_procinfo(int ac,char **av){ if(ac>1 && strcmp(av[1],"0")){ outc(C_ERR,"no such process: %s\n",av[1]); return 1; }
+    out("PID 0  orbis-kernel  kernel mode  RSP in boot stack  heap used %lu KiB\n",heap_used()>>10); return 0; }
+static int c_meminfo(int ac,char **av){ (void)ac;(void)av;
+    out("Physical (usable) : %lu MiB\n",g_boot.mem_usable>>20);
+    out("  PMM frames     : %lu total, %lu free (4 KiB each)\n",pmm_total_pages(),pmm_free_pages());
+    out("Kernel heap      : %lu KiB used of %lu KiB\n",heap_used()>>10,heap_size()>>10);
+    out("HHDM offset      : %lx\n",g_boot.hhdm);
+    outc(C_DIM,"Paging: bootloader page tables (own VMM not implemented yet)\n"); return 0; }
+static int c_disklist(int ac,char **av){ (void)ac;(void)av; not_impl("disk list","No storage driver (AHCI/NVMe) exists yet; installer needs it (v0.0.6+)."); return 1; }
+static int c_diskusage(int ac,char **av){ (void)ac;(void)av; size_t u=0; for(int i=0;i<256;i++){ fsnode_t *n=fs_node(i); if(n) u+=n->size; }
+    out("ramfs: %d nodes, %lu bytes in files. Persistent disks: not implemented.\n",fs_count(),(uint64_t)u); return 0; }
+
+/* ---------- file ---------- */
+static int flist(int ac,char **av){ int d=cwd; if(ac>2){ d=fs_lookup(av[2],cwd); if(d<0){ outc(C_ERR,"not found: %s\n",av[2]); return 1; } }
+    fsnode_t *n=fs_node(d); if(!n->dir){ out("%s  %lu bytes\n",n->name,(uint64_t)n->size); return 0; }
+    int ch[64]; int c=fs_children(d,ch,64); if(!c) outc(C_DIM,"(empty)\n");
+    for(int i=0;i<c;i++){ fsnode_t *e=fs_node(ch[i]); if(e->dir) outc(C_ACC,"%-6s %-10s %s/\n","dir","-",e->name); else out("%-6s %-10lu %s\n","file",(uint64_t)e->size,e->name); }
+    return 0; }
+static int fcreate(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: file create <path>\n"); return 1; } int r=fs_create(av[2],cwd,false);
+    if(r<0){ outc(C_ERR,"cannot create '%s' (%s)\n",av[2], r==-3?"exists":r==-2?"no such directory":"invalid/full"); return 1; } return 0; }
+static int fmkdir(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: file mkdir <path>\n"); return 1; } int r=fs_create(av[2],cwd,true);
+    if(r<0){ outc(C_ERR,"cannot create directory '%s'\n",av[2]); return 1; } return 0; }
+static int fremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: file remove <path>\n"); return 1; } int n=fs_lookup(av[2],cwd);
+    if(n<0){ outc(C_ERR,"not found: %s\n",av[2]); return 1; } int r=fs_remove(n);
+    if(r==-2){ outc(C_ERR,"directory not empty\n"); return 1; } if(r){ outc(C_ERR,"cannot remove\n"); return 1; } return 0; }
+static int fread(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: file read <path>\n"); return 1; } int n=fs_lookup(av[2],cwd); fsnode_t *f=fs_node(n);
+    if(!f){ outc(C_ERR,"not found: %s\n",av[2]); return 1; } if(f->dir){ outc(C_ERR,"is a directory\n"); return 1; }
+    if(f->size){ out("%s",(char*)f->data); if(f->data[f->size-1]!='\n') out("\n"); } return 0; }
+static int fwrite_(int ac,char **av){ if(ac<4){ outc(C_ERR,"usage: file write <path> <text...>\n"); return 1; }
+    int n=fs_lookup(av[2],cwd); if(n<0){ n=fs_create(av[2],cwd,false); if(n<0){ outc(C_ERR,"cannot create '%s'\n",av[2]); return 1; } }
+    char b[512]; size_t o=0; for(int i=3;i<ac && o<500;i++){ size_t l=strlen(av[i]); if(o+l>500) l=500-o; memcpy(b+o,av[i],l); o+=l; if(i+1<ac) b[o++]=' '; } b[o++]='\n';
+    if(fs_write(n,b,o,false)){ outc(C_ERR,"write failed\n"); return 1; } return 0; }
+static int fcopy_(int ac,char **av,bool mv){ if(ac<4){ outc(C_ERR,"usage: file %s <src> <dst>\n",mv?"move":"copy"); return 1; }
+    int s=fs_lookup(av[2],cwd); fsnode_t *f=fs_node(s); if(!f){ outc(C_ERR,"not found: %s\n",av[2]); return 1; }
+    if(f->dir){ outc(C_ERR,"directories are not supported yet\n"); return 1; }
+    int d=fs_lookup(av[3],cwd); if(d>=0 && fs_node(d)->dir){ char p[96]; ksnprintf(p,sizeof p,"%s/%s",av[3],f->name); d=fs_create(p,cwd,false); }
+    else if(d<0) d=fs_create(av[3],cwd,false);
+    if(d<0){ outc(C_ERR,"cannot create destination\n"); return 1; }
+    if(d==s){ outc(C_ERR,"source and destination are the same\n"); return 1; }
+    if(fs_write(d,f->data?f->data:(uint8_t*)"",f->size,false)){ outc(C_ERR,"copy failed\n"); return 1; }
+    if(mv) fs_remove(s); return 0; }
+static int fcopy(int ac,char **av){ return fcopy_(ac,av,false); }
+static int fmove(int ac,char **av){ return fcopy_(ac,av,true); }
+static int fcd(int ac,char **av){ if(ac<3){ cwd=0; return 0; } int n=fs_lookup(av[2],cwd); if(n<0||!fs_node(n)->dir){ outc(C_ERR,"not a directory: %s\n",av[2]); return 1; } cwd=n; return 0; }
+static int fpwd(int ac,char **av){ (void)ac;(void)av; char p[160]; fs_path(cwd,p,sizeof p); out("%s\n",p); return 0; }
+
+/* ---------- uygulanmamis alt sistemler (durust cevap) ---------- */
+static int n_net(int ac,char **av){ (void)ac;(void)av; not_impl("network","No NIC driver or TCP/IP stack yet (planned v0.5.0)."); return 1; }
+static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package manager (OPM)","Needs userspace + filesystem on disk (planned v0.0.9)."); return 1; }
+static int n_svc(int ac,char **av){ (void)ac;(void)av; not_impl("service control","orbis-init does not exist yet; kernel services cannot be stopped."); return 1; }
+static int c_svclist(int ac,char **av){ (void)ac;(void)av; out("%-12s %-9s %s\n","SERVICE","STATE","TYPE");
+    const char *s[][3]={{"timer-pit","running","kernel driver"},{"keyboard","running","kernel driver (PS/2)"},{"mouse","running","kernel driver (PS/2)"},
+      {"serial-com1","running","kernel driver"},{"ramfs","running","kernel fs"},{"desktop","running","kernel-mode GUI"}};
+    for(int i=0;i<6;i++){ out("%-12s ",s[i][0]); outc(C_OK,"%-9s ",s[i][1]); out("%s\n",s[i][2]); } return 0; }
+static int c_svcstatus(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: service status <name>\n"); return 1; }
+    const char *k[]={"timer-pit","keyboard","mouse","serial-com1","ramfs","desktop"}; for(int i=0;i<6;i++) if(!strcmp(k[i],av[2])){ out("%s: running\n",k[i]); return 0; }
+    outc(C_ERR,"unknown service: %s\n",av[2]); return 1; }
+
+static const cmd_t cmds[] = {
+ {"help",c_help,"help [command]","Show commands"},
+ {"clear",c_clear,"clear","Clear the terminal"},
+ {"version",c_version,"version","Show ORBIS version"},
+ {"about",c_about,"about","About ORBIS"},
+ {"exit",c_exit,"exit","Close this terminal window"},
+ {"echo",c_echo,"echo <text>","Print text"},
+ {"uptime",c_uptime,"uptime","Time since boot"},
+ {"date",c_date,"date","Show RTC date and time"},
+ {"theme",c_theme,"theme dark|light","Switch terminal/desktop theme"},
+ {"system info",c_sysinfo,"system info","CPU, memory, display, boot info"},
+ {"system status",c_sysstatus,"system status","Subsystem status (honest: shows what is missing)"},
+ {"system update",c_sysupdate,"system update","[not implemented]"},
+ {"system reboot",c_sysreboot,"system reboot","Restart the machine"},
+ {"system shutdown",c_sysshutdown,"system shutdown","Power off (QEMU/VirtualBox ports)"},
+ {"system log",c_syslog,"system log","Show kernel log"},
+ {"process list",c_proclist,"process list","List processes"},
+ {"process kill",c_prockill,"process kill <pid>","[not implemented]"},
+ {"process info",c_procinfo,"process info <pid>","Process details"},
+ {"memory info",c_meminfo,"memory info","Physical memory and heap"},
+ {"disk list",c_disklist,"disk list","[not implemented]"},
+ {"disk usage",c_diskusage,"disk usage","ramfs usage"},
+ {"file list",flist,"file list [path]","List a directory"},
+ {"file create",fcreate,"file create <path>","Create an empty file"},
+ {"file mkdir",fmkdir,"file mkdir <path>","Create a directory"},
+ {"file copy",fcopy,"file copy <src> <dst>","Copy a file"},
+ {"file move",fmove,"file move <src> <dst>","Move a file"},
+ {"file remove",fremove,"file remove <path>","Remove file/empty directory"},
+ {"file read",fread,"file read <path>","Print a file"},
+ {"file write",fwrite_,"file write <path> <text>","Write text (overwrite). Also: command >> file"},
+ {"file cd",fcd,"file cd <path>","Change directory"},
+ {"file pwd",fpwd,"file pwd","Print directory"},
+ {"network status",n_net,"network status","[not implemented]"},
+ {"network ping",n_net,"network ping <host>","[not implemented]"},
+ {"network configure",n_net,"network configure","[not implemented]"},
+ {"package search",n_pkg,"package search <q>","[not implemented]"},
+ {"package install",n_pkg,"package install <pkg>","[not implemented]"},
+ {"package remove",n_pkg,"package remove <pkg>","[not implemented]"},
+ {"package update",n_pkg,"package update","[not implemented]"},
+ {"package upgrade",n_pkg,"package upgrade","[not implemented]"},
+ {"package list",n_pkg,"package list","[not implemented]"},
+ {"service list",c_svclist,"service list","Running kernel services"},
+ {"service start",n_svc,"service start <name>","[not implemented]"},
+ {"service stop",n_svc,"service stop <name>","[not implemented]"},
+ {"service status",c_svcstatus,"service status <name>","Service state"},
+ {0,0,0,0}
+};
+#define NCMD ((int)(sizeof cmds/sizeof cmds[0])-1)
+
+static int c_help(int ac,char **av){
+    if(ac>1){ char k[64]=""; for(int i=1;i<ac;i++){ if(i>1) strcat_(k,sizeof k," "); strcat_(k,sizeof k,av[i]); }
+        for(int i=0;i<NCMD;i++) if(!strcmp(cmds[i].name,k)){ outc(C_ACC,"%s\n",cmds[i].usage); out("  %s\n",cmds[i].desc); return 0; }
+        outc(C_ERR,"no help for '%s'\n",k); return 1; }
+    outc(C_ACC,"ORBIS Shell - commands (type 'help <command>' for details)\n");
+    const char *last=""; char lastn[16]="";
+    for(int i=0;i<NCMD;i++){ const char *sp=cmds[i].name; int l=0; while(sp[l]&&sp[l]!=' ') l++;
+        if(strncmp(lastn,sp,l)||lastn[l]){ out("\n"); ksnprintf(lastn,sizeof lastn,"%.*s",l,sp); if(strchr_(sp,' ')) outc(C_DIM,"%s:",lastn); else outc(C_DIM,"general:"); }
+        out(" "); if(strchr_(sp,' ')) out("%s",strchr_(sp,' ')+1); else out("%s",sp); (void)last; }
+    out("\n\nKeys: Tab complete, Up/Down history, Ctrl+L clear, Ctrl+C cancel. Pipes: cmd | find <text> | count. Redirect: cmd > file, cmd >> file\n");
+    outc(C_DIM,"Commands marked [not implemented] tell you what is missing instead of pretending.\n"); return 0; }
+
+/* ===================== ayristirma / calistirma ===================== */
+static int tokenize(char *s,char **av,int max){
+    int ac=0;
+    while(*s && ac<max){
+        while(*s==' ') s++; if(!*s) break;
+        if(*s=='"'){ s++; av[ac++]=s; while(*s && *s!='"') s++; if(*s) *s++=0; }
+        else { av[ac++]=s; while(*s && *s!=' ') s++; if(*s) *s++=0; }
+    }
+    return ac;
+}
+static int run_stage(char *s){
+    char *av[16]; int ac=tokenize(s,av,16); if(!ac) return 0;
+    if(ac>=2){ char k[64]; ksnprintf(k,sizeof k,"%s %s",av[0],av[1]);
+        for(int i=0;i<NCMD;i++) if(!strcmp(cmds[i].name,k)) return cmds[i].fn(ac,av); }
+    for(int i=0;i<NCMD;i++) if(!strcmp(cmds[i].name,av[0]) && !strchr_(cmds[i].name,' ')) return cmds[i].fn(ac,av);
+    bool noun=false; for(int i=0;i<NCMD;i++){ int l=strlen(av[0]); if(!strncmp(cmds[i].name,av[0],l) && cmds[i].name[l]==' ') noun=true; }
+    if(noun){ outc(C_ERR,"%s: missing or unknown action. Try:",av[0]);
+        for(int i=0;i<NCMD;i++){ int l=strlen(av[0]); if(!strncmp(cmds[i].name,av[0],l) && cmds[i].name[l]==' ') out(" %s",cmds[i].name+l+1); } out("\n"); return 2; }
+    outc(C_ERR,"unknown command: %s",av[0]); out("  (type 'help')\n"); return 127;
+}
+static char bufA[16384], bufB[16384];
+static void filter(const char *st,const char *in,char *o,size_t omax){
+    char tmp[128]; ksnprintf(tmp,sizeof tmp,"%s",st); char *av[4]; int ac=tokenize(tmp,av,4); size_t n=0; o[0]=0;
+    if(ac && !strcmp(av[0],"find") && ac>1){
+        int tl=strlen(av[1]); const char *p=in;
+        while(*p){ const char *e=p; while(*e && *e!='\n') e++; int l=e-p; bool hit=false;
+            for(int i=0;i+tl<=l && !hit;i++) if(!memcmp(p+i,av[1],tl)) hit=true;
+            if(hit && n+l+2<omax){ memcpy(o+n,p,l); n+=l; o[n++]='\n'; o[n]=0; } p = *e ? e+1 : e; }
+    } else if(ac && !strcmp(av[0],"count")){ int c=0; for(const char *p=in;*p;p++) if(*p=='\n') c++; ksnprintf(o,omax,"%d\n",c); }
+    else ksnprintf(o,omax,"filter error: only 'find <text>' and 'count' can follow a pipe\n");
+}
+static void execute(char *s){
+    char *stages[6]; int ns=0; bool q=false; stages[ns++]=s;
+    for(char *p=s;*p;p++){ if(*p=='"') q=!q; else if(*p=='|' && !q && ns<6){ *p=0; stages[ns++]=p+1; } }
+    char *last=stages[ns-1]; char *redir=0; bool app=false; q=false;
+    for(char *p=last;*p;p++){ if(*p=='"') q=!q; else if(*p=='>' && !q){ if(p[1]=='>'){ app=true; *p=0; redir=p+2; } else { *p=0; redir=p+1; } break; } }
+    if(ns==1 && !redir){ run_stage(stages[0]); return; }
+    cap=bufA; cap_max=sizeof bufA; cap_n=0; bufA[0]=0; run_stage(stages[0]); cap=0;
+    char *in=bufA,*ot=bufB;
+    for(int i=1;i<ns;i++){ filter(stages[i],in,ot,sizeof bufA); char *t=in; in=ot; ot=t; }
+    if(redir){ while(*redir==' ') redir++; char *e=redir+strlen(redir); while(e>redir && e[-1]==' ') *--e=0;
+        if(!*redir){ outc(C_ERR,"redirect: missing file name\n"); return; }
+        int n=fs_lookup(redir,cwd); if(n<0) n=fs_create(redir,cwd,false);
+        if(n<0 || fs_write(n,in,strlen(in),app)){ outc(C_ERR,"redirect: cannot write '%s'\n",redir); } }
+    else term_puts(T,in);
+}
+
+/* ===================== satir duzenleme ===================== */
+static int sc_seen, last_len;
+static void prompt(void){
+    char p[160]; fs_path(cwd,p,sizeof p); bool rec=g_boot.mode==MODE_RECOVERY;
+    term_color(T,rec?C_WARN:C_OK); term_puts(T,rec?"recovery@orbis":"live@orbis"); term_color(T,C_DIM); term_puts(T,":");
+    term_color(T,C_ACC); term_puts(T,p); term_color(T,C_DIM); term_puts(T,rec?"# ":"$ "); term_color(T,0);
+    int c; term_get_cursor(T,&sx,&sy,&c); sc_seen=c; last_len=0;
+}
+static bool name_valid(const char *pfx,int l){ for(int i=0;i<NCMD;i++) if(!strncmp(cmds[i].name,pfx,l)) return true; return false; }
+static void adjust_sy(void){ int x,y,c; term_get_cursor(T,&x,&y,&c); sy -= (c-sc_seen); sc_seen=c; }
+static void redraw(void){
+    adjust_sy(); term_set_cursor(T,sx,sy);
+    int i=0; char tk0[64]="",both[96]="";
+    { int a=0; while(a<len && line[a]!=' ' && a<63){ tk0[a]=line[a]; a++; } tk0[a]=0;
+      int b=a; while(b<len && line[b]==' ') b++; int c=b; char t1[32]=""; while(c<len && line[c]!=' ' && c-b<31){ t1[c-b]=line[c]; c++; } t1[c-b]=0;
+      ksnprintf(both,sizeof both,"%s %s",tk0,t1); }
+    bool v0 = name_valid(tk0,strlen(tk0)); int t0e=strlen(tk0);
+    bool has1 = line[t0e]==' ' && len>t0e+1; bool v1 = has1 && name_valid(both,strlen(both));
+    bool noun=false; for(int k=0;k<NCMD;k++){ int l=strlen(tk0); if(l && !strncmp(cmds[k].name,tk0,l) && cmds[k].name[l]==' ') noun=true; }
+    int t1s=t0e; while(t1s<len && line[t1s]==' ') t1s++; int t1e=t1s; while(t1e<len && line[t1e]!=' ') t1e++;
+    for(;i<len;i++){
+        uint32_t col=0;
+        if(i<t0e) col = v0 ? C_OK : C_ERR; else if(noun && i>=t1s && i<t1e) col = v1 ? C_OK : C_WARN; else if(line[i]=='|'||line[i]=='>') col=C_ACC;
+        term_color(T,col); term_putc(T,line[i]);
+    }
+    term_color(T,0); for(int k=len;k<last_len;k++) term_putc(T,' ');
+    last_len=len; adjust_sy();
+    int cols=term_cols(T); int idx=sx+pos; term_set_cursor(T,idx%cols,sy+idx/cols);
+}
+static void set_line(const char *s){ ksnprintf(line,sizeof line,"%s",s); len=strlen(line); pos=len; }
+
+static void complete(void){
+    if(pos!=len) return;
+    /* dosya adi tamamlama: 'file ...' komutlarinda son kelime */
+    if(!strncmp(line,"file ",5) && strchr_(line+5,' ')){
+        int ts=len; while(ts>0 && line[ts-1]!=' ') ts--; char dir[96]=""; const char *part=line+ts; const char *sl=0;
+        for(const char *p=part;*p;p++) if(*p=='/') sl=p;
+        const char *base=part; if(sl){ base=sl+1; int dl=sl-part; if(dl>=95) return; memcpy(dir,part,dl); dir[dl]=0; if(!dl) strcpy(dir,"/"); }
+        int d = sl ? fs_lookup(dir,cwd) : cwd; if(d<0) return;
+        int ch[64]; int c=fs_children(d,ch,64), bl=strlen(base), hit=-1, nh=0;
+        for(int i=0;i<c;i++) if(!strncmp(fs_node(ch[i])->name,base,bl)){ hit=ch[i]; nh++; }
+        if(nh==1){ int l=len; line[l-bl]=0; strcat_(line,sizeof line,fs_node(hit)->name); if(fs_node(hit)->dir) strcat_(line,sizeof line,"/"); len=strlen(line); pos=len; }
+        else if(nh>1){ term_putc(T,'\n'); for(int i=0;i<c;i++) if(!strncmp(fs_node(ch[i])->name,base,bl)){ term_puts(T,fs_node(ch[i])->name); term_putc(T,' '); }
+            term_putc(T,'\n'); prompt(); redraw(); }
+        return; }
+    int n=0,first=-1; for(int i=0;i<NCMD;i++) if(!strncmp(cmds[i].name,line,len)){ if(first<0) first=i; n++; }
+    if(!n) return;
+    if(n==1){ ksnprintf(line,sizeof line,"%s ",cmds[first].name); len=strlen(line); pos=len; return; }
+    int cp=strlen(cmds[first].name); for(int i=first;i<NCMD;i++) if(!strncmp(cmds[i].name,line,len)){ int k=0; while(k<cp && cmds[i].name[k]==cmds[first].name[k]) k++; cp=k; }
+    if(cp>len){ memcpy(line,cmds[first].name,cp); line[cp]=0; len=pos=cp; return; }
+    term_putc(T,'\n'); for(int i=0;i<NCMD;i++) if(!strncmp(cmds[i].name,line,len)){ term_puts(T,cmds[i].name); term_puts(T,"   "); }
+    term_putc(T,'\n'); prompt(); redraw();
+}
+
+void shell_init(term_t *t){
+    T=t; cwd=0; exit_req=false; len=pos=0; line[0]=0;
+    term_color(T,C_ACC); term_puts(T,"ORBIS Terminal"); term_color(T,C_DIM);
+    term_printf(T,"  v%s \"%s\"  -  %s\n",ORBIS_VERSION,ORBIS_CODENAME,mode_name()); term_color(T,0);
+    term_puts(T,"Type 'help' for commands. Unimplemented features say so instead of pretending.\n\n");
+    prompt();
+}
+bool shell_exit_requested(void){ bool r=exit_req; exit_req=false; return r; }
+
+void shell_key(term_t *t,key_event_t *e){
+    T=t; int k=e->key;
+    if(e->ctrl){
+        if(k=='l'){ term_clear(T); sx=0; sy=0; int x,y; term_get_cursor(T,&x,&y,&sc_seen); prompt(); redraw(); }
+        else if(k=='c'){ term_puts(T,"^C\n"); len=pos=0; line[0]=0; prompt(); }
+        else if(k=='u'){ len=pos=0; line[0]=0; redraw(); }
+        else if(k=='a'){ pos=0; redraw(); } else if(k=='e'){ pos=len; redraw(); }
+        return; }
+    if(k=='\n'){
+        pos=len; redraw(); term_putc(T,'\n'); line[len]=0;
+        if(len){ if(!hn || strcmp(hist[(hn-1)%16],line)) { ksnprintf(hist[hn%16],256,"%s",line); hn++; } }
+        hi=-1; char buf[256]; ksnprintf(buf,sizeof buf,"%s",line); len=pos=0; line[0]=0;
+        execute(buf); prompt(); return; }
+    if(k=='\b'){ if(pos>0){ memmove(line+pos-1,line+pos,len-pos+1); pos--; len--; redraw(); } return; }
+    if(k==KEY_DEL){ if(pos<len){ memmove(line+pos,line+pos+1,len-pos); len--; redraw(); } return; }
+    if(k==KEY_LEFT){ if(pos>0) pos--; redraw(); return; } if(k==KEY_RIGHT){ if(pos<len) pos++; redraw(); return; }
+    if(k==KEY_HOME){ pos=0; redraw(); return; } if(k==KEY_END){ pos=len; redraw(); return; }
+    if(k==KEY_UP){ if(hn && hi<(hn<16?hn:16)-1){ hi++; set_line(hist[(hn-1-hi)%16]); redraw(); } return; }
+    if(k==KEY_DOWN){ if(hi>0){ hi--; set_line(hist[(hn-1-hi)%16]); } else { hi=-1; len=pos=0; line[0]=0; } redraw(); return; }
+    if(k=='\t'){ complete(); redraw(); return; }
+    if(k>=32 && k<127 && len<250){ memmove(line+pos+1,line+pos,len-pos+1); line[pos++]=(char)k; len++; line[len]=0; redraw(); }
+}

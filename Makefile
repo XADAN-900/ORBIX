@@ -1,0 +1,45 @@
+# ORBIS derleme sistemi
+CC      ?= gcc
+LD      ?= ld
+CFLAGS   = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
+           -mno-red-zone -mcmodel=kernel -mno-sse -mno-sse2 -mno-mmx -mno-80387 -fno-builtin-memcpy -fno-builtin-memset \
+           -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-strlen -fno-lto -Ikernel -DLIMINE_API_REVISION=2 -Wno-misleading-indentation -MMD -MP
+LDFLAGS  = -nostdlib -static -z max-page-size=0x1000 -T kernel/linker.ld
+SRC_C    = $(wildcard kernel/*.c)
+SRC_S    = $(wildcard kernel/*.S)
+OBJ      = $(patsubst kernel/%.c,build/%.o,$(SRC_C)) $(patsubst kernel/%.S,build/%.o,$(SRC_S))
+LIMINE  ?= limine
+ISO      = build/orbis-x86_64.iso
+
+.PHONY: all kernel iso run test clean
+all: iso
+kernel: build/orbis.elf
+build/%.o: kernel/%.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/%.o: kernel/%.S | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build:
+	mkdir -p build
+build/orbis.elf: $(OBJ)
+	$(LD) $(LDFLAGS) $(OBJ) -o $@
+
+iso: $(ISO)
+$(ISO): build/orbis.elf boot/limine.conf
+	rm -rf build/iso && mkdir -p build/iso/boot/limine build/iso/EFI/BOOT
+	cp build/orbis.elf build/iso/boot/orbis.elf
+	cp boot/limine.conf build/iso/boot/limine/limine.conf
+	cp $(LIMINE)/limine-bios.sys $(LIMINE)/limine-bios-cd.bin $(LIMINE)/limine-uefi-cd.bin build/iso/boot/limine/
+	cp $(LIMINE)/BOOTX64.EFI build/iso/EFI/BOOT/
+	xorriso -as mkisofs -R -r -J -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
+	  -hfsplus -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+	  --protective-msdos-label build/iso -o $(ISO) 2>&1 | tail -n 3
+	$(LIMINE)/limine bios-install $(ISO)
+	@ls -l $(ISO)
+
+run: iso
+	qemu-system-x86_64 -m 512M -cdrom $(ISO) -serial stdio -boot d
+test: iso
+	python3 tools/qemu_test.py $(ISO)
+clean:
+	rm -rf build
+-include $(wildcard build/*.d)
