@@ -54,3 +54,7 @@
 - TCP client and HTTP/1.0 client (`download <http-url> [file]`, `http get <url>`). https is refused (no TLS).
 - `orb repo <url>`, `orb update`: remote package repository over HTTP (no signature check; trusted servers only). Only ORBIX-built packages work; Linux packages cannot run.
 - XFCE-style top-right tray: network panel (link, IP, gateway, DNS, MAC, packets), sound icon (no audio driver: stated honestly), battery (no ACPI driver: stated honestly), clock click opens a calendar.
+
+## Syscalls + PC speaker
+- New ring 3 syscalls: 5 readfile, 6 writefile (not under /bin), 7 beep, 8 sleep_ms. `run /bin/fileio` demonstrates them.
+- `beep [hz] [ms]` shell command via the PC speaker. No sound-card (HDA/AC97) driver yet.

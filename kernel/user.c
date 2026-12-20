@@ -1,6 +1,6 @@
 #include "orbix.h"
 /* Userspace (ring 3): ELF64 yukleyici + int 0x80 sistem cagrilari. Tek ortak adres alani, ayni anda tek kullanici islemi (calisana kadar bekler).
-   Bellek korumasi: kullanici sayfalari U/S bitiyle isaretlidir, cekirdek sayfalari kullaniciya kapali. Disk/ag/cizim sistem cagrisi YOK. */
+   Bellek korumasi: kullanici sayfalari U/S bitiyle isaretlidir, cekirdek sayfalari kullaniciya kapali. Sistem cagrilari: 1 write 2 exit 3 getpid 4 uptime 5 readfile 6 writefile 7 beep 8 sleep_ms. Ag/cizim sistem cagrisi YOK. */
 #define UBASE 0x400000ull
 #define UEND  0x800000ull
 typedef struct { uint64_t r15,r14,r13,r12,r11,r10,r9,r8,rbp,rdi,rsi,rdx,rcx,rbx,rax,rip,cs,rflags,rsp,ss; } sysregs_t;
@@ -13,12 +13,22 @@ static bool in_user(uint64_t p,uint64_t n){ return p>=UBASE&&p+n<=UEND&&p+n>=p; 
 static void cleanup(void){ for(int i=0;i<nup;i++){ vmm_unmap_user(uva[i]); pmm_free_page(upages[i]); } nup=0; }
 static bool map_page(uint64_t va){ for(int i=0;i<nup;i++) if(uva[i]==va) return true; if(nup>=1100) return false; uint64_t pg=pmm_alloc_page(); if(!pg) return false;
     if(!vmm_map_user(va,pg,true)){ pmm_free_page(pg); return false; } upages[nup]=pg; uva[nup++]=va; return true; }
+static int ucopystr(char *d,size_t cap,uint64_t va){ for(size_t i=0;i<cap;i++){ if(!in_user(va+i,1)) return -1; d[i]=*(const char*)(va+i); if(!d[i]) return 0; } return -1; }
 long user_syscall(sysregs_t *r){
     switch(r->rax){
     case 1: { uint64_t b=r->rsi,n=r->rdx; if(r->rdi!=1&&r->rdi!=2) return -1; if(n>4096||!in_user(b,n)) return -2; if(uout) uout((const char*)b,n); return (long)n; }
     case 2: user_return(&kctx,(long)(int)r->rdi); return 0;
     case 3: return 100;
     case 4: return (long)timer_ticks();
+    case 5: { /* readfile(path,buf,cap) -> bytes or <0 */
+        char p[96]; if(ucopystr(p,sizeof p,r->rdi)) return -2; int nd=fs_lookup(p,fs_root()); if(nd<0) return -3; fsnode_t *f=fs_node(nd); if(f->dir) return -4;
+        uint64_t b=r->rsi,cap=r->rdx; if(!in_user(b,cap)) return -2; size_t n=f->size<cap?f->size:cap; if(n) memcpy((void*)b,f->data,n); return (long)n; }
+    case 6: { /* writefile(path,buf,n) (creates/overwrites) */
+        char p[96]; if(ucopystr(p,sizeof p,r->rdi)) return -2; uint64_t b=r->rsi,n=r->rdx; if(n>65536||!in_user(b,n)) return -2;
+        if(!strncmp(p,"/bin",4)) return -5; int nd=fs_lookup(p,fs_root()); if(nd<0) nd=fs_create(p,fs_root(),false); if(nd<0) return -3; if(fs_node(nd)->dir) return -4;
+        kprintf("[user] writefile %s %lu bytes\n",p,n); return fs_write(nd,(void*)b,n,false)<0?-6:(long)n; }
+    case 7: kprintf("[user] beep %lu Hz\n",r->rdi); spk_beep((uint32_t)r->rdi,(uint32_t)r->rsi); return 0;
+    case 8: { uint64_t t=timer_ticks()+(r->rdi*timer_hz()+999)/1000; while(timer_ticks()<t) __asm__ volatile("sti;hlt"); return 0; }
     default: return -38; }
 }
 void user_kill(int vec,uint64_t rip,uint64_t cr2){ kprintf("[user] process killed by exception #%d at rip=%lx addr=%lx\n",vec,rip,cr2); user_return(&kctx,-1000-vec); }

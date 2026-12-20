@@ -125,7 +125,7 @@ static void draw_tray_pop(void){
     if(!g_pop) return; pal_t p=ui_pal(); int x,y,w,h; pop_rect(&x,&y,&w,&h); char b[96];
     gfx_rrect_alpha(x,y,w,h,12,g_theme?RGB(250,251,255):RGB(18,22,38),255);
     if(g_pop==POP_BAT){ gfx_text(x+16,y+14,"Battery: not detected",p.text,1); gfx_text(x+16,y+40,"ORBIX has no ACPI / battery driver yet,",p.dim,1); gfx_text(x+16,y+58,"so the charge level cannot be shown.",p.dim,1); }
-    else if(g_pop==POP_SND){ gfx_text(x+16,y+14,"Sound: no audio device",p.text,1); gfx_text(x+16,y+40,"ORBIX has no audio driver yet,",p.dim,1); gfx_text(x+16,y+58,"so volume control is not available.",p.dim,1); }
+    else if(g_pop==POP_SND){ gfx_text(x+16,y+14,"Sound: PC speaker only",p.text,1); gfx_text(x+16,y+40,"No sound card driver (HDA/AC97) yet;",p.dim,1); gfx_text(x+16,y+58,"try the terminal command: beep",p.dim,1); }
     else if(g_pop==POP_NET){ uint32_t ip=net_getip(), gw=net_getgw(), dn=net_getdns(); uint8_t mc[6]; net_mac(mc); int ly=y+14;
         gfx_text(x+16,ly,"Wired network",p.text,1); ly+=26;
         if(!net_present()) gfx_text(x+16,ly,"No supported network card (Intel e1000 only)",RGB(235,85,100),1);

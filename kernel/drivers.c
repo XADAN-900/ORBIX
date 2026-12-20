@@ -133,3 +133,8 @@ void system_shutdown(void){
     kprintf("[power] ACPI kapatma henuz uygulanmadi, CPU durduruluyor\n");
     for(;;) hlt();
 }
+
+/* PC speaker (PIT kanal 2). Gercek ses cikisi: yalnizca kare dalga bip; ses karti (HDA/AC97) surucusu yok. */
+void spk_beep(uint32_t hz,uint32_t ms){
+    if(hz<20||hz>20000) return; if(ms>5000) ms=5000; uint32_t div=1193182/hz; outb(0x43,0xB6); outb(0x42,div&255); outb(0x42,div>>8);
+    outb(0x61,inb(0x61)|3); uint64_t t=timer_ticks()+(ms*timer_hz()+999)/1000; while(timer_ticks()<t) __asm__ volatile("sti;hlt"); outb(0x61,inb(0x61)&~3); }
