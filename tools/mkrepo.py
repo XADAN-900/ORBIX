@@ -64,5 +64,6 @@ for i, (name, ver, desc, files) in enumerate(PKGS):
     path = f"{outdir}/{name}.tar"; open(path, "wb").write(buf.getvalue())
     out.append(f'  .quad s{i}n, s{i}v, s{i}d, d{i}s, d{i}e')
     strs.append(f's{i}n: .asciz "{name}"\ns{i}v: .asciz "{ver}"\ns{i}d: .asciz "{desc}"\n.balign 8\nd{i}s: .incbin "{path}"\nd{i}e:\n.balign 8')
+open(f"{outdir}/index.txt","w").write("".join(f"{n}|{v}|{n}.tar|{d}\n" for n,v,d,_ in PKGS))
 out.append('  .quad 0,0,0,0,0'); out += strs; out.append('.section .note.GNU-stack,"",@progbits')
 open(asm, "w").write("\n".join(out) + "\n")

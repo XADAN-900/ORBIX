@@ -49,3 +49,8 @@
 - `run <name>` finds programs in /bin and /pkg/*/bin.
 - Online repositories still need TCP/TLS (not implemented).
 - Lucide icons (ISC) via `tools/gen_icons.py`; see NOTICE.
+
+## Network + tray
+- TCP client and HTTP/1.0 client (`download <http-url> [file]`, `http get <url>`). https is refused (no TLS).
+- `orb repo <url>`, `orb update`: remote package repository over HTTP (no signature check; trusted servers only). Only ORBIX-built packages work; Linux packages cannot run.
+- XFCE-style top-right tray: network panel (link, IP, gateway, DNS, MAC, packets), sound icon (no audio driver: stated honestly), battery (no ACPI driver: stated honestly), clock click opens a calendar.

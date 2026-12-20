@@ -218,12 +218,36 @@ static int c_pkginstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package 
 static int c_pkglist(int ac,char **av){ (void)ac;(void)av; char n[32],v[16],d[48]; int c=0; out("%-16s %-8s %s\n","PACKAGE","VERSION","DESCRIPTION"); for(int i=0;opm_list(i,n,v,d);i++){ out("%-16s %-8s %s\n",n,v,d); c++; } outc(C_DIM,"%d installed (local packages only; no repositories, no TCP)\n",c); return 0; }
 static int c_pkgsearch(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package search <text>\n"); return 1; } char n[32],v[16],d[48]; int c=0; for(int i=0;opm_list(i,n,v,d);i++) if(strstr(n,av[2])||strstr(d,av[2])){ out("%-16s %s\n",n,d); c++; } outc(C_DIM,"%d match(es) among installed packages\n",c); return 0; }
 static int c_pkgremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package remove <name>\n"); return 1; } if(opm_remove(av[2])){ outc(C_ERR,"not installed: %s\n",av[2]); return 1; } out("removed %s\n",av[2]); return 0; }
+/* ---------- ag: download / http ---------- */
+static uint8_t *dl_buf; 
+static int c_download(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: download <http://host[:port]/path> [file]\n"); return 1; }
+    if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; out("Downloading %s ...\n",av[1]); int n=http_get(av[1],dl_buf,1<<20,&st,e,sizeof e);
+    if(n<0){ outc(C_ERR,"download failed: %s\n",e); return 1; } if(st!=200){ outc(C_ERR,"server answered HTTP %d (no file saved)\n",st); return 1; }
+    const char *nm=ac>2?av[2]:0; if(!nm){ nm=av[1]; for(const char *p=av[1];*p;p++) if(*p=='/') nm=p+1; if(!*nm) nm="index.html"; }
+    int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,dl_buf,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); return 1; } out("Saved %s (%d bytes)\n",nm,n); return 0; }
+static int c_httpget(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: http get <http://host[:port]/path>\n"); return 1; }
+    if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; int n=http_get(av[2],dl_buf,1<<20,&st,e,sizeof e);
+    if(n<0){ outc(C_ERR,"request failed: %s\n",e); return 1; } out("HTTP %d, %d bytes\n",st,n); for(int i=0;i<n&&i<1500;i++) out("%c",dl_buf[i]=='\r'?' ':dl_buf[i]); out("\n"); return 0; }
+
 /* ---------- orb: paket yoneticisi (ISO icindeki yerel depo) ---------- */
 typedef struct { const char *name,*ver,*desc; const uint8_t *d,*e; } orb_ent_t; extern const orb_ent_t orb_repo[];
 static const orb_ent_t *orb_find(const char *n){ for(int i=0;orb_repo[i].name;i++) if(!strcasecmp(orb_repo[i].name,n)) return &orb_repo[i]; return 0; }
 static bool orb_inst(const char *n){ char p[64]; ksnprintf(p,sizeof p,"/pkg/%s",n); return fs_lookup(p,0)>0; }
+static char orb_base[96]; static char orb_idx[8192]; static int orb_idx_n;
+typedef struct { char name[32],ver[16],file[48],desc[64]; } rent_t;
+static bool rent_next(int *pos,rent_t *r){ while(*pos<orb_idx_n){ int e=*pos; while(e<orb_idx_n&&orb_idx[e]!='\n') e++; char ln[200]; int l=e-*pos; if(l>199) l=199; memcpy(ln,orb_idx+*pos,l); ln[l]=0; *pos=e+1;
+        if(!ln[0]||ln[0]=='#') continue; char *f[4]; int k=0; f[k++]=ln; for(char *p=ln;*p&&k<4;p++) if(*p=='|'){ *p=0; f[k++]=p+1; } if(k<4) continue;
+        strncpy(r->name,f[0],31); r->name[31]=0; strncpy(r->ver,f[1],15); r->ver[15]=0; strncpy(r->file,f[2],47); r->file[47]=0; strncpy(r->desc,f[3],63); r->desc[63]=0; return true; } return false; }
+static bool rent_find(const char *n,rent_t *r){ int pos=0; while(rent_next(&pos,r)) if(!strcasecmp(r->name,n)) return true; return false; }
+static int c_orbrepo(int ac,char **av){ if(ac>=3){ if(strncmp(av[2],"http://",7)){ outc(C_ERR,"repository URL must start with http:// (no TLS yet)\n"); return 1; } strncpy(orb_base,av[2],95); orb_base[95]=0; int l=strlen(orb_base); while(l>8&&orb_base[l-1]=='/') orb_base[--l]=0; orb_idx_n=0; out("Repository set to %s  (run: orb update)\n",orb_base); return 0; }
+    out("Built-in repository: ISO\nRemote repository: %s\n",orb_base[0]?orb_base:"(none - set with: orb repo http://host[:port]/path)"); return 0; }
 static int c_orbinstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb install <name> [name...]\n"); return 1; } int rc=0;
-    for(int a=2;a<ac;a++){ const orb_ent_t *p=orb_find(av[a]); if(!p){ outc(C_ERR,"package '%s' not found (try: orb search)\n",av[a]); rc=1; continue; }
+    for(int a=2;a<ac;a++){ const orb_ent_t *p=orb_find(av[a]);
+        if(!p){ rent_t r; if(orb_base[0]&&rent_find(av[a],&r)){ if(orb_inst(r.name)){ out("%s is already installed\n",r.name); continue; }
+                char url[220]; ksnprintf(url,sizeof url,"%s/%s",orb_base,r.file); if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ rc=1; continue; } int st; char e[96]; out("Downloading %s ...\n",r.file); int n=http_get(url,dl_buf,1<<20,&st,e,sizeof e);
+                if(n<0||st!=200){ outc(C_ERR,"download failed: %s\n",n<0?e:"HTTP error"); rc=1; continue; } char nm[32]; int fr=opm_install(dl_buf,(size_t)n,nm); if(fr<0){ outc(C_ERR,"install of %s failed (error %d)\n",r.name,fr); rc=1; continue; }
+                out("Installed %s %s (%d files) in /pkg/%s  [from %s]\n",r.name,r.ver,fr,nm,orb_base); continue; }
+            outc(C_ERR,"package '%s' not found (try: orb update, orb search)\n",av[a]); rc=1; continue; }
         if(orb_inst(p->name)){ out("%s is already installed\n",p->name); continue; }
         char nm[32]; int r=opm_install(p->d,(size_t)(p->e-p->d),nm); if(r<0){ outc(C_ERR,"install of %s failed (error %d)\n",p->name,r); rc=1; continue; }
         out("Installed %s %s (%d files) in /pkg/%s\n",p->name,p->ver,r,p->name);
@@ -232,11 +256,16 @@ static int c_orbinstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb inst
 static int c_orbremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb remove <name>\n"); return 1; } if(opm_remove(av[2])){ outc(C_ERR,"%s is not installed\n",av[2]); return 1; } out("Removed %s\n",av[2]); return 0; }
 static int c_orbsearch(int ac,char **av){ int c=0; out("%-16s %-8s %-10s %s\n","PACKAGE","VERSION","STATUS","DESCRIPTION");
     for(int i=0;orb_repo[i].name;i++){ if(ac>=3&&!strstr(orb_repo[i].name,av[2])&&!strstr(orb_repo[i].desc,av[2])) continue; out("%-16s %-8s %-10s %s\n",orb_repo[i].name,orb_repo[i].ver,orb_inst(orb_repo[i].name)?"installed":"-",orb_repo[i].desc); c++; }
+    { rent_t r; int pos=0; while(rent_next(&pos,&r)){ if(orb_find(r.name)) continue; if(ac>=3&&!strstr(r.name,av[2])&&!strstr(r.desc,av[2])) continue; out("%-16s %-8s %-10s %s\n",r.name,r.ver,orb_inst(r.name)?"installed":"remote",r.desc); c++; } }
     if(!c) out("no matching packages\n"); return 0; }
 static int c_orblist(int ac,char **av){ (void)ac;(void)av; char n[32],v[16],d[48]; int c=0; for(int i=0;opm_list(i,n,v,d);i++){ for(char *q=d;*q;q++) if(*q=='_') *q=' '; out("%-16s %-8s %s\n",n,v,d); c++; } if(!c) out("no packages installed (see: orb search)\n"); return 0; }
 static int c_orbinfo(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb info <name>\n"); return 1; } const orb_ent_t *p=orb_find(av[2]); if(!p){ outc(C_ERR,"package '%s' not found\n",av[2]); return 1; }
     out("Name:        %s\nVersion:     %s\nDescription: %s\nSize:        %lu bytes\nStatus:      %s\n",p->name,p->ver,p->desc,(uint64_t)(p->e-p->d),orb_inst(p->name)?"installed":"not installed"); return 0; }
-static int c_orbupdate(int ac,char **av){ (void)ac;(void)av; int n=0; while(orb_repo[n].name) n++; out("Repository: built into this ISO (%d packages).\n",n); outc(C_DIM,"Online repositories need TCP/TLS, which ORBIX does not have yet.\n"); return 0; }
+static int c_orbupdate(int ac,char **av){ (void)ac;(void)av; int n=0; while(orb_repo[n].name) n++; out("Built-in repository: %d packages.\n",n);
+    if(!orb_base[0]){ outc(C_DIM,"No remote repository set. Use: orb repo http://host[:port]/path\n"); return 0; }
+    static uint8_t ib[8192]; int st; char e[96]; out("Fetching %s/index.txt ...\n",orb_base); char url[200]; ksnprintf(url,sizeof url,"%s/index.txt",orb_base); int len=http_get(url,ib,sizeof ib-1,&st,e,sizeof e);
+    if(len<0){ outc(C_ERR,"update failed: %s\n",e); return 1; } if(st!=200){ outc(C_ERR,"update failed: HTTP %d\n",st); return 1; } memcpy(orb_idx,ib,len); orb_idx_n=len;
+    int c=0,pos=0; rent_t r; while(rent_next(&pos,&r)) c++; out("Remote repository: %d packages (HTTP, no TLS / no signature check - use only trusted servers)\n",c); return 0; }
 static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package update/upgrade","There are no package repositories (needs TCP/TLS)."); return 1; }
 static int c_image(int ac,char **av){ char e[64]; const char *sub=ac>1?av[1]:"";
     if(!strcmp(sub,"demo")){ if(image_make_demo(ac>2?av[2]:"demo.bmp",cwd)){ outc(C_ERR,"cannot create demo\n"); return 1; } out("wrote %s (256x256 BMP)\n",ac>2?av[2]:"demo.bmp"); return 0; }
@@ -304,7 +333,10 @@ static const cmd_t cmds[] = {
  {"orb search",c_orbsearch,"orb search [text]","List / search repository packages"},
  {"orb list",c_orblist,"orb list","Installed packages"},
  {"orb info",c_orbinfo,"orb info <name>","Package details"},
- {"orb update",c_orbupdate,"orb update","Show repository status"},
+ {"orb update",c_orbupdate,"orb update","Refresh the remote package index"},
+ {"orb repo",c_orbrepo,"orb repo [http://url]","Show / set the remote repository"},
+ {"download",c_download,"download <http-url> [file]","Download a file over HTTP"},
+ {"http get",c_httpget,"http get <http-url>","Print an HTTP response"},
  {"package install",c_pkginstall,"package install <file.tar>","Install a local package"},
  {"package remove",c_pkgremove,"package remove <name>","Remove a package"},
  {"package update",n_pkg,"package update","[not implemented]"},

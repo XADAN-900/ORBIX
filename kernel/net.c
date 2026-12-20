@@ -1,5 +1,5 @@
 #include "orbix.h"
-/* Intel e1000 (82540EM/82574L) surucusu + ARP, IPv4, ICMP echo, UDP, DHCP istemcisi, DNS (A kaydi). Polling tabanli. TCP/TLS/IPv6 yok. */
+/* Intel e1000 (82540EM/82574L) surucusu + ARP, IPv4, ICMP echo, UDP, DHCP istemcisi, DNS (A kaydi), TCP istemcisi (tek baglanti). Polling tabanli. TLS/IPv6 yok. */
 #define NRX 32
 #define NTX 8
 typedef struct { uint64_t addr; uint16_t len, csum; uint8_t status, err; uint16_t special; } __attribute__((packed)) rxd_t;
@@ -86,6 +86,42 @@ int net_resolve(const char *name,uint32_t *out){
     for(int a=0;a<an&&i+10<=udp_len;a++){ if((r[i]&0xC0)==0xC0) i+=2; else { while(i<udp_len&&r[i]) i+=r[i]+1; i++; }
         uint16_t t=(r[i]<<8)|r[i+1], rl=(r[i+8]<<8)|r[i+9]; i+=10; if(t==1&&rl==4&&i+4<=udp_len){ *out=((uint32_t)r[i]<<24)|(r[i+1]<<16)|(r[i+2]<<8)|r[i+3]; return 0; } i+=rl; }
     return -6; }
+/* ---- TCP (istemci, tek baglanti, dur-bekle; TLS yok) ---- */
+#define TCPBUF 131072
+enum { TS_CLOSED, TS_SYN, TS_EST, TS_FIN, TS_RST };
+static volatile int ts; static uint32_t t_dip, snd_una, snd_nxt, rcv_nxt, t_head, t_tail; static uint16_t t_sp, t_dp; static uint8_t *tbuf, t_mac[6];
+static void tcp_seg(uint8_t flags,uint32_t seq,const uint8_t *data,int n){
+    static uint8_t f[1600]; int opt=(flags&2)?4:0; int tl=20+opt+n; if(tl>1500) return;
+    memset(f,0,14+20+tl); memcpy(f,t_mac,6); memcpy(f+6,mac,6); f[12]=8; f[13]=0;
+    uint8_t *ip=f+14; ip[0]=0x45; ip[2]=(20+tl)>>8; ip[3]=20+tl; ip[8]=64; ip[9]=6; uint32_t s=be32(my_ip),d=be32(t_dip); memcpy(ip+12,&s,4); memcpy(ip+16,&d,4); uint16_t c=csum(ip,20); ip[10]=c>>8; ip[11]=c;
+    uint8_t *t=ip+20; t[0]=t_sp>>8; t[1]=t_sp; t[2]=t_dp>>8; t[3]=t_dp; uint32_t sq=be32(seq), ak=be32(rcv_nxt); memcpy(t+4,&sq,4); memcpy(t+8,&ak,4);
+    t[12]=((5+opt/4)<<4); t[13]=flags; uint32_t fr=TCPBUF-(t_head-t_tail); if(fr>65535) fr=65535; t[14]=fr>>8; t[15]=fr;
+    if(opt){ t[20]=2; t[21]=4; t[22]=1460>>8; t[23]=1460&255; } if(n) memcpy(t+20+opt,data,n);
+    static uint8_t ps[1600+12]; memcpy(ps,ip+12,8); ps[8]=0; ps[9]=6; ps[10]=tl>>8; ps[11]=tl; memcpy(ps+12,t,tl); c=csum(ps,12+tl); t[16]=c>>8; t[17]=c;
+    send_frame(f,14+20+tl); }
+static void handle_tcp(const uint8_t *ip,int ihl,int tot,uint32_t src,uint32_t dst){
+    if(ts==TS_CLOSED||dst!=my_ip||src!=t_dip||tot-ihl<20) return; const uint8_t *t=ip+ihl; uint16_t sp=(t[0]<<8)|t[1], dp=(t[2]<<8)|t[3]; if(sp!=t_dp||dp!=t_sp) return;
+    uint32_t seq=((uint32_t)t[4]<<24)|(t[5]<<16)|(t[6]<<8)|t[7], ack=((uint32_t)t[8]<<24)|(t[9]<<16)|(t[10]<<8)|t[11]; int doff=(t[12]>>4)*4; uint8_t fl=t[13];
+    if(fl&4){ ts=TS_RST; return; }
+    if(ts==TS_SYN){ if((fl&0x12)==0x12&&ack==snd_nxt){ rcv_nxt=seq+1; snd_una=ack; ts=TS_EST; tcp_seg(0x10,snd_nxt,0,0); } return; }
+    if(fl&0x10){ if((int32_t)(ack-snd_una)>0) snd_una=ack; }
+    int plen=tot-ihl-doff; const uint8_t *pl=t+doff;
+    if(plen>0){ if(seq==rcv_nxt&&(uint32_t)plen<=TCPBUF-(t_head-t_tail)){ for(int i=0;i<plen;i++) tbuf[(t_head+i)%TCPBUF]=pl[i]; t_head+=plen; rcv_nxt+=plen; } tcp_seg(0x10,snd_nxt,0,0); }
+    if((fl&1)&&seq+(plen>0?plen:0)==rcv_nxt){ rcv_nxt++; ts=TS_FIN; tcp_seg(0x10,snd_nxt,0,0); } }
+int tcp_connect(uint32_t ip,uint16_t port){
+    if(!present) return -3; if(!tbuf){ tbuf=kmalloc(TCPBUF); if(!tbuf) return -4; } uint8_t *m=get_mac(ip); if(!m) return -1; memcpy(t_mac,m,6);
+    t_dip=ip; t_dp=port; t_sp=49152+(timer_ticks()&0x3FFF); t_head=t_tail=0; snd_una=(uint32_t)timer_ticks()*64000u+1234u; snd_nxt=snd_una+1; rcv_nxt=0; ts=TS_SYN;
+    for(int tr=0;tr<4;tr++){ tcp_seg(2,snd_una,0,0); uint64_t t0=timer_ticks(); while(timer_ticks()-t0<timer_hz()&&ts==TS_SYN){ net_poll(); hlt(); } if(ts==TS_EST) return 0; if(ts==TS_RST) break; }
+    ts=TS_CLOSED; return -2; }
+int tcp_send(const void *data,int n){
+    const uint8_t *p=data; while(n>0){ int c=n>1400?1400:n; uint32_t seq=snd_nxt; snd_nxt+=c; int ok=0;
+        for(int tr=0;tr<6&&!ok;tr++){ tcp_seg(0x18,seq,p,c); uint64_t t0=timer_ticks(); while(timer_ticks()-t0<timer_hz()&&(int32_t)(snd_una-snd_nxt)<0&&ts==TS_EST){ net_poll(); hlt(); } ok=((int32_t)(snd_una-snd_nxt)>=0); if(ts!=TS_EST&&ts!=TS_FIN) return -3; }
+        if(!ok) return -2; p+=c; n-=c; } return 0; }
+/* >0 bayt, 0 = karsi taraf kapatti, -1 zaman asimi, -3 RST */
+int tcp_recv(void *buf,int max,int ticks){
+    uint64_t t0=timer_ticks(); for(;;){ net_poll(); if(t_head!=t_tail){ int n=0; uint8_t *o=buf; while(n<max&&t_head!=t_tail){ o[n++]=tbuf[t_tail%TCPBUF]; t_tail++; } return n; }
+        if(ts==TS_FIN||ts==TS_CLOSED) return 0; if(ts==TS_RST) return -3; if(timer_ticks()-t0>=(uint64_t)ticks) return -1; hlt(); } }
+void tcp_close(void){ if(ts==TS_EST||ts==TS_FIN){ tcp_seg(0x11,snd_nxt,0,0); uint64_t t0=timer_ticks(); while(timer_ticks()-t0<timer_hz()/5){ net_poll(); hlt(); } } ts=TS_CLOSED; }
 static volatile int got_reply; static uint16_t want_id, want_seq; static uint32_t reply_from;
 static void handle(const uint8_t *f,int len){
     if(len<14) return; uint16_t et=(f[12]<<8)|f[13];
@@ -95,7 +131,7 @@ static void handle(const uint8_t *f,int len){
         if(op==1 && tip==my_ip) send_arp(2,f+22,sip,f+22);
     } else if(et==0x0800 && len>=34){
         const uint8_t *ip=f+14; if((ip[0]>>4)!=4) return; int ihl=(ip[0]&15)*4; uint32_t src,dst; memcpy(&src,ip+12,4); memcpy(&dst,ip+16,4); src=be32(src); dst=be32(dst);
-        if(ip[9]==17){ int tot=(ip[2]<<8)|ip[3]; if(14+tot<=len) handle_udp(ip,ihl,tot,src,dst); return; } if(ip[9]!=1||dst!=my_ip) return; const uint8_t *ic=ip+ihl; int il=((ip[2]<<8)|ip[3])-ihl; if(il<8||14+ihl+il>len) return;
+        if(ip[9]==17){ int tot=(ip[2]<<8)|ip[3]; if(14+tot<=len) handle_udp(ip,ihl,tot,src,dst); return; } if(ip[9]==6){ int tot=(ip[2]<<8)|ip[3]; if(14+tot<=len) handle_tcp(ip,ihl,tot,src,dst); return; } if(ip[9]!=1||dst!=my_ip) return; const uint8_t *ic=ip+ihl; int il=((ip[2]<<8)|ip[3])-ihl; if(il<8||14+ihl+il>len) return;
         if(ic[0]==8){ uint8_t *m=arp_get(src); uint8_t mm[6]; if(m) memcpy(mm,m,6); else memcpy(mm,f+6,6); send_icmp(src,mm,0,(ic[4]<<8)|ic[5],(ic[6]<<8)|ic[7],ic+8,il-8>64?64:il-8); }
         else if(ic[0]==0 && ((ic[4]<<8)|ic[5])==want_id && ((ic[6]<<8)|ic[7])==want_seq){ got_reply=1; reply_from=src; }
     }

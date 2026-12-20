@@ -173,6 +173,8 @@ void net_mac(uint8_t *m); uint32_t net_getip(void); uint32_t net_getgw(void); vo
 uint64_t net_rxcount(void); uint64_t net_txcount(void);
 int net_ping(uint32_t ip,int *ticks);               /* 0 tamam, -1 ARP yok, -2 zaman asimi, -3 surucu yok */
 int net_dhcp(void); int net_resolve(const char *name,uint32_t *ip); uint32_t net_getdns(void);
+int tcp_connect(uint32_t ip,uint16_t port); int tcp_send(const void *d,int n); int tcp_recv(void *buf,int max,int ticks); void tcp_close(void);
+int http_get(const char *url,uint8_t *out,int cap,int *status,char *err,int ecap);
 bool net_parse_ip(const char *s,uint32_t *ip);
 
 /* ---- scheduler (kernel threads, preemptive round-robin) ---- */

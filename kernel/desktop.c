@@ -63,7 +63,6 @@ static void draw_dock(void){
         gfx_text_c(cx,dy+8+DOCK_ICON+6,dock[i].label,g_theme?RGB(60,66,90):RGB(190,198,222),1);
         if(g_win[dock[i].win].open) gfx_fill(cx-8,dy+3,16,3,g_win[dock[i].win].min?RGB(255,180,30):RGB(125,249,255)); }
 }
-static bool g_batpop;
 static void draw_topbar(void){
     int W=gfx_w(); uint32_t tx=g_theme?RGB(28,32,48):RGB(230,234,245), dm=g_theme?RGB(100,108,135):RGB(134,142,172);
     gfx_fill_alpha(0,0,W,28,g_theme?RGB(240,242,250):RGB(8,10,18),g_theme?200:170);
@@ -71,7 +70,7 @@ static void draw_topbar(void){
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
     { /* sistem tepsisi: ag + pil (sagdan sola) */
         uint32_t ip=net_getip(); bool pres=net_present(); int nic=pres?13:14; uint32_t nc=!pres?dm:(net_link()&&ip)?RGB(90,220,140):RGB(240,190,70);
-        gfx_icon(nic,W-28,14,18,nc); gfx_icon(15,W-62,14,18,dm); gfx_text(W-62-12-3*8,6,"n/a",dm,1); }
+        gfx_icon(nic,W-28,14,18,nc); gfx_icon(15,W-62,14,18,dm); gfx_icon(16,W-96,14,18,dm); }
     }
 
 /* ---------- ORBIX menusu (XFCE benzeri) ---------- */
@@ -114,16 +113,43 @@ static bool menu_click(int mx,int my){
     return false;
 }
 
+/* ---------- sistem tepsisi acilir pencereleri (XFCE benzeri) ---------- */
+enum { POP_NONE, POP_NET, POP_BAT, POP_SND, POP_CAL };
+static int g_pop;
+static const char *MONTHS[]={"January","February","March","April","May","June","July","August","September","October","November","December"};
+static int weekday(int y,int m,int d){ static const int t[]={0,3,2,5,0,3,5,1,4,6,2,4}; if(m<3) y--; return (y+y/4-y/100+y/400+t[m-1]+d)%7; }   /* 0=Pazar */
+static int mdays(int y,int m){ static const int d[]={31,28,31,30,31,30,31,31,30,31,30,31}; return (m==2&&((y%4==0&&y%100)||y%400==0))?29:d[m-1]; }
+static void pop_rect(int *x,int *y,int *w,int *h){ int W=gfx_w(); *y=32; switch(g_pop){
+    case POP_CAL: *w=300; *h=290; *x=W/2-150; break; case POP_NET: *w=340; *h=250; *x=W-352; break; default: *w=300; *h=96; *x=W-312; } }
 static void draw_tray_pop(void){
-    if(!g_batpop) return; pal_t p=ui_pal(); int W=gfx_w(), x=W-300, y=32;
-    gfx_rrect_alpha(x,y,288,92,12,g_theme?RGB(250,251,255):RGB(18,22,38),255);
-    gfx_text(x+16,y+14,"Battery: not detected",p.text,1); gfx_text(x+16,y+38,"ORBIX has no ACPI / battery driver yet,",p.dim,1); gfx_text(x+16,y+56,"so charge level cannot be shown.",p.dim,1);
+    if(!g_pop) return; pal_t p=ui_pal(); int x,y,w,h; pop_rect(&x,&y,&w,&h); char b[96];
+    gfx_rrect_alpha(x,y,w,h,12,g_theme?RGB(250,251,255):RGB(18,22,38),255);
+    if(g_pop==POP_BAT){ gfx_text(x+16,y+14,"Battery: not detected",p.text,1); gfx_text(x+16,y+40,"ORBIX has no ACPI / battery driver yet,",p.dim,1); gfx_text(x+16,y+58,"so the charge level cannot be shown.",p.dim,1); }
+    else if(g_pop==POP_SND){ gfx_text(x+16,y+14,"Sound: no audio device",p.text,1); gfx_text(x+16,y+40,"ORBIX has no audio driver yet,",p.dim,1); gfx_text(x+16,y+58,"so volume control is not available.",p.dim,1); }
+    else if(g_pop==POP_NET){ uint32_t ip=net_getip(), gw=net_getgw(), dn=net_getdns(); uint8_t mc[6]; net_mac(mc); int ly=y+14;
+        gfx_text(x+16,ly,"Wired network",p.text,1); ly+=26;
+        if(!net_present()) gfx_text(x+16,ly,"No supported network card (Intel e1000 only)",RGB(235,85,100),1);
+        else { gfx_text(x+16,ly,net_link()?"Cable connected":"Cable unplugged",net_link()?RGB(90,220,140):RGB(240,190,70),1); ly+=24;
+            ksnprintf(b,sizeof b,"IP       %u.%u.%u.%u",ip>>24,(ip>>16)&255,(ip>>8)&255,ip&255); gfx_text(x+16,ly,b,p.text,1); ly+=20;
+            ksnprintf(b,sizeof b,"Gateway  %u.%u.%u.%u",gw>>24,(gw>>16)&255,(gw>>8)&255,gw&255); gfx_text(x+16,ly,b,p.text,1); ly+=20;
+            ksnprintf(b,sizeof b,"DNS      %u.%u.%u.%u",dn>>24,(dn>>16)&255,(dn>>8)&255,dn&255); gfx_text(x+16,ly,b,p.text,1); ly+=20;
+            ksnprintf(b,sizeof b,"MAC      %02x:%02x:%02x:%02x:%02x:%02x",mc[0],mc[1],mc[2],mc[3],mc[4],mc[5]); gfx_text(x+16,ly,b,p.dim,1); ly+=20;
+            ksnprintf(b,sizeof b,"RX %lu  TX %lu packets",net_rxcount(),net_txcount()); gfx_text(x+16,ly,b,p.dim,1); }
+        ui_button(x+16,y+h-46,w-32,32,"Network settings",true); }
+    else { int Y,Mo,D,H,Mi,S; rtc_get(&Y,&Mo,&D,&H,&Mi,&S); ksnprintf(b,sizeof b,"%s %d",MONTHS[Mo-1],Y); gfx_text_c(x+w/2,y+14,b,p.text,1);
+        static const char *dn[]={"Mo","Tu","We","Th","Fr","Sa","Su"}; for(int i=0;i<7;i++) gfx_text_c(x+30+i*40,y+46,dn[i],p.dim,1);
+        int first=(weekday(Y,Mo,1)+6)%7, nd=mdays(Y,Mo);
+        for(int d=1;d<=nd;d++){ int idx=first+d-1, cx=x+30+(idx%7)*40, cy=y+82+(idx/7)*34; if(d==D){ gfx_circle(cx,cy+8,15,p.accent); ksnprintf(b,sizeof b,"%d",d); gfx_text_c(cx,cy,b,RGB(255,255,255),1); }
+            else { ksnprintf(b,sizeof b,"%d",d); gfx_text_c(cx,cy,b,p.text,1); } } }
 }
 static bool tray_click(int mx,int my){
-    int W=gfx_w(); if(g_batpop && !(my<28&&mx>W-120)){ g_batpop=false; if(!(mx>=W-300&&my<124)) return false; return true; }
-    if(my>=28||mx<W-120) return false;
-    if(mx>=W-44){ g_batpop=false; wm_open(W_NET); return true; }
-    if(mx>=W-130){ g_batpop=!g_batpop; return true; }
+    int W=gfx_w(); int x,y,w,h;
+    if(g_pop){ pop_rect(&x,&y,&w,&h);
+        if(g_pop==POP_NET && mx>=x+16&&mx<x+w-16&&my>=y+h-46&&my<y+h-14){ g_pop=POP_NONE; wm_open(W_NET); return true; }
+        if(mx>=x&&mx<x+w&&my>=y&&my<y+h) return true; }
+    int np=POP_NONE; if(my<28){ if(mx>=W-44) np=POP_NET; else if(mx>=W-78) np=POP_BAT; else if(mx>=W-112) np=POP_SND; else if(mx>=W/2-90&&mx<W/2+90) np=POP_CAL; }
+    if(np){ g_pop=(g_pop==np)?POP_NONE:np; return true; }
+    if(g_pop){ g_pop=POP_NONE; return true; }
     return false; }
 static bool inside(win_t *w,int x,int y){ return w->open && !w->min && x>=w->x&&x<w->x+w->w&&y>=w->y&&y<w->y+w->h; }
 static int dr_x0,dr_y0,dr_x1,dr_y1; static bool dr_have;
@@ -174,6 +200,7 @@ void desktop_run(void){
             if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); full=true; }
             if(btn) full=true; else hover=true; }
         while(kbd_poll(&ke)){ full=true;
+            if(g_pop&&ke.key==27){ g_pop=POP_NONE; continue; }
             if(g_menu){ g_menu=false; if(ke.key==27) continue; }
             if(ke.ctrl&&ke.alt){ shortcut(ke.key); continue; }
             if(ke.key=='\t'&&ke.alt){ for(int i=0;i<NWIN;i++){ int id=zorder[i]; if(g_win[id].open&&!g_win[id].min&&id!=g_focus){ raise_win(id); break; } } continue; }
