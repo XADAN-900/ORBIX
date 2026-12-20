@@ -77,3 +77,6 @@
 ## Performance / cleanup
 - Hover redraw only when the mouse enters a different interactive zone (wallpaper = no redraw); idle tick every 1 s (0.25 s with Terminal/Monitor open) and clock-only ticks flip just the top bar. Far fewer 1080p frame copies.
 - Developer self-test programs (hello, sysinfo, crash, fileio, libctest, guidemo) are no longer in /bin; `testprogs` installs them. Only `wget` stays.
+
+## USB (xHCI)
+- xHCI driver (kernel/usb.c): HID boot keyboard and boot mouse on root ports, polling, 32-byte contexts. USB hubs, mass storage, 64-byte-context controllers, EHCI/UHCI/OHCI are not supported. Tested with QEMU qemu-xhci (tools/usb_test.py), not on real hardware.

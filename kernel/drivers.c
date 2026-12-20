@@ -40,6 +40,7 @@ static void kq_push(int key){
     int n=(kt+1)%KQ; if(n==kh) return;
     kq[kt]=(key_event_t){ key,k_ctrl,k_alt,k_shift }; kt=n;
 }
+void kbd_inject(int key,bool ctrl,bool alt,bool shift){ cli(); int n=(kt+1)%KQ; if(n!=kh){ kq[kt]=(key_event_t){ key,ctrl,alt,shift }; kt=n; } sti(); }
 static void kbd_irq(void){
     uint8_t sc = inb(0x60);
     if(sc==0xE0){ k_e0=true; return; }
@@ -81,6 +82,7 @@ static void mouse_irq(void){
     if(mplen==4){ int z=(int8_t)(mpk[3]&0x0F); if(z&8) z-=16; ms.wheel+=z; }
     ms.l = mpk[0]&1; ms.r = mpk[0]&2; ms.m = mpk[0]&4; ms_dirty = true;
 }
+void mouse_inject(int dx,int dy,int btn,int wheel){ cli(); ms.x+=dx; ms.y+=dy; if(ms.x<0) ms.x=0; if(ms.y<0) ms.y=0; if(ms.x>=(int)gfx_w()) ms.x=gfx_w()-1; if(ms.y>=(int)gfx_h()) ms.y=gfx_h()-1; ms.wheel+=wheel; ms.l=btn&1; ms.r=btn&2; ms.m=btn&4; ms_dirty=true; sti(); }
 static bool mouse_cmd(uint8_t c){
     ps2_wait_w(); outb(0x64,0xD4); ps2_wait_w(); outb(0x60,c);
     return ps2_wait_r() && inb(0x60)==0xFA;

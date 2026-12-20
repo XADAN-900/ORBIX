@@ -203,7 +203,7 @@ void desktop_run(void){
     mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke;
     bool full=true, hover=false; uint64_t lastdraw=0; int last_hk=-1;
     for(;;){
-        net_poll(); if(inst_poll()) full=true;
+        net_poll(); usb_poll(); if(inst_poll()) full=true;
         mouse_state_t n; while(mouse_poll(&n)){ bool btn=(n.l!=prev_l); ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); gfx_cursor_move(ms.x,ms.y);
             if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); full=true; }
             if(btn) full=true; else { int hk=hover_key(ms.x,ms.y); if(hk!=last_hk){ last_hk=hk; hover=true; } } }
@@ -248,7 +248,7 @@ void desktop_recovery(void){
     shell_init(term);
     uint64_t last=~0ull; key_event_t ke; bool dirty=true;
     for(;;){
-        net_poll(); { mouse_state_t mn; while(mouse_poll(&mn)) if(mn.wheel){ term_scroll_view(term,-mn.wheel*3); dirty=true; } }
+        net_poll(); usb_poll(); { mouse_state_t mn; while(mouse_poll(&mn)) if(mn.wheel){ term_scroll_view(term,-mn.wheel*3); dirty=true; } }
         while(kbd_poll(&ke)){ dirty=true;
             if(ke.key==KEY_PGUP){ term_scroll_view(term,term_rows(term)-2); continue; } if(ke.key==KEY_PGDN){ term_scroll_view(term,-(term_rows(term)-2)); continue; }
             term_view_reset(term); shell_key(term,&ke); shell_exit_requested(); }
