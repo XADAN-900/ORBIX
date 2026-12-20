@@ -190,15 +190,23 @@ static void shortcut(int k){
     if(id>=0) wm_open(id);
 }
 
+/* Fare hangi "etkilesim bolgesinde"? Bolge degismedikce yeniden cizim gerekmez (cogu zaman fare duvar kagidi uzerindedir). */
+static int hover_key(int mx,int my){ int W=gfx_w(),H=gfx_h();
+    if(my<28) return 1000+(mx<100?1:mx>W-130?2+(mx-(W-130))/34:0);
+    if(g_menu) return 3000+(mx/8)*64+my/8;
+    if(my>H-120) return 2000+mx/6;
+    for(int k=NWIN-1;k>=0;k--){ int id=zorder[k]; win_t *w=&g_win[id]; if(!w->open||w->min) continue; if(mx<w->x||mx>=w->x+w->w||my<w->y||my>=w->y+w->h) continue;
+        if(my<w->y+30) return 4000+id*100+(mx-w->x)/20; if(id==W_TERM||id==W_APP) return 4000+id*100+99; return 10000+id*100000+(mx/12)*200+my/12; }
+    return 0; }
 void desktop_run(void){
     gfx_wallpaper_build(); apps_init(); apps_place(gfx_w(),gfx_h()); g_focus=-1;
     mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke;
-    bool full=true, hover=false; uint64_t lastdraw=0;
+    bool full=true, hover=false; uint64_t lastdraw=0; int last_hk=-1;
     for(;;){
         net_poll(); if(inst_poll()) full=true;
         mouse_state_t n; while(mouse_poll(&n)){ bool btn=(n.l!=prev_l); ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); gfx_cursor_move(ms.x,ms.y);
             if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); full=true; }
-            if(btn) full=true; else hover=true; }
+            if(btn) full=true; else { int hk=hover_key(ms.x,ms.y); if(hk!=last_hk){ last_hk=hk; hover=true; } } }
         while(kbd_poll(&ke)){ full=true;
             if(g_pop&&ke.key==27){ g_pop=POP_NONE; continue; }
             if(g_menu){ g_menu=false; if(ke.key==27) continue; }
@@ -207,16 +215,17 @@ void desktop_run(void){
             if(g_focus>=0 && g_win[g_focus].key) g_win[g_focus].key(&g_win[g_focus],&ke);
             if(g_focus>=0 && !g_win[g_focus].open) refocus();
         }
-        uint64_t t=timer_ticks(), fid=t/20; bool dragging=drag>=0;
+        uint64_t t=timer_ticks(), fid=t/((g_win[W_TERM].open||g_win[W_MON].open||g_win[W_APP].open)?25:100); bool dragging=drag>=0;
         bool anim=dock_animate(); if(anim) hover=true;
         bool tick=(fid!=last);
+        bool tickonly=tick&&!full&&!hover&&!dragging&&!anim&&!g_win[W_TERM].open&&!g_win[W_MON].open&&!g_win[W_APP].open&&!g_win[W_NET].open&&!g_win[W_TASK].open&&!g_win[W_INST].open;
         if(full||tick||(hover&&t-lastdraw>=timer_hz()/30+1)||(dragging&&dr_have)){
-            if(tick&&!dragging) full=true;
+            if(tick&&!dragging&&!tickonly) full=true;
             last=fid; hover=anim; lastdraw=t;
             gfx_wallpaper_blit(); draw_topbar();
             for(int i=0;i<NWIN;i++){ int id=zorder[i]; win_t *w=&g_win[id]; if(!w->open||w->min) continue; draw_frame(w,g_focus==id); if(w->draw) w->draw(w); }
             draw_dock(); draw_menu(); draw_tray_pop();
-            if(!full && dragging && dr_have) gfx_flip_rect(dr_x0,dr_y0,dr_x1-dr_x0,dr_y1-dr_y0); else gfx_flip();
+            if(!full && dragging && dr_have) gfx_flip_rect(dr_x0,dr_y0,dr_x1-dr_x0,dr_y1-dr_y0); else if(tickonly) gfx_flip_rect(0,0,gfx_w(),28); else gfx_flip();
             dr_have=false; full=false; gfx_cursor_move(ms.x,ms.y);
             frames++; if(t-fps_tick>=timer_hz()){ g_fps=frames; frames=0; fps_tick=t; }
         } else hlt();

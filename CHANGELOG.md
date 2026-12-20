@@ -73,3 +73,7 @@
 
 ## NVMe
 - NVMe driver (kernel/nvme.c): admin + one I/O queue, polling, 512-byte sectors, namespace 1. Disks appear in `disk list`, ORBFS /home persistence works on NVMe (tools/persist_nvme_test.py). Not tested on real hardware; MSI-X/interrupts, multiple namespaces and 4K sectors are not supported.
+
+## Performance / cleanup
+- Hover redraw only when the mouse enters a different interactive zone (wallpaper = no redraw); idle tick every 1 s (0.25 s with Terminal/Monitor open) and clock-only ticks flip just the top bar. Far fewer 1080p frame copies.
+- Developer self-test programs (hello, sysinfo, crash, fileio, libctest, guidemo) are no longer in /bin; `testprogs` installs them. Only `wget` stays.

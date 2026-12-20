@@ -200,9 +200,12 @@ static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av
 static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
 extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[],up_guidemo[],up_guidemo_end[];
 static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
-void shell_install_bin(void){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end},{"guidemo",up_guidemo,up_guidemo_end}};
+static void install_progs(int a,int b){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end},{"guidemo",up_guidemo,up_guidemo_end}};
     if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true);
-    for(int i=0;i<7;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
+    for(int i=a;i<b;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
+/* order: 0 hello 1 sysinfo 2 crash 3 fileio 4 wget 5 libctest 6 guidemo. Only wget is a normal tool; the rest are developer self-test programs (command: testprogs). */
+void shell_install_bin(void){ install_progs(4,5); }
+static int c_testprogs(int ac,char **av){ install_progs(0,4); install_progs(5,7); out("Installed developer test programs in /bin: hello sysinfo crash fileio libctest guidemo\n"); return 0; }
 static const char *resolve_cmd(const char *n,char *buf,int cap){
     if(strchr_(n,'/')) return n; ksnprintf(buf,cap,"/bin/%s",n); if(fs_lookup(buf,0)>0) return buf;
     int pd=fs_lookup("/pkg",0); if(pd>0){ int k[64]; int c=fs_children(pd,k,64); for(int i=0;i<c;i++){ ksnprintf(buf,cap,"/pkg/%s/bin/%s",fs_node(k[i])->name,n); if(fs_lookup(buf,0)>0) return buf; } }
@@ -294,6 +297,7 @@ static const cmd_t cmds[] = {
  {"exit",c_exit,"exit","Close this terminal window"},
  {"echo",c_echo,"echo <text>","Print text"},
  {"uptime",c_uptime,"uptime","Time since boot"},
+ {"testprogs",c_testprogs,"testprogs","Install developer self-test programs into /bin"},
  {"gui",c_gui,"gui <program> [args]","Run a ring 3 program in the background (it may open a window)"},
  {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (no sound card driver yet)"},
  {"date",c_date,"date","Show RTC date and time"},
