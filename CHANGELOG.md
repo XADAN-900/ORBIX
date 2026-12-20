@@ -64,3 +64,6 @@
 
 ## PNG / JPEG
 - The Image Viewer decodes PNG, JPEG, TGA and other BMP variants using the open-source stb_image library (public domain), built without floats/HDR/PSD/GIF/PNM (see kernel/stb_glue.c). `image view file.png`. Tested via `download` from a host HTTP server.
+
+## User libc
+- Ring 3 programs can link a real libc subset: musl (string.h, ctype.h, qsort, bsearch, atoi) + mpaland printf (printf/snprintf) + a small malloc/realloc/free. Built to build/user/libc.a (Makefile.libc). `run /bin/libctest` demonstrates it. No floats, no stdio files, no threads.

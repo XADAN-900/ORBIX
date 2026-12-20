@@ -7,7 +7,7 @@ CFLAGS   = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-fi
 LDFLAGS  = -nostdlib -static -z max-page-size=0x1000 -T kernel/linker.ld
 SRC_C    = $(wildcard kernel/*.c)
 SRC_S    = $(wildcard kernel/*.S)
-UPROGS   = build/user/hello.elf build/user/sysinfo.elf build/user/crash.elf build/user/fileio.elf build/user/wget.elf
+UPROGS   = build/user/hello.elf build/user/sysinfo.elf build/user/crash.elf build/user/fileio.elf build/user/wget.elf build/user/libctest.elf
 RPROGS   = build/user/primes.elf build/user/fib.elf build/user/banner.elf
 OBJ      = $(patsubst kernel/%.c,build/%.o,$(SRC_C)) $(patsubst kernel/%.S,build/%.o,$(SRC_S))
 OBJ     += build/orbrepo.o
@@ -70,3 +70,7 @@ test: iso
 clean:
 	rm -rf build
 -include $(wildcard build/*.d)
+
+include Makefile.libc
+build/user/libctest.elf: user/libctest.c build/user/libc.a | build
+	$(CC) $(LCF) -static -nostdlib -Wl,-Ttext-segment=0x400000 -Wl,-z,max-page-size=0x1000 -Wl,--build-id=none $< build/user/libc.a -o $@

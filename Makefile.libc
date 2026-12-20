@@ -1,0 +1,13 @@
+# ORBIX user libc: musl (MIT) subset + mpaland/printf (MIT) + small glue. Produces build/user/libc.a
+LCF = -ffreestanding -nostdinc -fno-pic -fno-pie -fno-stack-protector -mno-red-zone -mno-sse -mno-mmx -O2 -w -D_XOPEN_SOURCE=700 \
+ -Ithird_party/musl/arch/x86_64 -Ithird_party/musl/arch/generic -Ithird_party/musl/src/include -Ithird_party/musl/src/internal -Ithird_party/musl/include -isystem $(shell $(CC) -print-file-name=include)
+MUSL_SRC = $(wildcard third_party/musl/src/*.c)
+LIBC_OBJ = $(patsubst third_party/musl/src/%.c,build/libc/m_%.o,$(MUSL_SRC)) build/libc/printf.o build/libc/ulibc.o
+build/libc/m_%.o: third_party/musl/src/%.c
+	@mkdir -p build/libc && $(CC) $(LCF) -c $< -o $@
+build/libc/printf.o: third_party/printf/printf.c
+	@mkdir -p build/libc && $(CC) $(LCF) -DPRINTF_DISABLE_SUPPORT_FLOAT -DPRINTF_DISABLE_SUPPORT_EXPONENTIAL -c $< -o $@
+build/libc/ulibc.o: user/libc/ulibc.c
+	@mkdir -p build/libc && $(CC) $(LCF) -c $< -o $@
+build/user/libc.a: $(LIBC_OBJ)
+	@mkdir -p build/user && rm -f $@ && ar rcs $@ $^
