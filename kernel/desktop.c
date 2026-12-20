@@ -63,12 +63,15 @@ static void draw_dock(void){
         gfx_text_c(cx,dy+8+DOCK_ICON+6,dock[i].label,g_theme?RGB(60,66,90):RGB(190,198,222),1);
         if(g_win[dock[i].win].open) gfx_fill(cx-8,dy+3,16,3,g_win[dock[i].win].min?RGB(255,180,30):RGB(125,249,255)); }
 }
+static bool g_batpop;
 static void draw_topbar(void){
     int W=gfx_w(); uint32_t tx=g_theme?RGB(28,32,48):RGB(230,234,245), dm=g_theme?RGB(100,108,135):RGB(134,142,172);
     gfx_fill_alpha(0,0,W,28,g_theme?RGB(240,242,250):RGB(8,10,18),g_theme?200:170);
     gfx_logo(18,14,24); gfx_text(40,6,"ORBIX",tx,1); gfx_text(104,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
-    ksnprintf(b,sizeof b,"v%s",ORBIX_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
+    { /* sistem tepsisi: ag + pil (sagdan sola) */
+        uint32_t ip=net_getip(); bool pres=net_present(); int nic=pres?13:14; uint32_t nc=!pres?dm:(net_link()&&ip)?RGB(90,220,140):RGB(240,190,70);
+        gfx_icon(nic,W-28,14,18,nc); gfx_icon(15,W-62,14,18,dm); gfx_text(W-62-12-3*8,6,"n/a",dm,1); }
     }
 
 /* ---------- ORBIX menusu (XFCE benzeri) ---------- */
@@ -111,6 +114,17 @@ static bool menu_click(int mx,int my){
     return false;
 }
 
+static void draw_tray_pop(void){
+    if(!g_batpop) return; pal_t p=ui_pal(); int W=gfx_w(), x=W-300, y=32;
+    gfx_rrect_alpha(x,y,288,92,12,g_theme?RGB(250,251,255):RGB(18,22,38),255);
+    gfx_text(x+16,y+14,"Battery: not detected",p.text,1); gfx_text(x+16,y+38,"ORBIX has no ACPI / battery driver yet,",p.dim,1); gfx_text(x+16,y+56,"so charge level cannot be shown.",p.dim,1);
+}
+static bool tray_click(int mx,int my){
+    int W=gfx_w(); if(g_batpop && !(my<28&&mx>W-120)){ g_batpop=false; if(!(mx>=W-300&&my<124)) return false; return true; }
+    if(my>=28||mx<W-120) return false;
+    if(mx>=W-44){ g_batpop=false; wm_open(W_NET); return true; }
+    if(mx>=W-130){ g_batpop=!g_batpop; return true; }
+    return false; }
 static bool inside(win_t *w,int x,int y){ return w->open && !w->min && x>=w->x&&x<w->x+w->w&&y>=w->y&&y<w->y+w->h; }
 static int dr_x0,dr_y0,dr_x1,dr_y1; static bool dr_have;
 static void dr_add(win_t *w){ int x0=w->x-12,y0=w->y-12,x1=w->x+w->w+20,y1=w->y+w->h+20; if(!dr_have){ dr_x0=x0;dr_y0=y0;dr_x1=x1;dr_y1=y1; dr_have=true; return; }
@@ -125,6 +139,7 @@ static void on_mouse(mouse_state_t *m,bool *prev_l){
     if(drag>=0){ if(!m->l) drag=-1; else { win_t *w=&g_win[drag]; dr_add(w); w->x=m->x-dgx; w->y=m->y-dgy; if(w->y<28) w->y=28; dr_add(w); } return; }
     if(!press) return;
     if(menu_click(m->x,m->y)) return;
+    if(tray_click(m->x,m->y)) return;
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh);
     if(m->x>=dx&&m->x<dx+dw&&m->y>=dy-30&&m->y<dy+dh){
         for(int i=0;i<ndock();i++){ int x=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP); if(m->x>=x-DOCK_GAP/2&&m->x<x+DOCK_ICON+DOCK_GAP/2){ int id=dock[i].win;
@@ -173,7 +188,7 @@ void desktop_run(void){
             last=fid; hover=anim; lastdraw=t;
             gfx_wallpaper_blit(); draw_topbar();
             for(int i=0;i<NWIN;i++){ int id=zorder[i]; win_t *w=&g_win[id]; if(!w->open||w->min) continue; draw_frame(w,g_focus==id); if(w->draw) w->draw(w); }
-            draw_dock(); draw_menu();
+            draw_dock(); draw_menu(); draw_tray_pop();
             if(!full && dragging && dr_have) gfx_flip_rect(dr_x0,dr_y0,dr_x1-dr_x0,dr_y1-dr_y0); else gfx_flip();
             dr_have=false; full=false; gfx_cursor_move(ms.x,ms.y);
             frames++; if(t-fps_tick>=timer_hz()){ g_fps=frames; frames=0; fps_tick=t; }
