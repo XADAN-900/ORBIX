@@ -43,3 +43,9 @@
 - feat: ORBIX Desktop (dock, pencereler, tema), System Monitor
 - feat: Live Mode ve Recovery Mode
 - build: GitHub Actions ile otomatik ISO derleme ve QEMU boot testi
+
+## orb package manager
+- `orb install|remove|list|search|info|update`: install by name from the repository built into the ISO (no .tar needed). Repository: primes, fib, banner (ring 3 programs), orbix-handbook, sample-images. Built by `tools/mkrepo.py`.
+- `run <name>` finds programs in /bin and /pkg/*/bin.
+- Online repositories still need TCP/TLS (not implemented).
+- Lucide icons (ISC) via `tools/gen_icons.py`; see NOTICE.

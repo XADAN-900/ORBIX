@@ -197,7 +197,11 @@ static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=
 void shell_install_bin(void){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end}};
     if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true);
     for(int i=0;i<3;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
-static int c_run(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: run <elf-file>   e.g. run /bin/hello\n"); return 1; } fsnode_t *f=need_file(av[1]); if(!f) return 1; user_set_output(user_write); int code=0;
+static const char *resolve_cmd(const char *n,char *buf,int cap){
+    if(strchr_(n,'/')) return n; ksnprintf(buf,cap,"/bin/%s",n); if(fs_lookup(buf,0)>0) return buf;
+    int pd=fs_lookup("/pkg",0); if(pd>0){ int k[64]; int c=fs_children(pd,k,64); for(int i=0;i<c;i++){ ksnprintf(buf,cap,"/pkg/%s/bin/%s",fs_node(k[i])->name,n); if(fs_lookup(buf,0)>0) return buf; } }
+    return n; }
+static int c_run(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: run <program>   e.g. run hello   or   run /bin/hello\n"); return 1; } char rb[160]; av[1]=(char*)resolve_cmd(av[1],rb,sizeof rb); fsnode_t *f=need_file(av[1]); if(!f) return 1; user_set_output(user_write); int code=0;
     kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":"cannot load (segments must lie in 4-8 MiB)"); return 1; }
     if(code<=-1000){ outc(C_ERR,"[process crashed: exception #%d - the kernel survived]\n",-1000-code); kprintf("[user] crash contained\n"); return 1; } out("[process exited with code %d]\n",code); kprintf("[user] exit code %d\n",code); return 0; }
 static int c_sync(int ac,char **av){ (void)ac;(void)av; int sv=0; int r=orbfs_sync_home(&sv); if(r<0){ outc(C_ERR,"ORBFS not mounted (orbfs format <disk> --yes or orbfs mount <disk>)\n"); return 1; } out("synced /home: %d files, %d written\n",r,sv); return 0; }
@@ -214,6 +218,25 @@ static int c_pkginstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package 
 static int c_pkglist(int ac,char **av){ (void)ac;(void)av; char n[32],v[16],d[48]; int c=0; out("%-16s %-8s %s\n","PACKAGE","VERSION","DESCRIPTION"); for(int i=0;opm_list(i,n,v,d);i++){ out("%-16s %-8s %s\n",n,v,d); c++; } outc(C_DIM,"%d installed (local packages only; no repositories, no TCP)\n",c); return 0; }
 static int c_pkgsearch(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package search <text>\n"); return 1; } char n[32],v[16],d[48]; int c=0; for(int i=0;opm_list(i,n,v,d);i++) if(strstr(n,av[2])||strstr(d,av[2])){ out("%-16s %s\n",n,d); c++; } outc(C_DIM,"%d match(es) among installed packages\n",c); return 0; }
 static int c_pkgremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package remove <name>\n"); return 1; } if(opm_remove(av[2])){ outc(C_ERR,"not installed: %s\n",av[2]); return 1; } out("removed %s\n",av[2]); return 0; }
+/* ---------- orb: paket yoneticisi (ISO icindeki yerel depo) ---------- */
+typedef struct { const char *name,*ver,*desc; const uint8_t *d,*e; } orb_ent_t; extern const orb_ent_t orb_repo[];
+static const orb_ent_t *orb_find(const char *n){ for(int i=0;orb_repo[i].name;i++) if(!strcasecmp(orb_repo[i].name,n)) return &orb_repo[i]; return 0; }
+static bool orb_inst(const char *n){ char p[64]; ksnprintf(p,sizeof p,"/pkg/%s",n); return fs_lookup(p,0)>0; }
+static int c_orbinstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb install <name> [name...]\n"); return 1; } int rc=0;
+    for(int a=2;a<ac;a++){ const orb_ent_t *p=orb_find(av[a]); if(!p){ outc(C_ERR,"package '%s' not found (try: orb search)\n",av[a]); rc=1; continue; }
+        if(orb_inst(p->name)){ out("%s is already installed\n",p->name); continue; }
+        char nm[32]; int r=opm_install(p->d,(size_t)(p->e-p->d),nm); if(r<0){ outc(C_ERR,"install of %s failed (error %d)\n",p->name,r); rc=1; continue; }
+        out("Installed %s %s (%d files) in /pkg/%s\n",p->name,p->ver,r,p->name);
+        char bp[80]; ksnprintf(bp,sizeof bp,"/pkg/%s/bin/%s",p->name,p->name); if(fs_lookup(bp,0)>0) out("  run it with: run %s\n",p->name); }
+    return rc; }
+static int c_orbremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb remove <name>\n"); return 1; } if(opm_remove(av[2])){ outc(C_ERR,"%s is not installed\n",av[2]); return 1; } out("Removed %s\n",av[2]); return 0; }
+static int c_orbsearch(int ac,char **av){ int c=0; out("%-16s %-8s %-10s %s\n","PACKAGE","VERSION","STATUS","DESCRIPTION");
+    for(int i=0;orb_repo[i].name;i++){ if(ac>=3&&!strstr(orb_repo[i].name,av[2])&&!strstr(orb_repo[i].desc,av[2])) continue; out("%-16s %-8s %-10s %s\n",orb_repo[i].name,orb_repo[i].ver,orb_inst(orb_repo[i].name)?"installed":"-",orb_repo[i].desc); c++; }
+    if(!c) out("no matching packages\n"); return 0; }
+static int c_orblist(int ac,char **av){ (void)ac;(void)av; char n[32],v[16],d[48]; int c=0; for(int i=0;opm_list(i,n,v,d);i++){ for(char *q=d;*q;q++) if(*q=='_') *q=' '; out("%-16s %-8s %s\n",n,v,d); c++; } if(!c) out("no packages installed (see: orb search)\n"); return 0; }
+static int c_orbinfo(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb info <name>\n"); return 1; } const orb_ent_t *p=orb_find(av[2]); if(!p){ outc(C_ERR,"package '%s' not found\n",av[2]); return 1; }
+    out("Name:        %s\nVersion:     %s\nDescription: %s\nSize:        %lu bytes\nStatus:      %s\n",p->name,p->ver,p->desc,(uint64_t)(p->e-p->d),orb_inst(p->name)?"installed":"not installed"); return 0; }
+static int c_orbupdate(int ac,char **av){ (void)ac;(void)av; int n=0; while(orb_repo[n].name) n++; out("Repository: built into this ISO (%d packages).\n",n); outc(C_DIM,"Online repositories need TCP/TLS, which ORBIX does not have yet.\n"); return 0; }
 static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package update/upgrade","There are no package repositories (needs TCP/TLS)."); return 1; }
 static int c_image(int ac,char **av){ char e[64]; const char *sub=ac>1?av[1]:"";
     if(!strcmp(sub,"demo")){ if(image_make_demo(ac>2?av[2]:"demo.bmp",cwd)){ outc(C_ERR,"cannot create demo\n"); return 1; } out("wrote %s (256x256 BMP)\n",ac>2?av[2]:"demo.bmp"); return 0; }
@@ -276,6 +299,12 @@ static const cmd_t cmds[] = {
  {"package search",c_pkgsearch,"package search <text>","Search installed packages"},
  {"archive",c_archive,"archive create|list|extract","tar archives (no compression)"},
  {"image",c_image,"image view <bmp>|demo","Image Viewer (BMP)"},
+ {"orb install",c_orbinstall,"orb install <name>","Install a package from the repository"},
+ {"orb remove",c_orbremove,"orb remove <name>","Remove a package"},
+ {"orb search",c_orbsearch,"orb search [text]","List / search repository packages"},
+ {"orb list",c_orblist,"orb list","Installed packages"},
+ {"orb info",c_orbinfo,"orb info <name>","Package details"},
+ {"orb update",c_orbupdate,"orb update","Show repository status"},
  {"package install",c_pkginstall,"package install <file.tar>","Install a local package"},
  {"package remove",c_pkgremove,"package remove <name>","Remove a package"},
  {"package update",n_pkg,"package update","[not implemented]"},

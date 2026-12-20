@@ -285,11 +285,12 @@ static void help_draw(win_t *w){
      "  The Terminal runs one shell: type 'help' to list all commands.",
      "  Terminal scrollback: mouse wheel or PageUp / PageDown.",
      "  Files in /home are kept on an ORBFS disk when you run 'sync'.",
+     "  Packages: orb search | orb install <name> | orb list (built-in repo).",
      "",
      "Works today: desktop, files, editor, SATA disks, e1000 network",
      "(DHCP, ping, DNS), ring 3 programs, UEFI install to a disk.",
      "Not yet: TCP/TLS (no web browser), USB, NVMe, audio, Wi-Fi." };
-    for(int i=0;i<15;i++){ gfx_text(x,y,l[i],(i==4)?p.text:p.dim,1); y+=20; }
+    for(int i=0;i<16;i++){ gfx_text(x,y,l[i],(i==4)?p.text:p.dim,1); y+=20; }
 }
 static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
 /* ===================== Install ORBIX (durum penceresi) ===================== */

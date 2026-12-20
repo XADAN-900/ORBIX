@@ -8,7 +8,9 @@ LDFLAGS  = -nostdlib -static -z max-page-size=0x1000 -T kernel/linker.ld
 SRC_C    = $(wildcard kernel/*.c)
 SRC_S    = $(wildcard kernel/*.S)
 UPROGS   = build/user/hello.elf build/user/sysinfo.elf build/user/crash.elf
+RPROGS   = build/user/primes.elf build/user/fib.elf build/user/banner.elf
 OBJ      = $(patsubst kernel/%.c,build/%.o,$(SRC_C)) $(patsubst kernel/%.S,build/%.o,$(SRC_S))
+OBJ     += build/orbrepo.o
 LIMINE  ?= limine
 ISO      = build/orbix-x86_64.iso
 
@@ -28,6 +30,16 @@ build/user/sysinfo.elf: user/hello.c | build
 	mkdir -p build/user && $(CC) $(UCF) -DPROG_SYSINFO $< -o $@
 build/user/crash.elf: user/hello.c | build
 	mkdir -p build/user && $(CC) $(UCF) -DPROG_CRASH $< -o $@
+build/user/primes.elf: user/tools.c | build
+	mkdir -p build/user && $(CC) $(UCF) -DPROG_PRIMES $< -o $@
+build/user/fib.elf: user/tools.c | build
+	mkdir -p build/user && $(CC) $(UCF) -DPROG_FIB $< -o $@
+build/user/banner.elf: user/tools.c | build
+	mkdir -p build/user && $(CC) $(UCF) -DPROG_BANNER $< -o $@
+build/orbrepo.S: tools/mkrepo.py $(RPROGS) | build
+	python3 tools/mkrepo.py build/user build/repo $@
+build/orbrepo.o: build/orbrepo.S
+	$(CC) $(CFLAGS) -c $< -o $@
 build/userprogs.o: kernel/userprogs.S $(UPROGS) | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/orbix.elf: $(OBJ)
