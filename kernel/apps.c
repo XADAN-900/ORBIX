@@ -42,7 +42,13 @@ static void f_new(bool dir){
     char nm[40]; for(int i=1;i<100;i++){ if(dir) ksnprintf(nm,sizeof nm,"folder-%d",i); else ksnprintf(nm,sizeof nm,"untitled-%d.txt",i);
         if(fs_lookup(nm,f_cur)<0){ int r=fs_create(nm,f_cur,dir); if(r>0){ int l[128],n=f_list(l,128); for(int k=0;k<n;k++) if(l[k]==r) f_sel=k; } return; } }
 }
-static void f_del(void){ int l[128]; int n=f_list(l,128); if(f_sel>=0&&f_sel<n){ if(fs_remove(l[f_sel])==0) f_sel=-1; } }
+static char f_msg[80]; static uint64_t f_msg_t;
+static int rm_rec(int n){ fsnode_t *f=fs_node(n); if(!f) return -1; if(f->dir){ int tmp[128]; int c=fs_children(n,tmp,128); for(int i=0;i<c;i++) rm_rec(tmp[i]); } return fs_remove(n); }
+static void f_del(void){ int l[128]; int n=f_list(l,128);
+    if(f_sel<0||f_sel>=n){ ksnprintf(f_msg,sizeof f_msg,"Select a file or folder first"); f_msg_t=timer_ticks(); return; }
+    char nm[40]; ksnprintf(nm,sizeof nm,"%s",fs_node(l[f_sel])->name);
+    if(f_cur==0&&(!strcmp(nm,"bin")||!strcmp(nm,"home"))){ ksnprintf(f_msg,sizeof f_msg,"'%s' is a system folder and cannot be deleted",nm); f_msg_t=timer_ticks(); return; }
+    if(rm_rec(l[f_sel])==0){ f_sel=-1; ksnprintf(f_msg,sizeof f_msg,"Deleted '%s'",nm); } else ksnprintf(f_msg,sizeof f_msg,"Could not delete '%s'",nm); f_msg_t=timer_ticks(); }
 static void f_up(void){ if(f_cur){ f_cur=fs_node(f_cur)->parent; f_sel=-1; f_top=0; } }
 static void files_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x,y=w->y+TH;
@@ -64,7 +70,7 @@ static void files_draw(win_t *w){
         if(!f->dir){ char b[24]; ksnprintf(b,sizeof b,"%lu B",(uint64_t)f->size); gfx_text(x+w->w-120,ry+3,b,p.dim,1); }
     }
     if(!n) gfx_text(x+46,top+30,"(empty folder)",p.dim,1);
-    char st[80]; ksnprintf(st,sizeof st,"%d item(s)  -  RAM filesystem (not saved on shutdown)",n); gfx_text(x+14,w->y+w->h-24,st,p.dim,1);
+    char st[80]; if(f_msg[0]&&timer_ticks()-f_msg_t<timer_hz()*4) ksnprintf(st,sizeof st,"%s",f_msg); else ksnprintf(st,sizeof st,"%d item(s)  -  /home is saved with 'sync'",n); gfx_text(x+14,w->y+w->h-24,st,p.dim,1);
 }
 static void files_click(win_t *w,int rx,int ry){
     if(ry>=TH+8 && ry<TH+36){
@@ -287,11 +293,54 @@ static void help_draw(win_t *w){
 }
 static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
 /* ===================== Install ORBIX (durum penceresi) ===================== */
+static int ipage, isel=-1, ires; static bool irun;
+static const char *istep[]={"Welcome","Disk","Confirm","Install","Finish"};
+static void fmt_size(char *b,int n,uint64_t sec){ uint64_t mb=sec/2048; if(mb>=1024) ksnprintf(b,n,"%lu.%lu GiB",mb/1024,(mb%1024)*10/1024); else ksnprintf(b,n,"%lu MiB",mb); }
+bool inst_poll(void){ if(!irun) return false; irun=false; ires=install_to_disk(isel); ipage=4; return true; }
 static void inst_draw(win_t *w){
-    pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
-    gfx_logo(x+34,y+34,84); gfx_text(x+90,y+2,"Install ORBIX",p.text,2); gfx_text(x+90,y+44,"Status: terminal only (UEFI)",RGB(224,160,40),1); y+=92;
-    const char *l[]={"Installs to a SATA disk (UEFI boot only):","","  install <disk> --yes      (in the ORBIX Terminal)","  see 'disk list' for disk numbers","","[x] MBR + FAT32 ESP + Limine + kernel written","[ ] graphical installer, BIOS boot, partitioning choices","This ERASES the chosen disk. Persistent ORBFS is separate.","Settings and files are not kept across reboots yet."};
-    for(int i=0;i<9;i++){ gfx_text(x,y,l[i],i>=7?p.dim:p.text,1); y+=20; }
+    pal_t p=ui_pal(); int x=w->x,y=w->y+TH, h=w->h-TH, SB=170;
+    gfx_fill(x,y,SB,h,p.title); gfx_logo(x+SB/2,y+54,64); gfx_text_c(x+SB/2,y+100,"ORBIX",p.text,2);
+    for(int i=0;i<5;i++){ int sy=y+150+i*32; bool cur=(i==ipage), done=(i<ipage);
+        gfx_circle(x+26,sy+8,7,cur?p.accent:(done?RGB(52,200,90):p.line)); gfx_text(x+44,sy,istep[i],cur?p.text:p.dim,1); }
+    int cx=x+SB+28, cy=y+24, cw=w->w-SB-56; char b[96];
+    if(ipage==0){
+        gfx_text(cx,cy,"Welcome to ORBIX",p.text,2); cy+=52;
+        const char *l[]={"This installs ORBIX onto a SATA disk so that it starts","without the ISO.","","Available today: UEFI boot, a FAT32 system partition,","bootloader and kernel.","Not available yet: BIOS boot, custom partitions,","user accounts, keyboard and language choice."};
+        for(int i=0;i<7;i++){ gfx_text(cx,cy,l[i],i>=3?p.dim:p.text,1); cy+=20; } }
+    else if(ipage==1){
+        gfx_text(cx,cy,"Select the installation disk",p.text,2); cy+=52; int n=disk_count();
+        if(!n) gfx_text(cx,cy,"No SATA disk found. Add a disk and restart the installer.",RGB(224,160,40),1);
+        for(int i=0;i<n&&i<5;i++){ const disk_t *d=disk_get(i); int ry=cy+i*50; bool sel=(i==isel);
+            gfx_rrect(cx,ry,cw,44,8,sel?gfx_mix(p.accent,p.panel,170):p.title); if(ui_hover(cx,ry,cw,44)&&!sel) gfx_rrect_alpha(cx,ry,cw,44,8,RGB(255,255,255),20);
+            gfx_circle(cx+22,ry+22,8,sel?p.accent:p.line); if(sel) gfx_circle(cx+22,ry+22,4,RGB(255,255,255));
+            fmt_size(b,sizeof b,d->sectors); gfx_text(cx+44,ry+6,d->model,p.text,1); ksnprintf(b+40,40,"Disk %d  -  %s",i,b); gfx_text(cx+44,ry+24,b+40,p.dim,1); } }
+    else if(ipage==2){
+        gfx_text(cx,cy,"Ready to install",p.text,2); cy+=52; const disk_t *d=disk_get(isel); char sz[24]; if(d) fmt_size(sz,sizeof sz,d->sectors); else sz[0]=0;
+        ksnprintf(b,sizeof b,"Disk %d: %s (%s)",isel,d?d->model:"?",sz); gfx_text(cx,cy,b,p.text,1); cy+=36;
+        gfx_rrect(cx,cy,cw,64,8,RGB(90,30,40)); gfx_text(cx+14,cy+10,"WARNING: everything on this disk will be erased.",RGB(255,200,200),1); gfx_text(cx+14,cy+34,"This cannot be undone.",RGB(255,200,200),1); }
+    else if(ipage==3){
+        gfx_text(cx,cy,"Installing ORBIX...",p.text,2); cy+=52; gfx_text(cx,cy,"Writing partition table, filesystem, bootloader and kernel.",p.dim,1); cy+=24;
+        gfx_text(cx,cy,"Please do not power off. This takes a few seconds.",p.dim,1); cy+=40;
+        gfx_rrect(cx,cy,cw,16,8,p.title); int bw=(int)((timer_ticks()/4)%(uint64_t)(cw-120)); gfx_rrect(cx+bw,cy,120,16,8,p.accent); }
+    else {
+        if(ires==0){ gfx_text(cx,cy,"Installation complete",RGB(52,200,90),2); cy+=52;
+            const char *l[]={"ORBIX was written to the disk (UEFI boot).","Remove the ISO / install medium and restart to boot from the disk.","","Tip: files in /home are kept with the 'sync' command."};
+            for(int i=0;i<4;i++){ gfx_text(cx,cy,l[i],i==3?p.dim:p.text,1); cy+=20; } }
+        else { gfx_text(cx,cy,"Installation failed",RGB(235,85,100),2); cy+=52; ksnprintf(b,sizeof b,"Error code %d (-2 disk too small, -3/-4 boot files missing, -5.. write error).",ires); gfx_text(cx,cy,b,p.text,1); cy+=20; gfx_text(cx,cy,"Nothing is guaranteed about the disk contents now.",p.dim,1); } }
+    int by=w->y+w->h-52;
+    if(ipage>0&&ipage<3) ui_button(w->x+w->w-330,by,130,34,"Back",false);
+    if(ipage==0) ui_button(w->x+w->w-180,by,150,34,"Next",true);
+    else if(ipage==1) ui_button(w->x+w->w-180,by,150,34,"Next",isel>=0);
+    else if(ipage==2) ui_button(w->x+w->w-180,by,150,34,"Install",true);
+    else if(ipage==4){ if(ires==0) ui_button(w->x+w->w-330,by,130,34,"Restart",true); ui_button(w->x+w->w-180,by,150,34,ires==0?"Close":"Start over",false); }
+}
+static void inst_click(win_t *w,int rx,int ry){
+    int by=w->h-52, SB=170, cx=SB+28, cw=w->w-SB-56; bool back=(rx>=w->w-330&&rx<w->w-200&&ry>=by&&ry<by+34), next=(rx>=w->w-180&&rx<w->w-30&&ry>=by&&ry<by+34);
+    if(ipage==0&&next) ipage=1;
+    else if(ipage==1){ if(back) ipage=0; else if(next&&isel>=0) ipage=2;
+        else { int n=disk_count(); for(int i=0;i<n&&i<5;i++){ int ry0=TH+24+52+i*50; if(rx>=cx&&rx<cx+cw&&ry>=ry0&&ry<ry0+44) isel=i; } } }
+    else if(ipage==2){ if(back) ipage=1; else if(next){ ipage=3; irun=true; } }
+    else if(ipage==4){ if(ires==0&&back) system_reboot(); else if(next){ ipage=0; isel=-1; w->open=false; if(ires!=0) w->open=true; } }
 }
 
 void apps_init(void){ f_cur=0; c_clear(); }
@@ -310,5 +359,5 @@ void apps_place(int W,int H){
     g_win[W_TASK]=(win_t){ W/2-250,150,500,380,"Task Manager",false,task_draw,0,task_click };
     g_win[W_HELP]=(win_t){ W/2-300,100,600,400,"What is ORBIX?",false,help_draw,0,0 };
     g_win[W_IMG]=(win_t){ W/2-300,110,600,460,"Image Viewer",false,img_win_draw,0,0 };
-    g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIX",false,inst_draw,0,0 };
+    g_win[W_INST]=(win_t){ W/2-340,H/2-250,680,440,"Install ORBIX",false,inst_draw,0,inst_click };
 }

@@ -148,3 +148,24 @@ static void cur_show(int x,int y){ cur_x=x; cur_y=y;
     cur_vis=true; }
 /* Imlec dogrudan ekran belegine cizilir (sahne yeniden cizilmeden anlik hareket eder). */
 void gfx_cursor_move(int x,int y){ cur_hide(); cur_show(x,y); }
+
+/* Parlak kure (pencere dugmeleri): taban renk, ust-sag vurgu, alt golge, kenarlar yumusak. */
+void gfx_sphere(int cx,int cy,int r,uint32_t base){
+    uint32_t top=gfx_mix(base,RGB(255,255,255),70), bot=gfx_mix(base,RGB(90,20,10),90);
+    int hx=r*35/100, hy=-r*40/100, lim=r*55/100; if(lim<1) lim=1;
+    for(int dy=-r-1;dy<=r+1;dy++) for(int dx=-r-1;dx<=r+1;dx++){
+        int d=(int)isqrt64(((uint64_t)(dx*dx+dy*dy))<<8);            /* 1/16 piksel */
+        int cov=r*16-d+8; if(cov<=0) continue; if(cov>16) cov=16; cov*=16; if(cov>255) cov=256;
+        int t=(dy+r)*256/(2*r); if(t<0)t=0; if(t>256)t=256;
+        uint32_t c=gfx_mix(top,bot,t);
+        int ex=dx-hx, ey=dy-hy; int hd=(int)isqrt64((uint64_t)(ex*ex+ey*ey));
+        if(hd<lim) c=gfx_mix(c,RGB(255,255,255),(lim-hd)*190/lim);
+        pxa(cx+dx,cy+dy,c,cov);
+    }
+}
+/* Yalniz bir dikdortgeni ekrana kopyalar (surukleme sirasinda yirtilmayi azaltir). */
+void gfx_flip_rect(int x,int y,int w,int h){
+    cur_hide();
+    if(x<0){ w+=x; x=0; } if(y<0){ h+=y; y=0; } if(x+w>(int)W) w=(int)W-x; if(y+h>(int)H) h=(int)H-y; if(w<=0||h<=0) return;
+    for(int j=y;j<y+h;j++) memcpy(fbmem+(size_t)j*P+x, bb+(size_t)j*W+x, (size_t)w*4);
+}

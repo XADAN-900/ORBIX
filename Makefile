@@ -1,7 +1,7 @@
 # ORBIX derleme sistemi
 CC      ?= gcc
 LD      ?= ld
-CFLAGS   = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
+CFLAGS   = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
            -mno-red-zone -mcmodel=kernel -mno-sse -mno-sse2 -mno-mmx -mno-80387 -fno-builtin-memcpy -fno-builtin-memset \
            -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-strlen -fno-lto -Ikernel -DLIMINE_API_REVISION=2 -Wno-misleading-indentation -MMD -MP
 LDFLAGS  = -nostdlib -static -z max-page-size=0x1000 -T kernel/linker.ld

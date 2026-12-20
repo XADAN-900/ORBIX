@@ -112,7 +112,7 @@ void gfx_circle(int cx,int cy,int r,uint32_t c);
 void gfx_ring(int cx,int cy,int r,int thick,uint32_t c1,uint32_t c2);
 void gfx_char(int x,int y,char ch,uint32_t fg,int scale);
 void gfx_text(int x,int y,const char *s,uint32_t fg,int scale);
-void gfx_cursor_move(int x,int y);
+void gfx_cursor_move(int x,int y); void gfx_sphere(int cx,int cy,int r,uint32_t base); void gfx_flip_rect(int x,int y,int w,int h); bool inst_poll(void);
 void gfx_text_c(int cx,int y,const char *s,uint32_t fg,int scale);
 void gfx_logo(int cx,int cy,int size);
 uint32_t gfx_mix(uint32_t a,uint32_t b,int t256);
@@ -206,7 +206,8 @@ int orbfs_remove(const char *name); const orbfs_ent_t *orbfs_entry(int i); uint6
 
 /* ---- pencere sistemi / uygulamalar ---- */
 typedef struct win { int x,y,w,h; const char *title; bool open;
-    void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int); } win_t;
+    void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int);
+    bool min, max; int sx,sy,sw,sh; } win_t;
 enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, W_IMG, NWIN };
 typedef struct { uint32_t bg, panel, title, text, dim, line, accent; } pal_t;
 extern win_t g_win[NWIN];

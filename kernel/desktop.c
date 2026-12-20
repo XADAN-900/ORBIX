@@ -9,9 +9,11 @@ static void raise_win(int id){
     int i=0; while(zorder[i]!=id) i++;
     for(;i<NWIN-1;i++) zorder[i]=zorder[i+1]; zorder[NWIN-1]=id; g_focus=id;
 }
-void wm_open(int id){ g_win[id].open=true; raise_win(id); }
-static void refocus(void){ g_focus=-1; for(int k=NWIN-1;k>=0;k--) if(g_win[zorder[k]].open){ g_focus=zorder[k]; break; } }
+void wm_open(int id){ g_win[id].open=true; g_win[id].min=false; raise_win(id); }
+static void refocus(void){ g_focus=-1; for(int k=NWIN-1;k>=0;k--) if(g_win[zorder[k]].open&&!g_win[zorder[k]].min){ g_focus=zorder[k]; break; } }
 
+#define BTN_R 8
+static void btn_pos(win_t *w,int k,int *cx,int *cy){ *cx=w->x+22+k*26; *cy=w->y+TITLE_H/2; }
 static void draw_frame(win_t *w,bool foc){
     pal_t p=ui_pal();
     gfx_fill_alpha(w->x+8,w->y+w->h,w->w-2,8,RGB(0,0,0),foc?110:70);
@@ -19,20 +21,28 @@ static void draw_frame(win_t *w,bool foc){
     gfx_rrect(w->x,w->y,w->w,w->h,10,p.panel);
     gfx_rrect(w->x,w->y,w->w,TITLE_H,10,p.title); gfx_fill(w->x,w->y+TITLE_H-10,w->w,10,p.title);
     gfx_fill(w->x,w->y+TITLE_H,w->w,1,p.line);
-    bool hv = ui_hover(w->x+w->w-30,w->y+4,20,20);
-    gfx_circle(w->x+w->w-20,w->y+TITLE_H/2,6,foc||hv?RGB(235,85,100):p.dim);
-    gfx_text(w->x+14,w->y+7,w->title,foc?p.text:p.dim,1);
+    static const uint32_t col[3]={RGB(255,92,60),RGB(255,180,30),RGB(52,200,90)};
+    bool grp=false; for(int k=0;k<3;k++){ int cx,cy; btn_pos(w,k,&cx,&cy); if(ui_hover(cx-BTN_R-2,cy-BTN_R-2,2*BTN_R+4,2*BTN_R+4)) grp=true; }
+    for(int k=0;k<3;k++){ int cx,cy; btn_pos(w,k,&cx,&cy); uint32_t c=foc?col[k]:gfx_mix(col[k],p.dim,150);
+        gfx_rrect_alpha(cx-BTN_R+3,cy+BTN_R-3,2*BTN_R-6,6,3,c,foc?70:30); gfx_sphere(cx,cy,BTN_R,c);
+        if(grp){ uint32_t d=k==0?RGB(120,25,10):k==1?RGB(130,80,0):RGB(10,100,40);
+            if(k==0){ for(int t=-3;t<=3;t++){ gfx_fill(cx+t-1,cy+t-1,2,2,d); gfx_fill(cx+t-1,cy-t-1,2,2,d); } }
+            else if(k==1) gfx_fill(cx-4,cy-1,9,2,d);
+            else { gfx_fill(cx-4,cy-4,5,2,d); gfx_fill(cx-4,cy-4,2,5,d); gfx_fill(cx,cy+3,5,2,d); gfx_fill(cx+3,cy-1,2,5,d); } } }
+    gfx_text(w->x+96,w->y+7,w->title,foc?p.text:p.dim,1);
 }
 
-/* ---------- dock ---------- */
-typedef struct { const char *label; int win; uint32_t col; } dock_t;
+/* ---------- dock (yalniz onemli uygulamalar; ustune gelince dalga gibi yukselir) ---------- */
+typedef struct { const char *label; int win; uint32_t col; int ic; } dock_t;
 static const dock_t dock[] = {
-  {"Terminal",W_TERM,RGB(108,92,231)}, {"Files",W_FILES,RGB(224,150,40)}, {"Editor",W_EDIT,RGB(60,150,220)}, {"Calc",W_CALC,RGB(230,90,110)},
-  {"Settings",W_SETS,RGB(120,130,160)}, {"Monitor",W_MON,RGB(40,160,200)}, {"Hardware",W_HW,RGB(150,100,220)}, {"Install",W_INST,RGB(46,175,120)} };
-#define NDOCK 8
+  {"Terminal",W_TERM,RGB(108,92,231),0}, {"Files",W_FILES,RGB(224,150,40),1}, {"Editor",W_EDIT,RGB(60,150,220),2},
+  {"Settings",W_SETS,RGB(120,130,160),4}, {"Monitor",W_MON,RGB(40,160,200),5} };
+#define NDOCK 5
 #define DOCK_ICON 56
-#define DOCK_GAP 22
+#define DOCK_GAP 26
+static int dock_wave[NDOCK];      /* 0..256 yumusatilmis yukselme */
 static void dock_rect(int *x,int *y,int *w,int *h){ *w=NDOCK*DOCK_ICON+(NDOCK+1)*DOCK_GAP; *h=DOCK_ICON+26; *x=((int)gfx_w()-*w)/2; *y=(int)gfx_h()-*h-14; }
+static int g_tile=56;
 static void icon(int i,int cx,int cy){
     uint32_t wh=RGB(255,255,255);
     switch(i){
@@ -47,20 +57,30 @@ static void icon(int i,int cx,int cy){
     case 9: gfx_ring(cx,cy,15,3,wh,wh); gfx_ring(cx,cy,8,3,wh,wh); gfx_circle(cx,cy,3,wh); break;
     case 10: gfx_rrect(cx-16,cy-12,32,24,3,wh); gfx_circle(cx+8,cy-5,3,RGB(220,110,160)); gfx_fill(cx-12,cy+3,9,6,RGB(220,110,160)); gfx_fill(cx-3,cy-1,12,10,RGB(220,110,160)); break;
     case 11: gfx_text(cx-8,cy-8,"?",wh,2); break;
-    default: gfx_logo(cx,cy,46); }
+    default: gfx_logo(cx,cy,g_tile>=50?46:28); }
+}
+/* true dondurur: animasyon suruyor, yeniden cizim gerekli */
+static bool dock_animate(void){
+    int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh); bool busy=false; bool over=g_my>=dy-30&&g_my<dy+dh&&g_mx>=dx-20&&g_mx<dx+dw+20;
+    for(int i=0;i<NDOCK;i++){ int cx=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP)+DOCK_ICON/2; int d=g_mx-cx; if(d<0) d=-d;
+        int tgt=0; if(over&&d<130){ int t=130-d; tgt=t*t*256/(130*130); }
+        int diff=tgt-dock_wave[i]; if(diff){ int st=diff/3; if(!st) st=diff>0?1:-1; dock_wave[i]+=st; busy=true; } }
+    return busy;
 }
 static void draw_dock(void){
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh); gfx_rrect_alpha(dx,dy,dw,dh,18,g_theme?RGB(255,255,255):RGB(16,20,34),g_theme?190:205);
-    for(int i=0;i<NDOCK;i++){ int x=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP), y=dy+8; bool hov=ui_hover(x,y,DOCK_ICON,DOCK_ICON); int yy=y-(hov?4:0);
-        gfx_rrect(x,yy,DOCK_ICON,DOCK_ICON,14,hov?gfx_mix(dock[i].col,RGB(255,255,255),50):dock[i].col);
-        icon(i,x+DOCK_ICON/2,yy+DOCK_ICON/2);
-        gfx_text_c(x+DOCK_ICON/2,y+DOCK_ICON+6,dock[i].label,g_theme?RGB(60,66,90):RGB(190,198,222),1);
-        if(g_win[dock[i].win].open) gfx_fill(x+DOCK_ICON/2-8,dy+3,16,3,RGB(125,249,255)); }
+    for(int i=0;i<NDOCK;i++){ int wv=dock_wave[i]; int sz=DOCK_ICON+wv*14/256; int lift=wv*26/256;
+        int cx=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP)+DOCK_ICON/2, x=cx-sz/2, y=dy+8+DOCK_ICON-sz-lift;
+        bool hov=wv>120; 
+        gfx_rrect(x,y,sz,sz,14,hov?gfx_mix(dock[i].col,RGB(255,255,255),40):dock[i].col);
+        icon(dock[i].ic,cx,y+sz/2);
+        gfx_text_c(cx,dy+8+DOCK_ICON+6,dock[i].label,g_theme?RGB(60,66,90):RGB(190,198,222),1);
+        if(g_win[dock[i].win].open) gfx_fill(cx-8,dy+3,16,3,g_win[dock[i].win].min?RGB(255,180,30):RGB(125,249,255)); }
 }
 static void draw_topbar(void){
     int W=gfx_w(); uint32_t tx=g_theme?RGB(28,32,48):RGB(230,234,245), dm=g_theme?RGB(100,108,135):RGB(134,142,172);
     gfx_fill_alpha(0,0,W,28,g_theme?RGB(240,242,250):RGB(8,10,18),g_theme?200:170);
-    gfx_logo(15,14,22); gfx_text(36,6,"ORBIX",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
+    gfx_logo(18,14,24); gfx_text(40,6,"ORBIX",tx,1); gfx_text(104,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
     ksnprintf(b,sizeof b,"v%s",ORBIX_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
     }
@@ -90,7 +110,7 @@ static void draw_menu(void){
         if(m->win<0){ gfx_text(x+16,iy+7,m->label,p.accent,1); gfx_fill(x+16+(int)strlen(m->label)*8+8,iy+13,w-48-(int)strlen(m->label)*8,1,p.line); iy+=MH_H; continue; }
         bool hov=ui_hover(x+6,iy,w-12,MI_H);
         if(hov) gfx_rrect(x+6,iy,w-12,MI_H-2,8,gfx_mix(m->col,p.panel,150));
-        gfx_rrect(x+14,iy+3,32,32,8,m->col); icon(m->ic,x+30,iy+19);
+        gfx_rrect(x+14,iy+3,32,32,8,m->col); g_tile=32; icon(m->ic,x+30,iy+19); g_tile=56;
         gfx_text(x+58,iy+11,m->label,p.text,1); iy+=MI_H; }
     int by=y+h-50; gfx_fill(x+12,by-4,w-24,1,p.line);
     ui_button(x+14,by+4,140,34,"Restart",false); ui_button(x+w-154,by+4,140,34,"Shut down",true);
@@ -105,21 +125,33 @@ static bool menu_click(int mx,int my){
     return false;
 }
 
-static bool inside(win_t *w,int x,int y){ return w->open && x>=w->x&&x<w->x+w->w&&y>=w->y&&y<w->y+w->h; }
+static bool inside(win_t *w,int x,int y){ return w->open && !w->min && x>=w->x&&x<w->x+w->w&&y>=w->y&&y<w->y+w->h; }
+static int dr_x0,dr_y0,dr_x1,dr_y1; static bool dr_have;
+static void dr_add(win_t *w){ int x0=w->x-12,y0=w->y-12,x1=w->x+w->w+20,y1=w->y+w->h+20; if(!dr_have){ dr_x0=x0;dr_y0=y0;dr_x1=x1;dr_y1=y1; dr_have=true; return; }
+    if(x0<dr_x0)dr_x0=x0; if(y0<dr_y0)dr_y0=y0; if(x1>dr_x1)dr_x1=x1; if(y1>dr_y1)dr_y1=y1; }
+static void win_toggle_max(int id){
+    win_t *w=&g_win[id]; if(id==W_TERM) return;
+    if(!w->max){ w->sx=w->x; w->sy=w->y; w->sw=w->w; w->sh=w->h; w->x=0; w->y=28; w->w=(int)gfx_w()-8; w->h=(int)gfx_h()-28-8; w->max=true; }
+    else { w->x=w->sx; w->y=w->sy; w->w=w->sw; w->h=w->sh; w->max=false; }
+}
 static void on_mouse(mouse_state_t *m,bool *prev_l){
     bool press = m->l && !*prev_l; *prev_l = m->l;
-    if(drag>=0){ if(!m->l) drag=-1; else { win_t *w=&g_win[drag]; w->x=m->x-dgx; w->y=m->y-dgy; if(w->y<28) w->y=28; } return; }
+    if(drag>=0){ if(!m->l) drag=-1; else { win_t *w=&g_win[drag]; dr_add(w); w->x=m->x-dgx; w->y=m->y-dgy; if(w->y<28) w->y=28; dr_add(w); } return; }
     if(!press) return;
     if(menu_click(m->x,m->y)) return;
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh);
-    if(m->x>=dx&&m->x<dx+dw&&m->y>=dy&&m->y<dy+dh){
-        for(int i=0;i<NDOCK;i++){ int x=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP); if(m->x>=x&&m->x<x+DOCK_ICON){ int id=dock[i].win;
-            if(g_win[id].open && g_focus!=id) raise_win(id); else if(g_win[id].open){ g_win[id].open=false; refocus(); } else wm_open(id); } }
+    if(m->x>=dx&&m->x<dx+dw&&m->y>=dy-30&&m->y<dy+dh){
+        for(int i=0;i<NDOCK;i++){ int x=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP); if(m->x>=x-DOCK_GAP/2&&m->x<x+DOCK_ICON+DOCK_GAP/2){ int id=dock[i].win;
+            if(g_win[id].open && g_win[id].min) wm_open(id);
+            else if(g_win[id].open && g_focus!=id) raise_win(id); else if(g_win[id].open){ g_win[id].open=false; refocus(); } else wm_open(id); } }
         return; }
     for(int i=NWIN-1;i>=0;i--){ int id=zorder[i]; win_t *w=&g_win[id]; if(!inside(w,m->x,m->y)) continue;
-        raise_win(id); int cx=w->x+w->w-20, cy=w->y+TITLE_H/2, ddx=m->x-cx, ddy=m->y-cy;
-        if(ddx*ddx+ddy*ddy<=100){ w->open=false; refocus(); }
-        else if(m->y<w->y+TITLE_H){ drag=id; dgx=m->x-w->x; dgy=m->y-w->y; }
+        raise_win(id); int hit=-1;
+        for(int k=0;k<3;k++){ int cx,cy; btn_pos(w,k,&cx,&cy); int ddx=m->x-cx, ddy=m->y-cy; if(ddx*ddx+ddy*ddy<=(BTN_R+3)*(BTN_R+3)) hit=k; }
+        if(hit==0){ w->open=false; w->min=false; if(w->max) win_toggle_max(id); refocus(); }
+        else if(hit==1){ w->min=true; refocus(); }
+        else if(hit==2){ win_toggle_max(id); }
+        else if(m->y<w->y+TITLE_H){ if(!w->max){ drag=id; dgx=m->x-w->x; dgy=m->y-w->y; } }
         else if(w->click) w->click(w,m->x-w->x,m->y-w->y);
         return; }
     g_focus=-1;
@@ -133,24 +165,31 @@ static void shortcut(int k){
 
 void desktop_run(void){
     gfx_wallpaper_build(); apps_init(); apps_place(gfx_w(),gfx_h()); g_focus=-1;
-    mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke; bool dirty=true, hover=false; uint64_t lastdraw=0;
+    mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke;
+    bool full=true, hover=false; uint64_t lastdraw=0;
     for(;;){
-        net_poll();
+        net_poll(); if(inst_poll()) full=true;
         mouse_state_t n; while(mouse_poll(&n)){ bool btn=(n.l!=prev_l); ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); gfx_cursor_move(ms.x,ms.y);
-            if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); dirty=true; }
-            if(btn||drag>=0) dirty=true; else hover=true; }
-        while(kbd_poll(&ke)){ dirty=true;
-            if(g_menu&&ke.key==27){ g_menu=false; continue; }
+            if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); full=true; }
+            if(btn) full=true; else hover=true; }
+        while(kbd_poll(&ke)){ full=true;
+            if(g_menu){ g_menu=false; if(ke.key==27) continue; }
             if(ke.ctrl&&ke.alt){ shortcut(ke.key); continue; }
-            if(ke.key=='\t'&&ke.alt){ for(int i=0;i<NWIN;i++){ int id=zorder[i]; if(g_win[id].open&&id!=g_focus){ raise_win(id); break; } } continue; }
+            if(ke.key=='\t'&&ke.alt){ for(int i=0;i<NWIN;i++){ int id=zorder[i]; if(g_win[id].open&&!g_win[id].min&&id!=g_focus){ raise_win(id); break; } } continue; }
             if(g_focus>=0 && g_win[g_focus].key) g_win[g_focus].key(&g_win[g_focus],&ke);
             if(g_focus>=0 && !g_win[g_focus].open) refocus();
         }
-        uint64_t t=timer_ticks(), fid=t/20;
-        if(dirty||fid!=last||(hover&&t-lastdraw>=timer_hz()/30+1)){
-            last=fid; dirty=false; hover=false; lastdraw=t; gfx_wallpaper_blit(); draw_topbar();
-            for(int i=0;i<NWIN;i++){ int id=zorder[i]; win_t *w=&g_win[id]; if(!w->open) continue; draw_frame(w,g_focus==id); if(w->draw) w->draw(w); }
-            draw_dock(); draw_menu(); gfx_flip(); gfx_cursor_move(ms.x,ms.y);
+        uint64_t t=timer_ticks(), fid=t/20; bool dragging=drag>=0;
+        bool anim=dock_animate(); if(anim) hover=true;
+        bool tick=(fid!=last);
+        if(full||tick||(hover&&t-lastdraw>=timer_hz()/30+1)||(dragging&&dr_have)){
+            if(tick&&!dragging) full=true;
+            last=fid; hover=anim; lastdraw=t;
+            gfx_wallpaper_blit(); draw_topbar();
+            for(int i=0;i<NWIN;i++){ int id=zorder[i]; win_t *w=&g_win[id]; if(!w->open||w->min) continue; draw_frame(w,g_focus==id); if(w->draw) w->draw(w); }
+            draw_dock(); draw_menu();
+            if(!full && dragging && dr_have) gfx_flip_rect(dr_x0,dr_y0,dr_x1-dr_x0,dr_y1-dr_y0); else gfx_flip();
+            dr_have=false; full=false; gfx_cursor_move(ms.x,ms.y);
             frames++; if(t-fps_tick>=timer_hz()){ g_fps=frames; frames=0; fps_tick=t; }
         } else hlt();
     }
