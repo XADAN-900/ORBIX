@@ -313,7 +313,7 @@ static const cmd_t cmds[] = {
  {"sync",c_sync,"sync","Write /home to ORBFS"},
  {"install",c_install,"install <disk> --yes","Install ORBIX to a SATA disk (UEFI)"},
  {"orbfs",c_orbfs,"orbfs format|mount|list|save|load|remove","Persistent ORBFS on a SATA disk"},
- {"disk list",c_disklist,"disk list","List SATA disks (AHCI)"},
+ {"disk list",c_disklist,"disk list","List disks (SATA AHCI + NVMe)"},
  {"disk read",c_diskread,"disk read <disk> <lba>","Hexdump one sector (read-only)"},
  {"disk usage",c_diskusage,"disk usage","ramfs usage"},
  {"file list",flist,"file list [path]","List a directory"},

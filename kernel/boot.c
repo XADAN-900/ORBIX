@@ -63,6 +63,7 @@ void kmain(void){
     mouse_init();                      splash("Pointer driver");
     pci_init();                        splash("Scanning PCI bus");
     ahci_init();                       splash("Storage (AHCI)");
+    nvme_init();                       splash("Storage (NVMe)");
     shell_install_bin(); orbfs_restore_home();
     net_init();                        splash("Network (e1000)");
     sti();                             kprintf("[cpu] kesmeler etkin\n");

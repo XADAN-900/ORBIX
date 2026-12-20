@@ -70,3 +70,6 @@
 
 ## Ring 3 GUI programs
 - New syscalls 11-15: win_open, win_rect, win_text, present, win_event. `gui <program>` runs a user program in a background kernel thread, so the desktop keeps running while it shows its own window (one user program at a time). `gui guidemo` is the sample. Still a single shared address space; true multi-process (separate page tables) is not implemented.
+
+## NVMe
+- NVMe driver (kernel/nvme.c): admin + one I/O queue, polling, 512-byte sectors, namespace 1. Disks appear in `disk list`, ORBFS /home persistence works on NVMe (tools/persist_nvme_test.py). Not tested on real hardware; MSI-X/interrupts, multiple namespaces and 4K sectors are not supported.

@@ -42,12 +42,15 @@ void ahci_init(void){
         kprintf("[ahci] disk %d: %s, %lu MiB (port %d)\n",ndisk,k->model,k->sectors>>11,p); if(++ndisk>=8) break; }
     if(!ndisk) kprintf("[ahci] bagli SATA disk yok\n");
 }
+void disk_add_nvme(const char *m,uint64_t sec){ if(ndisk>=8) return; disk_t *k=&disks[ndisk]; strncpy(k->model,m,40); k->model[40]=0; k->sectors=sec; k->port=100; ndisk++; }
 int disk_count(void){ return ndisk; } const disk_t *disk_get(int i){ return i>=0&&i<ndisk?&disks[i]:0; }
 int disk_read(int dk,uint64_t lba,uint32_t cnt,void *buf){
     if(dk<0||dk>=ndisk||cnt==0||cnt>128) return -1; if(lba+cnt>disks[dk].sectors) return -2;
+    if(disks[dk].port==100) return nvme_rw(lba,cnt,buf,false);
     int p=disks[dk].port; if(!issue(p,0x25,lba,cnt,ps[p].buf,cnt*512)) return -3; memcpy(buf,ps[p].buf,cnt*512); return 0;
 }
 int disk_write(int dk,uint64_t lba,uint32_t cnt,const void *buf){
     if(dk<0||dk>=ndisk||cnt==0||cnt>128) return -1; if(lba+cnt>disks[dk].sectors) return -2;
+    if(disks[dk].port==100) return nvme_rw(lba,cnt,(void*)buf,true);
     int p=disks[dk].port; memcpy(ps[p].buf,buf,cnt*512); if(!issue(p,0x35,lba,cnt,ps[p].buf,cnt*512)) return -3; return 0;
 }

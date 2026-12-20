@@ -189,7 +189,7 @@ extern volatile uint64_t g_sched_switches;
 
 /* ---- disk (AHCI/SATA, salt-okunur) ---- */
 typedef struct { char model[41]; uint64_t sectors; int port; } disk_t;
-void ahci_init(void); int disk_count(void); const disk_t *disk_get(int i);
+void ahci_init(void); void nvme_init(void); void disk_add_nvme(const char *m,uint64_t sec); int nvme_rw(uint64_t lba,uint32_t cnt,void *buf,bool wr); int disk_count(void); const disk_t *disk_get(int i);
 int disk_read(int disk,uint64_t lba,uint32_t count,void *buf);
 int disk_write(int disk,uint64_t lba,uint32_t count,const void *buf);
 int install_to_disk(int disk);   /* UEFI: MBR + FAT32 ESP + Limine + kernel */
