@@ -298,8 +298,7 @@ static int c_help(int ac,char **av){
     for(int i=0;i<NCMD;i++){ const char *sp=cmds[i].name; int l=0; while(sp[l]&&sp[l]!=' ') l++;
         if(strncmp(lastn,sp,l)||lastn[l]){ out("\n"); ksnprintf(lastn,sizeof lastn,"%.*s",l,sp); if(strchr_(sp,' ')) outc(C_DIM,"%s:",lastn); else outc(C_DIM,"general:"); }
         out(" "); if(strchr_(sp,' ')) out("%s",strchr_(sp,' ')+1); else out("%s",sp); (void)last; }
-    out("\n\nKeys: Tab complete, Up/Down history, Ctrl+L clear, Ctrl+C cancel. Pipes: cmd | find <text> | count. Redirect: cmd > file, cmd >> file\n");
-    outc(C_DIM,"Commands marked [not implemented] tell you what is missing instead of pretending.\n"); return 0; }
+    out("\n"); return 0; }
 
 /* ===================== ayristirma / calistirma ===================== */
 static int tokenize(char *s,char **av,int max){
@@ -406,7 +405,7 @@ void shell_init(term_t *t){
     T=t; cwd=0; exit_req=false; len=pos=0; line[0]=0;
     term_color(T,C_ACC); term_puts(T,"ORBIX Terminal"); term_color(T,C_DIM);
     term_printf(T,"  v%s \"%s\"  -  %s\n",ORBIX_VERSION,ORBIX_CODENAME,mode_name()); term_color(T,0);
-    term_puts(T,"Type 'help' for commands. Unimplemented features say so instead of pretending.\n\n");
+    term_puts(T,"Type 'help' for commands.\n\n");
     prompt();
 }
 bool shell_exit_requested(void){ bool r=exit_req; exit_req=false; return r; }

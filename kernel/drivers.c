@@ -68,16 +68,17 @@ bool kbd_poll(key_event_t *e){
 }
 void kbd_init(void){ ps2_drain(); irq_register(1,kbd_irq); }
 
-static mouse_state_t ms; static bool ms_dirty; static uint8_t mpk[3]; static int mpi;
+static mouse_state_t ms; static bool ms_dirty; static uint8_t mpk[4]; static int mpi, mplen=3;
 static void mouse_irq(void){
     uint8_t b = inb(0x60);
     if(mpi==0 && !(b&8)) return;                  /* senkron degil */
-    mpk[mpi++]=b; if(mpi<3) return; mpi=0;
+    mpk[mpi++]=b; if(mpi<mplen) return; mpi=0;
     int dx = (int8_t)mpk[1], dy = -(int8_t)mpk[2];
     if(mpk[0] & 0xC0) return;                     /* tasma */
     ms.x += dx; ms.y += dy;
     if(ms.x<0) ms.x=0; if(ms.y<0) ms.y=0;
     if(ms.x>=(int)gfx_w()) ms.x=gfx_w()-1; if(ms.y>=(int)gfx_h()) ms.y=gfx_h()-1;
+    if(mplen==4){ int z=(int8_t)(mpk[3]&0x0F); if(z&8) z-=16; ms.wheel+=z; }
     ms.l = mpk[0]&1; ms.r = mpk[0]&2; ms.m = mpk[0]&4; ms_dirty = true;
 }
 static bool mouse_cmd(uint8_t c){
@@ -90,14 +91,18 @@ void mouse_init(void){
     ps2_wait_w(); outb(0x64,0x20); ps2_wait_r(); uint8_t cfg = inb(0x60);
     cfg |= 2; cfg &= ~0x20;
     ps2_wait_w(); outb(0x64,0x60); ps2_wait_w(); outb(0x60,cfg);
-    bool ok = mouse_cmd(0xF6) && mouse_cmd(0xF4);
+    bool ok = mouse_cmd(0xF6);
+    /* IntelliMouse (tekerlek) acilisi: ornekleme 200,100,80 sonra kimlik 3 ise 4 baytlik paket */
+    if(ok){ mouse_cmd(0xF3); mouse_cmd(200); mouse_cmd(0xF3); mouse_cmd(100); mouse_cmd(0xF3); mouse_cmd(80);
+        if(mouse_cmd(0xF2) && ps2_wait_r() && inb(0x60)==3) mplen=4; }
+    ok = ok && mouse_cmd(0xF4);
     ps2_drain();
-    kprintf("[mouse] PS/2 fare %s\n", ok ? "etkin" : "BULUNAMADI");
+    kprintf("[mouse] PS/2 fare %s%s\n", ok ? "etkin" : "BULUNAMADI", mplen==4?" (tekerlek)":"");
     if(ok) irq_register(12,mouse_irq);
 }
 bool mouse_poll(mouse_state_t *m){
     if(!ms_dirty) return false;
-    cli(); *m = ms; ms_dirty=false; sti(); return true;
+    cli(); *m = ms; ms.wheel=0; ms_dirty=false; sti(); return true;
 }
 
 /* ---------------- RTC ---------------- */

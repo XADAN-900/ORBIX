@@ -94,7 +94,7 @@ enum { KEY_NONE=0, KEY_UP=0x100, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_EN
        KEY_DEL, KEY_PGUP, KEY_PGDN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_SUPER };
 typedef struct { int key; bool ctrl, alt, shift; } key_event_t;
 bool kbd_poll(key_event_t *e);
-typedef struct { int x, y; bool l, r, m; bool moved, changed; } mouse_state_t;
+typedef struct { int x, y; bool l, r, m; int wheel; bool moved, changed; } mouse_state_t;
 bool mouse_poll(mouse_state_t *m);
 
 /* ---- grafik ---- */
@@ -112,6 +112,7 @@ void gfx_circle(int cx,int cy,int r,uint32_t c);
 void gfx_ring(int cx,int cy,int r,int thick,uint32_t c1,uint32_t c2);
 void gfx_char(int x,int y,char ch,uint32_t fg,int scale);
 void gfx_text(int x,int y,const char *s,uint32_t fg,int scale);
+void gfx_cursor_move(int x,int y);
 void gfx_text_c(int cx,int y,const char *s,uint32_t fg,int scale);
 void gfx_logo(int cx,int cy,int size);
 uint32_t gfx_mix(uint32_t a,uint32_t b,int t256);
@@ -149,6 +150,7 @@ void term_printf(term_t *t, const char *fmt, ...);
 void term_color(term_t *t, uint32_t fg);
 void term_clear(term_t *t);
 void term_draw(term_t *t, int x, int y, bool focused);
+void term_scroll_view(term_t *t, int d); void term_view_reset(term_t *t); int term_rows(term_t *t); void term_wheel(int d);
 void term_resize_dims(term_t *t, int *cols, int *rows);
 void shell_init(term_t *t);
 void shell_key(term_t *t, key_event_t *e);

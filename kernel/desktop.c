@@ -43,6 +43,10 @@ static void icon(int i,int cx,int cy){
     case 4: gfx_ring(cx,cy,10,6,wh,wh); gfx_fill(cx-2,cy-17,4,6,wh); gfx_fill(cx-2,cy+11,4,6,wh); gfx_fill(cx-17,cy-2,6,4,wh); gfx_fill(cx+11,cy-2,6,4,wh); break;
     case 5: gfx_fill(cx-14,cy+4,7,10,wh); gfx_fill(cx-3,cy-6,7,20,wh); gfx_fill(cx+8,cy-14,7,28,wh); break;
     case 6: gfx_rrect(cx-11,cy-11,22,22,4,wh); for(int k=0;k<3;k++){ gfx_fill(cx-8+k*7,cy-16,3,5,wh); gfx_fill(cx-8+k*7,cy+11,3,5,wh); gfx_fill(cx-16,cy-8+k*7,5,3,wh); gfx_fill(cx+11,cy-8+k*7,5,3,wh); } break;
+    case 8: gfx_rrect(cx-16,cy-9,32,18,4,wh); gfx_circle(cx+9,cy,3,RGB(70,80,110)); gfx_fill(cx-12,cy-1,14,3,RGB(70,80,110)); break;
+    case 9: gfx_ring(cx,cy,15,3,wh,wh); gfx_ring(cx,cy,8,3,wh,wh); gfx_circle(cx,cy,3,wh); break;
+    case 10: gfx_rrect(cx-16,cy-12,32,24,3,wh); gfx_circle(cx+8,cy-5,3,RGB(220,110,160)); gfx_fill(cx-12,cy+3,9,6,RGB(220,110,160)); gfx_fill(cx-3,cy-1,12,10,RGB(220,110,160)); break;
+    case 11: gfx_text(cx-8,cy-8,"?",wh,2); break;
     default: gfx_logo(cx,cy,46); }
 }
 static void draw_dock(void){
@@ -59,7 +63,46 @@ static void draw_topbar(void){
     gfx_logo(15,14,22); gfx_text(36,6,"ORBIX",tx,1); gfx_text(96,6,g_boot.mode?"Recovery Mode":"Live Mode",dm,1);
     int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s); char b[40]; ksnprintf(b,sizeof b,"%04d-%02d-%02d  %02d:%02d",y,mo,d,h,mi); gfx_text_c(W/2,6,b,tx,1);
     ksnprintf(b,sizeof b,"v%s",ORBIX_VERSION); gfx_text(W-16-(int)strlen(b)*8,6,b,dm,1);
-    gfx_text(W-16-(int)strlen(b)*8-24-31*8,6,"Ctrl+Alt+T/F/E/C/S/M/H/D/N/K/U/V",dm,1);
+    }
+
+/* ---------- ORBIX menusu (XFCE benzeri) ---------- */
+typedef struct { const char *label; int win; uint32_t col; int ic; } mitem_t;
+static const mitem_t mitems[] = {
+  {"System",-1,0,0},
+  {"Terminal",W_TERM,RGB(108,92,231),0}, {"Settings",W_SETS,RGB(120,130,160),4}, {"System Monitor",W_MON,RGB(40,160,200),5}, {"Task Manager",W_TASK,RGB(60,170,140),5},
+  {"Hardware Info",W_HW,RGB(150,100,220),6}, {"Disk Utility",W_DISK,RGB(200,120,60),8}, {"Install ORBIX",W_INST,RGB(46,175,120),7},
+  {"Accessories",-1,0,0},
+  {"Files",W_FILES,RGB(224,150,40),1}, {"Text Editor",W_EDIT,RGB(60,150,220),2}, {"Calculator",W_CALC,RGB(230,90,110),3},
+  {"Graphics",-1,0,0}, {"Image Viewer",W_IMG,RGB(220,110,160),10},
+  {"Network",-1,0,0}, {"Network",W_NET,RGB(60,140,200),9},
+  {"Help",-1,0,0}, {"What is ORBIX? / How to use",W_HELP,RGB(70,140,200),11} };
+#define NMI ((int)(sizeof mitems/sizeof mitems[0]))
+#define MI_H 38
+#define MH_H 26
+static bool g_menu;
+static void menu_rect(int *x,int *y,int *w,int *h){ int hh=10+52; for(int i=0;i<NMI;i++) hh+=mitems[i].win<0?MH_H:MI_H; *x=6; *y=30; *w=320; *h=hh; }
+static int menu_pick(int mx,int my){ int x,y,w,h; menu_rect(&x,&y,&w,&h); int iy=y+8; for(int i=0;i<NMI;i++){ int hh=mitems[i].win<0?MH_H:MI_H; if(mitems[i].win>=0 && mx>=x+6&&mx<x+w-6&&my>=iy&&my<iy+hh) return i; iy+=hh; } return -1; }
+static void draw_menu(void){
+    if(!g_menu) return; int x,y,w,h; menu_rect(&x,&y,&w,&h); pal_t p=ui_pal();
+    gfx_rrect_alpha(x,y,w,h,12,g_theme?RGB(250,251,255):RGB(18,22,38),255);
+    int iy=y+8;
+    for(int i=0;i<NMI;i++){ const mitem_t *m=&mitems[i];
+        if(m->win<0){ gfx_text(x+16,iy+7,m->label,p.accent,1); gfx_fill(x+16+(int)strlen(m->label)*8+8,iy+13,w-48-(int)strlen(m->label)*8,1,p.line); iy+=MH_H; continue; }
+        bool hov=ui_hover(x+6,iy,w-12,MI_H);
+        if(hov) gfx_rrect(x+6,iy,w-12,MI_H-2,8,gfx_mix(m->col,p.panel,150));
+        gfx_rrect(x+14,iy+3,32,32,8,m->col); icon(m->ic,x+30,iy+19);
+        gfx_text(x+58,iy+11,m->label,p.text,1); iy+=MI_H; }
+    int by=y+h-50; gfx_fill(x+12,by-4,w-24,1,p.line);
+    ui_button(x+14,by+4,140,34,"Restart",false); ui_button(x+w-154,by+4,140,34,"Shut down",true);
+}
+static bool menu_click(int mx,int my){
+    int x,y,w,h; menu_rect(&x,&y,&w,&h);
+    if(g_menu && mx>=x&&mx<x+w&&my>=y&&my<y+h){
+        int by=y+h-50; if(my>=by+4&&my<by+38){ if(mx>=x+14&&mx<x+154) system_reboot(); else if(mx>=x+w-154&&mx<x+w-14) system_shutdown(); return true; }
+        int i=menu_pick(mx,my); if(i>=0){ g_menu=false; wm_open(mitems[i].win); } return true; }
+    if(my<28&&mx<100){ g_menu=!g_menu; return true; }
+    if(g_menu){ g_menu=false; return true; }
+    return false;
 }
 
 static bool inside(win_t *w,int x,int y){ return w->open && x>=w->x&&x<w->x+w->w&&y>=w->y&&y<w->y+w->h; }
@@ -67,6 +110,7 @@ static void on_mouse(mouse_state_t *m,bool *prev_l){
     bool press = m->l && !*prev_l; *prev_l = m->l;
     if(drag>=0){ if(!m->l) drag=-1; else { win_t *w=&g_win[drag]; w->x=m->x-dgx; w->y=m->y-dgy; if(w->y<28) w->y=28; } return; }
     if(!press) return;
+    if(menu_click(m->x,m->y)) return;
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh);
     if(m->x>=dx&&m->x<dx+dw&&m->y>=dy&&m->y<dy+dh){
         for(int i=0;i<NDOCK;i++){ int x=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP); if(m->x>=x&&m->x<x+DOCK_ICON){ int id=dock[i].win;
@@ -89,21 +133,24 @@ static void shortcut(int k){
 
 void desktop_run(void){
     gfx_wallpaper_build(); apps_init(); apps_place(gfx_w(),gfx_h()); g_focus=-1;
-    mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke; bool dirty=true;
+    mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke; bool dirty=true, hover=false; uint64_t lastdraw=0;
     for(;;){
         net_poll();
-        mouse_state_t n; while(mouse_poll(&n)){ ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); dirty=true; }
+        mouse_state_t n; while(mouse_poll(&n)){ bool btn=(n.l!=prev_l); ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); gfx_cursor_move(ms.x,ms.y);
+            if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); dirty=true; }
+            if(btn||drag>=0) dirty=true; else hover=true; }
         while(kbd_poll(&ke)){ dirty=true;
+            if(g_menu&&ke.key==27){ g_menu=false; continue; }
             if(ke.ctrl&&ke.alt){ shortcut(ke.key); continue; }
             if(ke.key=='\t'&&ke.alt){ for(int i=0;i<NWIN;i++){ int id=zorder[i]; if(g_win[id].open&&id!=g_focus){ raise_win(id); break; } } continue; }
             if(g_focus>=0 && g_win[g_focus].key) g_win[g_focus].key(&g_win[g_focus],&ke);
             if(g_focus>=0 && !g_win[g_focus].open) refocus();
         }
         uint64_t t=timer_ticks(), fid=t/20;
-        if(dirty||fid!=last){
-            last=fid; dirty=false; gfx_wallpaper_blit(); draw_topbar();
+        if(dirty||fid!=last||(hover&&t-lastdraw>=timer_hz()/30+1)){
+            last=fid; dirty=false; hover=false; lastdraw=t; gfx_wallpaper_blit(); draw_topbar();
             for(int i=0;i<NWIN;i++){ int id=zorder[i]; win_t *w=&g_win[id]; if(!w->open) continue; draw_frame(w,g_focus==id); if(w->draw) w->draw(w); }
-            draw_dock(); gfx_cursor(ms.x,ms.y); gfx_flip();
+            draw_dock(); draw_menu(); gfx_flip(); gfx_cursor_move(ms.x,ms.y);
             frames++; if(t-fps_tick>=timer_hz()){ g_fps=frames; frames=0; fps_tick=t; }
         } else hlt();
     }
@@ -125,7 +172,10 @@ void desktop_recovery(void){
     shell_init(term);
     uint64_t last=~0ull; key_event_t ke; bool dirty=true;
     for(;;){
-        net_poll(); while(kbd_poll(&ke)){ dirty=true; shell_key(term,&ke); shell_exit_requested(); }
+        net_poll(); { mouse_state_t mn; while(mouse_poll(&mn)) if(mn.wheel){ term_scroll_view(term,-mn.wheel*3); dirty=true; } }
+        while(kbd_poll(&ke)){ dirty=true;
+            if(ke.key==KEY_PGUP){ term_scroll_view(term,term_rows(term)-2); continue; } if(ke.key==KEY_PGDN){ term_scroll_view(term,-(term_rows(term)-2)); continue; }
+            term_view_reset(term); shell_key(term,&ke); shell_exit_requested(); }
         uint64_t t=timer_ticks(), id=t/20;
         if(dirty||id!=last){ last=id; dirty=false;
             gfx_wallpaper_blit(); gfx_fill(0,0,W,28,RGB(40,30,10)); gfx_logo(15,14,22);

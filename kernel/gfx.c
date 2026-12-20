@@ -16,7 +16,9 @@ void gfx_init(void){
     if(!bb || !wall) panic("gfx: arka tampon ayrilamadi (%ux%u)", W, H);
     tgt = bb;
 }
+static bool cur_vis;
 void gfx_flip(void){
+    cur_vis=false;
     for(uint32_t y=0;y<H;y++) memcpy(fbmem + (size_t)y*P, bb + (size_t)y*W, (size_t)W*4);
 }
 uint32_t gfx_mix(uint32_t a, uint32_t b, int t){      /* t: 0..256, a->b (paketlenmis kanal aritmetigi) */
@@ -137,3 +139,12 @@ void gfx_cursor(int x,int y){
     for(int j=0;j<19;j++) for(int i=0;i<12;i++){
         char c=cur[j][i]; if(c=='X') px(x+i,y+j,RGB(10,10,16)); else if(c=='.') px(x+i,y+j,RGB(245,247,252)); }
 }
+static int cur_x, cur_y; static uint32_t cur_save[19*12];
+static void cur_hide(void){ if(!cur_vis) return; cur_vis=false;
+    for(int j=0;j<19;j++) for(int i=0;i<12;i++){ int X=cur_x+i,Y=cur_y+j; if((unsigned)X<W&&(unsigned)Y<H) fbmem[(size_t)Y*P+X]=cur_save[j*12+i]; } }
+static void cur_show(int x,int y){ cur_x=x; cur_y=y;
+    for(int j=0;j<19;j++) for(int i=0;i<12;i++){ int X=x+i,Y=y+j; if((unsigned)X>=W||(unsigned)Y>=H) continue; uint32_t *p=&fbmem[(size_t)Y*P+X]; cur_save[j*12+i]=*p;
+        char c=cur[j][i]; if(c=='X') *p=RGB(10,10,16); else if(c=='.') *p=RGB(245,247,252); }
+    cur_vis=true; }
+/* Imlec dogrudan ekran belegine cizilir (sahne yeniden cizilmeden anlik hareket eder). */
+void gfx_cursor_move(int x,int y){ cur_hide(); cur_show(x,y); }

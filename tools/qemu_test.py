@@ -88,7 +88,7 @@ try:
         check("DHCP lease obtained", "[net] dhcp lease" in L)
         print("INFO DNS lookup via QEMU slirp:", "resolved" if "[net] resolved example.com" in L else "no answer (sandbox has no upstream DNS?)")
         check("tar archive + OPM package installed from archive", "[opm] installed demo (2 files)" in L)
-        check("Image Viewer loaded a BMP", "[image] demo.bmp 64x64" in L)
+        check("Image Viewer loaded a BMP", "[image] demo.bmp 256x256" in L)
         check("ring 3 program ran (ELF load + int 0x80 syscalls)", "[user] exit code 0" in L and "[user] exit code 7" in L)
         check("ring 3 crash contained, kernel survived", "[user] crash contained" in L and "KERNEL PANIC" not in L)
         check("AHCI disk identified", "[ahci] disk 0:" in L)

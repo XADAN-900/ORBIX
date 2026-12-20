@@ -55,8 +55,9 @@ int kvsnprintf(char *buf, size_t n, const char *fmt, va_list ap){
         char pad=' '; int width=0; bool left=false;
         if(*fmt=='-'){ left=true; fmt++; }
         if(*fmt=='0'){ pad='0'; fmt++; }
+        if(*fmt=='*'){ width=va_arg(ap,int); if(width<0){ left=true; width=-width; } fmt++; }
         while(*fmt>='0'&&*fmt<='9'){ width=width*10+(*fmt-'0'); fmt++; }
-        int prec=-1; if(*fmt=='.'){ fmt++; prec=0; while(*fmt>='0'&&*fmt<='9'){ prec=prec*10+(*fmt-'0'); fmt++; } }
+        int prec=-1; if(*fmt=='.'){ fmt++; prec=0; if(*fmt=='*'){ prec=va_arg(ap,int); fmt++; } while(*fmt>='0'&&*fmt<='9'){ prec=prec*10+(*fmt-'0'); fmt++; } }
         int lng=0; while(*fmt=='l'){ lng++; fmt++; }
         switch(*fmt){
         case 'd': { int64_t v = lng ? va_arg(ap,int64_t) : va_arg(ap,int);

@@ -20,7 +20,10 @@ void ui_button(int x,int y,int w,int h,const char *label,bool primary){
 
 /* ===================== Terminal ===================== */
 static void term_win_draw(win_t *w){ term_draw(term,w->x+8,w->y+TH+6,g_focus==W_TERM); }
-static void term_win_key(win_t *w,key_event_t *e){ shell_key(term,e); if(shell_exit_requested()) w->open=false; }
+void term_wheel(int d){ term_scroll_view(term,d); }
+static void term_win_key(win_t *w,key_event_t *e){
+    if(e->key==KEY_PGUP){ term_scroll_view(term,term_rows(term)-2); return; } if(e->key==KEY_PGDN){ term_scroll_view(term,-(term_rows(term)-2)); return; }
+    term_view_reset(term); shell_key(term,e); if(shell_exit_requested()) w->open=false; }
 
 /* ===================== Files ===================== */
 static int f_cur, f_sel=-1, f_top; static uint64_t f_lastclick; static int f_lastrow=-2;
@@ -263,9 +266,24 @@ static void task_click(win_t *w,int rx,int ry){
 }
 static void help_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+22,y=w->y+TH+16;
-    gfx_text(x,y,"ORBIX Help Center",p.accent,2); y+=44;
-    const char *l[]={"Shortcuts","  Ctrl+Alt+T Terminal   F Files   E Editor   C Calculator","  Ctrl+Alt+S Settings   M Monitor   H Hardware   I Install","  Ctrl+Alt+D Disk Utility   N Network   K Task Manager   U Help","","Terminal (type 'help' for everything)","  system info | hardware pci | disk list | orbfs list","  network dhcp | network ping <ip> | network resolve <name>","  process spawn | process list | install <disk> --yes","","Not implemented yet (the system says so): TCP/TLS, USB,","NVMe, audio, Wi-Fi, multi-process userspace, package repositories."};
-    for(int i=0;i<12;i++){ gfx_text(x,y,l[i],(i==0||i==5)?p.text:p.dim,1); y+=20; }
+    gfx_logo(x+16,y+16,36); gfx_text(x+50,y+2,"What is ORBIX?",p.accent,2); y+=52;
+    const char *l[]={
+     "ORBIX is a small 64-bit x86_64 desktop operating system written",
+     "from scratch (kernel in C and assembly, booted by Limine).",
+     "It is an early-stage system, not a Linux replacement yet.",
+     "",
+     "How to use it",
+     "  Click ORBIX (top left) to open the menu with every app.",
+     "  Click an icon in the dock at the bottom to open or close an app.",
+     "  Drag a window by its title bar; click the red dot to close it.",
+     "  The Terminal runs one shell: type 'help' to list all commands.",
+     "  Terminal scrollback: mouse wheel or PageUp / PageDown.",
+     "  Files in /home are kept on an ORBFS disk when you run 'sync'.",
+     "",
+     "Works today: desktop, files, editor, SATA disks, e1000 network",
+     "(DHCP, ping, DNS), ring 3 programs, UEFI install to a disk.",
+     "Not yet: TCP/TLS (no web browser), USB, NVMe, audio, Wi-Fi." };
+    for(int i=0;i<15;i++){ gfx_text(x,y,l[i],(i==4)?p.text:p.dim,1); y+=20; }
 }
 static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
 /* ===================== Install ORBIX (durum penceresi) ===================== */
@@ -290,7 +308,7 @@ void apps_place(int W,int H){
     g_win[W_DISK]=(win_t){ W/2-250,130,500,330,"Disk Utility",false,disk_draw,0,0 };
     g_win[W_NET]=(win_t){ W/2-260,140,520,320,"Network",false,net_draw,0,0 };
     g_win[W_TASK]=(win_t){ W/2-250,150,500,380,"Task Manager",false,task_draw,0,task_click };
-    g_win[W_HELP]=(win_t){ W/2-290,100,580,360,"Help Center",false,help_draw,0,0 };
+    g_win[W_HELP]=(win_t){ W/2-300,100,600,400,"What is ORBIX?",false,help_draw,0,0 };
     g_win[W_IMG]=(win_t){ W/2-300,110,600,460,"Image Viewer",false,img_win_draw,0,0 };
     g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIX",false,inst_draw,0,0 };
 }
