@@ -36,11 +36,13 @@
 * **Archive Manager:** `archive create|list|extract` (ustar .tar, sıkıştırma yok).
 * **OPM (yerel):** `package install <tar>|list|search|remove`. Paket = PACKAGE manifestli tar; /pkg altına açılır. Depo yok (TCP gerekir), paketler yalnızca veri taşır (userspace yok).
 * **Image Viewer** (Ctrl+Alt+V, `image view <bmp>`): sıkıştırmasız 24/32 bit BMP.
+* **Userspace (ring 3):** ELF64 yükleyici, `int 0x80` sistem çağrıları (write/exit/getpid/uptime), `run <elf>`. `/bin/hello`, `/bin/sysinfo`, `/bin/crash` ISO içinde; bir ring 3 programı çökerse (sayfa hatası vb.) çekirdek ayakta kalır. Tek ortak adres alanı ve aynı anda tek kullanıcı işlemi; dosya/ağ/çizim sistem çağrısı yok.
+* **Kalıcı /home:** açılışta ORBFS (disk 0) varsa dosyalar `/home`'a otomatik yüklenir; `sync` değişenleri diske yazar (yeniden başlatma testiyle doğrulandı).
 * Yeniden tasarlanmış logo (açık halka + uydu), kernel içinde çizilir.
 
 ## Henüz YOK (komutlar bunu açıkça söyler)
 
-Grafik installer, BIOS ile diskten açılış, NVMe/USB sürücüleri, TCP/TLS (yani web/tarayıcı), Wi-Fi, userspace (ring 3), SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIX** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
+Grafik installer, BIOS ile diskten açılış, NVMe/USB sürücüleri, TCP/TLS (yani web/tarayıcı), Wi-Fi, çoklu süreç/çoklu adres alanı, SMP, APIC/ACPI, ses, kalıcı depolama. Dock'taki **Install ORBIX** penceresi bunu gösterir; hiçbir diske dokunulmaz. Ayrıntı: [ROADMAP.md](ROADMAP.md).
 
 ## ISO indirme ve çalıştırma
 

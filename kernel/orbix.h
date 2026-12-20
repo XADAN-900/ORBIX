@@ -192,6 +192,8 @@ int tar_extract(const uint8_t *d,size_t n,const char *dest,int cwd);
 uint8_t *tar_create(int nfiles,const int *nodes,const char **names,size_t *outn);
 int opm_install(const uint8_t *d,size_t n,char *name_out); int opm_remove(const char *name); int opm_list(int idx,char *name,char *ver,char *desc);
 bool image_load(const char *path,int cwd,char *err,int ecap); void image_draw(int x,int y,int mw,int mh); int image_make_demo(const char *path,int cwd);
+int user_run(const uint8_t *elf,size_t n,int *code); bool user_active(void); void user_kill(int vec,uint64_t rip,uint64_t cr2); void user_set_output(void (*f)(const char*,size_t));
+void shell_install_bin(void); int orbfs_restore_home(void); int orbfs_sync_home(int *saved);
 /* ---- ORBFS (duz, tek dizinli, diske kalici; alt dizin ve bosluk geri kazanimi yok) ---- */
 #define ORBFS_MAXF 64
 typedef struct { char name[32]; uint32_t start, size; uint8_t pad[24]; } orbfs_ent_t;

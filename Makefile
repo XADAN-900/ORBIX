@@ -7,6 +7,7 @@ CFLAGS   = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -ffreestanding 
 LDFLAGS  = -nostdlib -static -z max-page-size=0x1000 -T kernel/linker.ld
 SRC_C    = $(wildcard kernel/*.c)
 SRC_S    = $(wildcard kernel/*.S)
+UPROGS   = build/user/hello.elf build/user/sysinfo.elf build/user/crash.elf
 OBJ      = $(patsubst kernel/%.c,build/%.o,$(SRC_C)) $(patsubst kernel/%.S,build/%.o,$(SRC_S))
 LIMINE  ?= limine
 ISO      = build/orbix-x86_64.iso
@@ -20,6 +21,15 @@ build/%.o: kernel/%.S | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build:
 	mkdir -p build
+UCF = -ffreestanding -nostdlib -static -fno-pic -fno-pie -fno-stack-protector -mno-red-zone -mno-sse -mno-mmx -O2 -Wl,-Ttext-segment=0x400000 -Wl,-z,max-page-size=0x1000 -Wl,--build-id=none
+build/user/hello.elf: user/hello.c | build
+	mkdir -p build/user && $(CC) $(UCF) -DPROG_HELLO $< -o $@
+build/user/sysinfo.elf: user/hello.c | build
+	mkdir -p build/user && $(CC) $(UCF) -DPROG_SYSINFO $< -o $@
+build/user/crash.elf: user/hello.c | build
+	mkdir -p build/user && $(CC) $(UCF) -DPROG_CRASH $< -o $@
+build/userprogs.o: kernel/userprogs.S $(UPROGS) | build
+	$(CC) $(CFLAGS) -c $< -o $@
 build/orbix.elf: $(OBJ)
 	$(LD) $(LDFLAGS) $(OBJ) -o $@
 

@@ -1,0 +1,9 @@
+.section .rodata
+.global up_hello, up_hello_end, up_sysinfo, up_sysinfo_end, up_crash, up_crash_end
+up_hello: .incbin "build/user/hello.elf"
+up_hello_end:
+up_sysinfo: .incbin "build/user/sysinfo.elf"
+up_sysinfo_end:
+up_crash: .incbin "build/user/crash.elf"
+up_crash_end:
+.section .note.GNU-stack,"",@progbits

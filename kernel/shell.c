@@ -105,7 +105,7 @@ static void worker_fn(void *arg){ (void)arg; extern uint64_t *sched_my_counter(v
 static int c_proclist(int ac,char **av){ (void)ac;(void)av; thread_info_t t;
     out("%-5s %-14s %-9s %-10s %s\n","PID","NAME","STATE","CPU TICKS","COUNTER");
     for(int i=0;sched_info(i,&t);i++) out("%-5d %-14s %-9s %-10lu %lu\n",t.pid,t.name,t.state==2?"running":"ready",t.ticks,t.counter);
-    outc(C_DIM,"(kernel threads only, ring 0, 1 CPU; userspace/ring 3 is not implemented)  context switches: %lu\n",g_sched_switches); return 0; }
+    outc(C_DIM,"(1 CPU; kernel threads in ring 0; ring 3 programs run one at a time via `run`)  context switches: %lu\n",g_sched_switches); return 0; }
 static int c_procspawn(int ac,char **av){ (void)ac;(void)av; int id=sched_spawn("worker",worker_fn,0);
     if(id<0){ outc(C_ERR,"cannot spawn: no free slot or memory\n"); return 1; } out("spawned kernel thread pid %d (busy counter loop, preempted by the timer)\n",id); return 0; }
 static int c_prockill(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: process kill <pid>\n"); return 1; }
@@ -192,6 +192,15 @@ static int c_netresolve(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: network 
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
     net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
 static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
+extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[];
+static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
+void shell_install_bin(void){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end}};
+    if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true);
+    for(int i=0;i<3;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
+static int c_run(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: run <elf-file>   e.g. run /bin/hello\n"); return 1; } fsnode_t *f=need_file(av[1]); if(!f) return 1; user_set_output(user_write); int code=0;
+    kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":"cannot load (segments must lie in 4-8 MiB)"); return 1; }
+    if(code<=-1000){ outc(C_ERR,"[process crashed: exception #%d - the kernel survived]\n",-1000-code); kprintf("[user] crash contained\n"); return 1; } out("[process exited with code %d]\n",code); kprintf("[user] exit code %d\n",code); return 0; }
+static int c_sync(int ac,char **av){ (void)ac;(void)av; int sv=0; int r=orbfs_sync_home(&sv); if(r<0){ outc(C_ERR,"ORBFS not mounted (orbfs format <disk> --yes or orbfs mount <disk>)\n"); return 1; } out("synced /home: %d files, %d written\n",r,sv); return 0; }
 static int ar_print(const char *n,size_t sz,bool dir,const uint8_t *d,void *u){ (void)d;(void)u; out("%s %8lu  %s\n",dir?"d":"-",(unsigned long)sz,n); return 0; }
 static int c_archive(int ac,char **av){ const char *sub=ac>1?av[1]:"";
     if(!strcmp(sub,"list")&&ac>=3){ fsnode_t *f=need_file(av[2]); if(!f) return 1; int r=tar_walk(f->data,f->size,ar_print,0); if(r<0){ outc(C_ERR,"not a valid tar archive\n"); return 1; } out("%d entries\n",r); return 0; }
@@ -240,6 +249,8 @@ static const cmd_t cmds[] = {
  {"process kill",c_prockill,"process kill <pid>","Kill a kernel thread"},
  {"process info",c_procinfo,"process info <pid>","Process details"},
  {"memory info",c_meminfo,"memory info","Physical memory and heap"},
+ {"run",c_run,"run <elf>","Run a ring 3 program (ELF64)"},
+ {"sync",c_sync,"sync","Write /home to ORBFS"},
  {"install",c_install,"install <disk> --yes","Install ORBIX to a SATA disk (UEFI)"},
  {"orbfs",c_orbfs,"orbfs format|mount|list|save|load|remove","Persistent ORBFS on a SATA disk"},
  {"disk list",c_disklist,"disk list","List SATA disks (AHCI)"},

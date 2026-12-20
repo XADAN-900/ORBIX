@@ -127,6 +127,79 @@ thread_start:                   # r12 = entry, r13 = arg
 1:  hlt
     jmp 1b
 
+.global user_enter
+user_enter:                     # rdi=entry rsi=user stack rdx=&kctx ; user_return ile geri doner
+    pushfq
+    push %rbx
+    push %rbp
+    push %r12
+    push %r13
+    push %r14
+    push %r15
+    mov %rsp, (%rdx)
+    pushq $0x1B
+    push %rsi
+    pushq $0x202
+    pushq $0x23
+    push %rdi
+    xor %eax, %eax
+    xor %ebx, %ebx
+    xor %ecx, %ecx
+    xor %edx, %edx
+    xor %esi, %esi
+    xor %edi, %edi
+    xor %ebp, %ebp
+    iretq
+.global user_return
+user_return:                    # rdi=&kctx rsi=code
+    cli
+    mov (%rdi), %rsp
+    mov %rsi, %rax
+    pop %r15
+    pop %r14
+    pop %r13
+    pop %r12
+    pop %rbp
+    pop %rbx
+    popfq
+    ret
+.global isr_syscall
+isr_syscall:
+    push %rax
+    push %rbx
+    push %rcx
+    push %rdx
+    push %rsi
+    push %rdi
+    push %rbp
+    push %r8
+    push %r9
+    push %r10
+    push %r11
+    push %r12
+    push %r13
+    push %r14
+    push %r15
+    mov %rsp, %rdi
+    call user_syscall
+    mov %rax, 112(%rsp)
+    pop %r15
+    pop %r14
+    pop %r13
+    pop %r12
+    pop %r11
+    pop %r10
+    pop %r9
+    pop %r8
+    pop %rbp
+    pop %rdi
+    pop %rsi
+    pop %rdx
+    pop %rcx
+    pop %rbx
+    pop %rax
+    iretq
+
 .section .rodata
 .global isr_table
 isr_table:

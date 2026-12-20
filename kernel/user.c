@@ -1,0 +1,38 @@
+#include "orbix.h"
+/* Userspace (ring 3): ELF64 yukleyici + int 0x80 sistem cagrilari. Tek ortak adres alani, ayni anda tek kullanici islemi (calisana kadar bekler).
+   Bellek korumasi: kullanici sayfalari U/S bitiyle isaretlidir, cekirdek sayfalari kullaniciya kapali. Disk/ag/cizim sistem cagrisi YOK. */
+#define UBASE 0x400000ull
+#define UEND  0x800000ull
+typedef struct { uint64_t r15,r14,r13,r12,r11,r10,r9,r8,rbp,rdi,rsi,rdx,rcx,rbx,rax,rip,cs,rflags,rsp,ss; } sysregs_t;
+extern long user_enter(uint64_t entry,uint64_t stack,uint64_t *kctx); extern void user_return(uint64_t *kctx,long code);
+bool vmm_map_user(uint64_t va,uint64_t phys,bool w); void vmm_unmap_user(uint64_t va); void pmm_free_page(uint64_t phys);
+static uint64_t kctx; static bool active; static uint64_t upages[1100], uva[1100]; static int nup; static void (*uout)(const char*,size_t);
+void user_set_output(void (*f)(const char*,size_t)){ uout=f; }
+bool user_active(void){ return active; }
+static bool in_user(uint64_t p,uint64_t n){ return p>=UBASE&&p+n<=UEND&&p+n>=p; }
+static void cleanup(void){ for(int i=0;i<nup;i++){ vmm_unmap_user(uva[i]); pmm_free_page(upages[i]); } nup=0; }
+static bool map_page(uint64_t va){ for(int i=0;i<nup;i++) if(uva[i]==va) return true; if(nup>=1100) return false; uint64_t pg=pmm_alloc_page(); if(!pg) return false;
+    if(!vmm_map_user(va,pg,true)){ pmm_free_page(pg); return false; } upages[nup]=pg; uva[nup++]=va; return true; }
+long user_syscall(sysregs_t *r){
+    switch(r->rax){
+    case 1: { uint64_t b=r->rsi,n=r->rdx; if(r->rdi!=1&&r->rdi!=2) return -1; if(n>4096||!in_user(b,n)) return -2; if(uout) uout((const char*)b,n); return (long)n; }
+    case 2: user_return(&kctx,(long)(int)r->rdi); return 0;
+    case 3: return 100;
+    case 4: return (long)timer_ticks();
+    default: return -38; }
+}
+void user_kill(int vec,uint64_t rip,uint64_t cr2){ kprintf("[user] process killed by exception #%d at rip=%lx addr=%lx\n",vec,rip,cr2); user_return(&kctx,-1000-vec); }
+/* donus: 0 basarili (code dolu), <0 yukleme hatasi */
+int user_run(const uint8_t *elf,size_t n,int *code){
+    if(active) return -9; if(n<64||memcmp(elf,"\x7f""ELF",4)||elf[4]!=2||elf[5]!=1) return -1;
+    uint16_t type=*(uint16_t*)(elf+16), mach=*(uint16_t*)(elf+18); if(type!=2||mach!=62) return -2;
+    uint64_t entry=*(uint64_t*)(elf+24), phoff=*(uint64_t*)(elf+32); uint16_t phes=*(uint16_t*)(elf+54), phn=*(uint16_t*)(elf+56);
+    nup=0; bool ok=true;
+    for(int i=0;i<phn&&ok;i++){ const uint8_t *ph=elf+phoff+(size_t)i*phes; if(phoff+(size_t)(i+1)*phes>n){ ok=false; break; } if(*(uint32_t*)ph!=1) continue;
+        uint64_t off=*(uint64_t*)(ph+8), va=*(uint64_t*)(ph+16), fsz=*(uint64_t*)(ph+32), msz=*(uint64_t*)(ph+40);
+        if(va<UBASE||va+msz>UEND-0x10000||off+fsz>n||fsz>msz){ ok=false; break; }
+        for(uint64_t p=va&~4095ull;p<va+msz;p+=4096) if(!map_page(p)){ ok=false; break; }
+        if(!ok) break; for(uint64_t k=0;k<fsz;k++){ uint64_t a=va+k; uint64_t ph_=0; for(int j=0;j<nup;j++) if(uva[j]==(a&~4095ull)){ ph_=upages[j]; break; } *((uint8_t*)(g_boot.hhdm+ph_+(a&4095)))=elf[off+k]; } }
+    for(uint64_t p=UEND-0x8000;p<UEND&&ok;p+=4096) if(!map_page(p)) ok=false;
+    if(!ok||entry<UBASE||entry>=UEND){ cleanup(); return -3; }
+    active=true; long rc=user_enter(entry,UEND-16,&kctx); active=false; cleanup(); *code=(int)rc; return 0; }

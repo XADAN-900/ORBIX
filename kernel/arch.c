@@ -33,7 +33,7 @@ static void gdt_init(void){
 /* ---------------- IDT ---------------- */
 struct idt_entry { uint16_t o0, sel; uint8_t ist, attr; uint16_t o1; uint32_t o2, res; } __attribute__((packed));
 static struct idt_entry idt[256];
-extern uint64_t isr_table[48];
+extern uint64_t isr_table[48]; extern void isr_syscall(void);
 extern void idt_load(struct gdtr *);
 
 static void idt_init(void){
@@ -41,6 +41,7 @@ static void idt_init(void){
         uint64_t a = isr_table[i];
         idt[i] = (struct idt_entry){ a&0xFFFF, 0x08, (i==8)?1:0, 0x8E, (a>>16)&0xFFFF, a>>32, 0 };
     }
+    { uint64_t a=(uint64_t)isr_syscall; idt[0x80]=(struct idt_entry){ a&0xFFFF, 0x08, 0, 0xEE, (a>>16)&0xFFFF, a>>32, 0 }; }   /* int 0x80: DPL3 */
     struct gdtr r = { sizeof idt - 1, (uint64_t)idt };
     idt_load(&r);
 }
@@ -91,6 +92,7 @@ static const char *exc_names[32] = {
 void isr_handler(frame_t *f){
     if(f->vec < 32){
         uint64_t cr2; __asm__ volatile("mov %%cr2,%0":"=r"(cr2));
+        if((f->cs&3)==3 && user_active()) user_kill((int)f->vec,f->rip,cr2);
         panic("Exception #%d (%s)  err=%lx\nRIP=%lx  RSP=%lx  CR2=%lx  CS=%lx",
               (int)f->vec, exc_names[f->vec], f->err, f->rip, f->rsp, cr2, f->cs);
     }

@@ -264,7 +264,7 @@ static void task_click(win_t *w,int rx,int ry){
 static void help_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+22,y=w->y+TH+16;
     gfx_text(x,y,"ORBIX Help Center",p.accent,2); y+=44;
-    const char *l[]={"Shortcuts","  Ctrl+Alt+T Terminal   F Files   E Editor   C Calculator","  Ctrl+Alt+S Settings   M Monitor   H Hardware   I Install","  Ctrl+Alt+D Disk Utility   N Network   K Task Manager   U Help","","Terminal (type 'help' for everything)","  system info | hardware pci | disk list | orbfs list","  network dhcp | network ping <ip> | network resolve <name>","  process spawn | process list | install <disk> --yes","","Not implemented yet (the system says so): TCP/TLS, USB,","NVMe, audio, Wi-Fi, userspace programs, package manager."};
+    const char *l[]={"Shortcuts","  Ctrl+Alt+T Terminal   F Files   E Editor   C Calculator","  Ctrl+Alt+S Settings   M Monitor   H Hardware   I Install","  Ctrl+Alt+D Disk Utility   N Network   K Task Manager   U Help","","Terminal (type 'help' for everything)","  system info | hardware pci | disk list | orbfs list","  network dhcp | network ping <ip> | network resolve <name>","  process spawn | process list | install <disk> --yes","","Not implemented yet (the system says so): TCP/TLS, USB,","NVMe, audio, Wi-Fi, multi-process userspace, package repositories."};
     for(int i=0;i<12;i++){ gfx_text(x,y,l[i],(i==0||i==5)?p.text:p.dim,1); y+=20; }
 }
 static void img_win_draw(win_t *w){ image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }

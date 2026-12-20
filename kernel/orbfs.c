@@ -29,3 +29,14 @@ int orbfs_load(const char *n,void *buf,size_t cap,size_t *out){ if(!mounted) ret
     for(uint32_t s=0;s<secs;s+=128){ uint32_t c=secs-s>128?128:secs-s; if(disk_read(dk,dir[j].start+s,c,tmp)){ kfree(tmp); return -7; }
         size_t off=(size_t)s*512; size_t take=dir[j].size-off>c*512?c*512:dir[j].size-off; memcpy((uint8_t*)buf+off,tmp,take); }
     kfree(tmp); *out=dir[j].size; return 0; }
+/* /home <-> ORBFS: acilista diskteki dosyalari /home'a yukler; 'sync' degisenleri geri yazar. */
+int orbfs_restore_home(void){
+    if(!disk_count()||orbfs_mount(0)) return 0; int home=fs_lookup("/home",0); if(home<0) return 0; int n=0; const orbfs_ent_t *e; uint8_t *b=kmalloc(1<<20); if(!b) return 0;
+    for(int i=0;(e=orbfs_entry(i));i++){ size_t sz; if(orbfs_load(e->name,b,1<<20,&sz)) continue; char p[48]; ksnprintf(p,sizeof p,"/home/%s",e->name);
+        int nd=fs_lookup(p,0); if(nd<0) nd=fs_create(p,0,false); if(nd>=0&&fs_write(nd,b,sz,false)==0) n++; }
+    kfree(b); kprintf("[orbfs] restored %d files into /home\n",n); return n; }
+int orbfs_sync_home(int *saved){
+    if(!mounted) return -1; int home=fs_lookup("/home",0); if(home<0) return -2; int kids[64]; int c=fs_children(home,kids,64); int n=0,sv=0; uint8_t *b=kmalloc(1<<20); if(!b) return -3;
+    for(int i=0;i<c;i++){ fsnode_t *f=fs_node(kids[i]); if(!f||f->dir) continue; size_t sz=0; bool same=(orbfs_load(f->name,b,1<<20,&sz)==0&&sz==f->size&&!memcmp(b,f->data,sz));
+        if(same){ n++; continue; } if(orbfs_save(f->name,f->data,f->size)==0){ n++; sv++; } }
+    kfree(b); *saved=sv; kprintf("[orbfs] sync: %d files (%d written)\n",n,sv); return n; }

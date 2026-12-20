@@ -1,4 +1,8 @@
 # Changelog
+## 0.0.1 (userspace + kalıcı /home)
+- feat: ring 3, ELF yükleyici, int 0x80, run; çökme izolasyonu
+- feat: /home otomatik geri yükleme + sync; persist_test.py
+
 ## 0.0.1 (arşiv, OPM, görüntü)
 - feat: tar arşiv, yerel paket yöneticisi, BMP Image Viewer
 

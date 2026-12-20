@@ -65,6 +65,18 @@ bool vmm_map_mmio(uint64_t phys,uint64_t size){
     }
     return true;
 }
+void pmm_free_page(uint64_t phys){ uint64_t i=phys>>12; if(i<nframes&&btst(i)){ bclr(i); free_frames++; } }
+#define PG_US 4ull
+static uint64_t *tbl_u(uint64_t *t,int idx,bool create){ if(t[idx]&PG_P){ if(t[idx]&PG_PS) return 0; t[idx]|=PG_US; return (uint64_t*)(g_boot.hhdm+(t[idx]&0x000FFFFFFFFFF000ull)); }
+    if(!create) return 0; uint64_t pg=pmm_alloc_page(); if(!pg) return 0; t[idx]=pg|PG_P|PG_RW|PG_US; return (uint64_t*)(g_boot.hhdm+pg); }
+bool vmm_map_user(uint64_t va,uint64_t phys,bool w){
+    uint64_t cr3; __asm__ volatile("mov %%cr3,%0":"=r"(cr3)); uint64_t *pml4=(uint64_t*)(g_boot.hhdm+(cr3&0x000FFFFFFFFFF000ull));
+    uint64_t *pdpt=tbl_u(pml4,(va>>39)&511,true); if(!pdpt) return false; uint64_t *pd=tbl_u(pdpt,(va>>30)&511,true); if(!pd) return false;
+    uint64_t *pt=tbl_u(pd,(va>>21)&511,true); if(!pt) return false; pt[(va>>12)&511]=phys|PG_P|PG_US|(w?PG_RW:0); __asm__ volatile("invlpg (%0)"::"r"(va):"memory"); return true; }
+void vmm_unmap_user(uint64_t va){
+    uint64_t cr3; __asm__ volatile("mov %%cr3,%0":"=r"(cr3)); uint64_t *pml4=(uint64_t*)(g_boot.hhdm+(cr3&0x000FFFFFFFFFF000ull));
+    uint64_t *pdpt=tbl_u(pml4,(va>>39)&511,false); if(!pdpt) return; uint64_t *pd=tbl_u(pdpt,(va>>30)&511,false); if(!pd) return; uint64_t *pt=tbl_u(pd,(va>>21)&511,false); if(!pt) return;
+    pt[(va>>12)&511]=0; __asm__ volatile("invlpg (%0)"::"r"(va):"memory"); }
 uint64_t pmm_total_pages(void){ return total_usable_frames; }
 uint64_t pmm_free_pages(void){ return free_frames; }
 

@@ -32,6 +32,8 @@ jobs:
         run: python3 tools/qemu_test.py build/orbix-x86_64.iso --uefi --recovery
       - name: Installer testi (UEFI, diske kur ve ISO'suz aç)
         run: python3 tools/install_test.py build/orbix-x86_64.iso
+      - name: Kalıcılık testi (yeniden başlatma)
+        run: python3 tools/persist_test.py build/orbix-x86_64.iso
       - name: ISO yükle (yalnızca başarılı derlemede)
         uses: actions/upload-artifact@v4
         with:
