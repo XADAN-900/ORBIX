@@ -3,3 +3,5 @@ ORBIX third-party notices
 - Limine boot loader (BSD 2-Clause) - https://github.com/limine-bootloader/limine
 - Lucide icons (ISC licence, see third_party/lucide/LICENSE) - https://lucide.dev
   The window/dock/menu icons are Lucide icons rasterised by tools/gen_icons.py into kernel/icons_data.h.
+
+stb_image v2.34 (third_party/stb/stb_image.h) - Sean Barrett et al., public domain / MIT (dual-licensed). Used for PNG and JPEG decoding.

@@ -61,3 +61,6 @@
 
 ## Network + arguments for programs
 - Syscalls 9 (getargs) and 10 (http_get, http:// only): ring 3 programs get command-line arguments and can fetch pages. `run /bin/wget http://host/path`.
+
+## PNG / JPEG
+- The Image Viewer decodes PNG, JPEG, TGA and other BMP variants using the open-source stb_image library (public domain), built without floats/HDR/PSD/GIF/PNM (see kernel/stb_glue.c). `image view file.png`. Tested via `download` from a host HTTP server.

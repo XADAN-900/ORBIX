@@ -1,9 +1,14 @@
 #include "orbix.h"
-/* Image Viewer: yalniz sikistirilmamis BMP (24/32 bit). PNG/JPEG yok. */
+/* Image Viewer: BMP (24/32 bit, kendi kodumuz) + PNG/JPEG/TGA/BMP-diger (stb_image, kamu malı, kernel/stb_glue.c). */
+uint8_t *orb_decode_image(const uint8_t *d,int n,int *w,int *h); const char *orb_decode_error(void); void kfree(void *p);
+static uint8_t *dec;
 static int img_node=-1, iw, ih, ioff, ibpp, irow; static bool itop;
 bool image_load(const char *path,int cwd,char *err,int ecap){
     int n=fs_lookup(path,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ ksnprintf(err,ecap,"no such file"); return false; }
-    const uint8_t *d=f->data; if(f->size<54||d[0]!='B'||d[1]!='M'){ ksnprintf(err,ecap,"not a BMP file (only BMP is supported)"); return false; }
+    const uint8_t *d=f->data; bool plain=f->size>=54&&d[0]=='B'&&d[1]=='M'&&(*(uint16_t*)(d+28)==24||*(uint16_t*)(d+28)==32)&&*(uint32_t*)(d+30)==0;
+    if(!plain){ int w,h; uint8_t *p=orb_decode_image(d,(int)f->size,&w,&h); if(!p){ ksnprintf(err,ecap,"cannot decode image (%s)",orb_decode_error()); return false; }
+        if(w>8192||h>8192){ kfree(p); ksnprintf(err,ecap,"image too large"); return false; } if(dec) kfree(dec); dec=p; img_node=n; iw=w; ih=h; kprintf("[image] %s %dx%d (decoded by stb_image)\n",f->name,w,h); return true; }
+    if(dec){ kfree(dec); dec=0; }
     uint32_t off=*(uint32_t*)(d+10); int32_t w=*(int32_t*)(d+18), h=*(int32_t*)(d+22); uint16_t bpp=*(uint16_t*)(d+28); uint32_t comp=*(uint32_t*)(d+30);
     if((bpp!=24&&bpp!=32)||comp!=0||w<=0||w>4096||h==0){ ksnprintf(err,ecap,"unsupported BMP (need uncompressed 24/32 bit)"); return false; }
     bool top=h<0; int ah=h<0?-h:h; int row=((w*bpp/8)+3)&~3; if(off+(size_t)row*ah>f->size){ ksnprintf(err,ecap,"truncated BMP"); return false; }
@@ -11,10 +16,11 @@ bool image_load(const char *path,int cwd,char *err,int ecap){
 bool image_loaded(void){ return fs_node(img_node)!=0; }
 static inline void ipx(const fsnode_t *f,int x,int y,int *r,int *g,int *b){
     if(x<0)x=0; if(x>=iw)x=iw-1; if(y<0)y=0; if(y>=ih)y=ih-1;
+    if(dec){ const uint8_t *q=dec+((size_t)y*iw+x)*3; *r=q[0]; *g=q[1]; *b=q[2]; return; }
     int sy=itop?y:(ih-1-y); const uint8_t *p=f->data+ioff+(size_t)sy*irow+x*(ibpp/8); *r=p[2]; *g=p[1]; *b=p[0]; }
 /* Bilinear (yumusak) olcekleme: pencereye sigdirir, piksel bloklari olusmaz. */
 void image_draw(int x,int y,int mw,int mh){
-    fsnode_t *f=fs_node(img_node); if(!f){ gfx_text(x,y,"No image loaded. Terminal: image view <file.bmp>",0x8890AA,1); return; }
+    fsnode_t *f=fs_node(img_node); if(!f){ gfx_text(x,y,"No image loaded. Terminal: image view <file.png|jpg|bmp>",0x8890AA,1); return; }
     int dw=iw, dh=ih; int sc=0; /* sc: 16.16 */
     { long sx=((long)mw<<16)/iw, sy=((long)mh<<16)/ih; sc=(int)(sx<sy?sx:sy); if(sc>(8<<16)) sc=8<<16; dw=(int)(((long)iw*sc)>>16); dh=(int)(((long)ih*sc)>>16); if(dw<1)dw=1; if(dh<1)dh=1; }
     uint32_t *fb=gfx_target(); int W=gfx_w(), H=gfx_h(); int bx=x+(mw-dw)/2, by=y+(mh-dh)/2;
