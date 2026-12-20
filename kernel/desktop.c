@@ -88,7 +88,7 @@ static void shortcut(int k){
 }
 
 void desktop_run(void){
-    gfx_wallpaper_build(); apps_init(); apps_place(gfx_w(),gfx_h()); raise_win(W_TERM);
+    gfx_wallpaper_build(); apps_init(); apps_place(gfx_w(),gfx_h()); g_focus=-1;
     mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke; bool dirty=true;
     for(;;){
         net_poll();

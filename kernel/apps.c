@@ -267,7 +267,7 @@ static void help_draw(win_t *w){
     const char *l[]={"Shortcuts","  Ctrl+Alt+T Terminal   F Files   E Editor   C Calculator","  Ctrl+Alt+S Settings   M Monitor   H Hardware   I Install","  Ctrl+Alt+D Disk Utility   N Network   K Task Manager   U Help","","Terminal (type 'help' for everything)","  system info | hardware pci | disk list | orbfs list","  network dhcp | network ping <ip> | network resolve <name>","  process spawn | process list | install <disk> --yes","","Not implemented yet (the system says so): TCP/TLS, USB,","NVMe, audio, Wi-Fi, multi-process userspace, package repositories."};
     for(int i=0;i<12;i++){ gfx_text(x,y,l[i],(i==0||i==5)?p.text:p.dim,1); y+=20; }
 }
-static void img_win_draw(win_t *w){ image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
+static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
 /* ===================== Install ORBIX (durum penceresi) ===================== */
 static void inst_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
@@ -280,7 +280,7 @@ void apps_init(void){ f_cur=0; c_clear(); }
 void apps_place(int W,int H){
     int cols=W>=1600?112:96, rows=H>=1000?34:30; if(W<1000) cols=(W-60)/8; if(H<700) rows=(H-180)/16;
     term=term_create(cols,rows); shell_init(term);
-    g_win[W_TERM]=(win_t){ 50,60,cols*8+16,rows*16+TH+14,"ORBIX Terminal",true,term_win_draw,term_win_key,0 };
+    g_win[W_TERM]=(win_t){ 50,60,cols*8+16,rows*16+TH+14,"ORBIX Terminal",false,term_win_draw,term_win_key,0 };
     g_win[W_FILES]=(win_t){ W/2-310,100,620,440,"Files",false,files_draw,files_key,files_click };
     g_win[W_EDIT]=(win_t){ W/2-330,120,660,460,"Text Editor",false,editor_draw,editor_key,0 };
     g_win[W_CALC]=(win_t){ W-380,90,300,440,"Calculator",false,calc_draw,calc_key,calc_click };

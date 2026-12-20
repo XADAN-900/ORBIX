@@ -27,7 +27,7 @@ def run(serial, steps):
     for _ in range(180):
         if "ORBIX READY" in log(): break
         time.sleep(0.5)
-    time.sleep(3); steps(keys); L = log(); p.terminate(); p.wait(); return L
+    time.sleep(3); c("sendkey ctrl-alt-t"); time.sleep(1); steps(keys); L = log(); p.terminate(); p.wait(); return L
 def s1(keys):
     keys("orbfs format 0 --yes\n"); time.sleep(2); keys("file write /home/note.txt survived a reboot\n"); time.sleep(1); keys("sync\n"); time.sleep(3)
 L1 = run("build/serial-persist-1.log", s1); ok1 = "[orbfs] sync: 1 files (1 written)" in L1

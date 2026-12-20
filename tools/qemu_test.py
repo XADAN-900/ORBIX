@@ -68,6 +68,7 @@ try:
     check("mode selected correctly", ("mode: recovery" in L) == a.recovery)
     if ok:
         time.sleep(3); shot("desktop")
+        if not a.recovery: mcmd("sendkey ctrl-alt-t"); time.sleep(0.8)
         keys("system info\n"); time.sleep(1.5); shot("sysinfo")
         keys("hardware pci\n"); keys("hardware cpu\n"); time.sleep(1)
         keys("file write note.txt hello orbix\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1)

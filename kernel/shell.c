@@ -216,7 +216,7 @@ static int c_pkgsearch(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package s
 static int c_pkgremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package remove <name>\n"); return 1; } if(opm_remove(av[2])){ outc(C_ERR,"not installed: %s\n",av[2]); return 1; } out("removed %s\n",av[2]); return 0; }
 static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package update/upgrade","There are no package repositories (needs TCP/TLS)."); return 1; }
 static int c_image(int ac,char **av){ char e[64]; const char *sub=ac>1?av[1]:"";
-    if(!strcmp(sub,"demo")){ if(image_make_demo(ac>2?av[2]:"demo.bmp",cwd)){ outc(C_ERR,"cannot create demo\n"); return 1; } out("wrote %s (64x64 BMP)\n",ac>2?av[2]:"demo.bmp"); return 0; }
+    if(!strcmp(sub,"demo")){ if(image_make_demo(ac>2?av[2]:"demo.bmp",cwd)){ outc(C_ERR,"cannot create demo\n"); return 1; } out("wrote %s (256x256 BMP)\n",ac>2?av[2]:"demo.bmp"); return 0; }
     if(!strcmp(sub,"view")&&ac>=3){ if(!image_load(av[2],cwd,e,sizeof e)){ outc(C_ERR,"%s\n",e); return 1; } wm_open(W_IMG); out("opened in Image Viewer\n"); return 0; }
     outc(C_ERR,"usage: image view <file.bmp> | image demo [name]   (BMP only)\n"); return 1; }
 static int n_svc(int ac,char **av){ (void)ac;(void)av; not_impl("service control","orbix-init does not exist yet; kernel services cannot be stopped."); return 1; }

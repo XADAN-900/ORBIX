@@ -32,7 +32,7 @@ def run(extra, serial, steps):
     steps(c, keys, log); L = log()
     c("screendump /tmp/inst-%s.ppm" % os.path.basename(serial)); p.terminate(); p.wait(); return L
 def s1(c, keys, log):
-    time.sleep(3); keys("install 0 --yes\n")
+    time.sleep(3); c("sendkey ctrl-alt-t"); time.sleep(1); keys("install 0 --yes\n")
     for _ in range(120):
         if "[install] done" in log() or "install failed" in log(): break
         time.sleep(0.5)
