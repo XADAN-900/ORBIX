@@ -191,7 +191,25 @@ static int c_netresolve(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: network 
     if(r){ outc(C_ERR,"resolve failed (%d): %s\n",r,r==-2?"DNS server did not answer":(r==-5||r==-6)?"DNS server answered with an error / no A record":"see code"); return 1; } out("%s -> %u.%u.%u.%u\n",av[2],ip>>24,ip>>16&255,ip>>8&255,ip&255); kprintf("[net] resolved %s\n",av[2]); return 0; }
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
     net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
-static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package manager (OPM)","Needs userspace + filesystem on disk (planned v0.0.9)."); return 1; }
+static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
+static int ar_print(const char *n,size_t sz,bool dir,const uint8_t *d,void *u){ (void)d;(void)u; out("%s %8lu  %s\n",dir?"d":"-",(unsigned long)sz,n); return 0; }
+static int c_archive(int ac,char **av){ const char *sub=ac>1?av[1]:"";
+    if(!strcmp(sub,"list")&&ac>=3){ fsnode_t *f=need_file(av[2]); if(!f) return 1; int r=tar_walk(f->data,f->size,ar_print,0); if(r<0){ outc(C_ERR,"not a valid tar archive\n"); return 1; } out("%d entries\n",r); return 0; }
+    if(!strcmp(sub,"extract")&&ac>=3){ fsnode_t *f=need_file(av[2]); if(!f) return 1; int r=tar_extract(f->data,f->size,ac>3?av[3]:"",cwd); if(r<0){ outc(C_ERR,"extract failed (%d)\n",r); return 1; } out("extracted %d files\n",r); return 0; }
+    if(!strcmp(sub,"create")&&ac>=4){ int nodes[16]; const char *names[16]; int k=0; for(int i=3;i<ac&&k<16;i++){ int n=fs_lookup(av[i],cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"not a file: %s\n",av[i]); return 1; } nodes[k]=n; names[k]=av[i]; k++; }
+        size_t sz; uint8_t *b=tar_create(k,nodes,names,&sz); if(!b){ outc(C_ERR,"out of memory\n"); return 1; } int d=fs_lookup(av[2],cwd); if(d<0) d=fs_create(av[2],cwd,false);
+        int r=(d<0)?-1:fs_write(d,b,sz,false); kfree(b); if(r){ outc(C_ERR,"cannot write archive\n"); return 1; } out("created %s (%lu bytes, %d files; ustar, no compression)\n",av[2],(unsigned long)sz,k); return 0; }
+    outc(C_ERR,"usage: archive create <out.tar> <files...> | list <tar> | extract <tar> [dir]\n"); return 1; }
+static int c_pkginstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package install <file.tar>   (tar with a PACKAGE manifest: name=.. version=.. description=..)\n"); return 1; } fsnode_t *f=need_file(av[2]); if(!f) return 1;
+    char nm[32]; int r=opm_install(f->data,f->size,nm); if(r<0){ outc(C_ERR,"install failed (%d): %s\n",r,r==-2?"no PACKAGE manifest with name=":r==-5?"already installed":r==-3?"bad package name":"invalid archive"); return 1; } out("installed %s (%d files) into /pkg/%s\n",nm,r,nm); return 0; }
+static int c_pkglist(int ac,char **av){ (void)ac;(void)av; char n[32],v[16],d[48]; int c=0; out("%-16s %-8s %s\n","PACKAGE","VERSION","DESCRIPTION"); for(int i=0;opm_list(i,n,v,d);i++){ out("%-16s %-8s %s\n",n,v,d); c++; } outc(C_DIM,"%d installed (local packages only; no repositories, no TCP)\n",c); return 0; }
+static int c_pkgsearch(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package search <text>\n"); return 1; } char n[32],v[16],d[48]; int c=0; for(int i=0;opm_list(i,n,v,d);i++) if(strstr(n,av[2])||strstr(d,av[2])){ out("%-16s %s\n",n,d); c++; } outc(C_DIM,"%d match(es) among installed packages\n",c); return 0; }
+static int c_pkgremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package remove <name>\n"); return 1; } if(opm_remove(av[2])){ outc(C_ERR,"not installed: %s\n",av[2]); return 1; } out("removed %s\n",av[2]); return 0; }
+static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package update/upgrade","There are no package repositories (needs TCP/TLS)."); return 1; }
+static int c_image(int ac,char **av){ char e[64]; const char *sub=ac>1?av[1]:"";
+    if(!strcmp(sub,"demo")){ if(image_make_demo(ac>2?av[2]:"demo.bmp",cwd)){ outc(C_ERR,"cannot create demo\n"); return 1; } out("wrote %s (64x64 BMP)\n",ac>2?av[2]:"demo.bmp"); return 0; }
+    if(!strcmp(sub,"view")&&ac>=3){ if(!image_load(av[2],cwd,e,sizeof e)){ outc(C_ERR,"%s\n",e); return 1; } wm_open(W_IMG); out("opened in Image Viewer\n"); return 0; }
+    outc(C_ERR,"usage: image view <file.bmp> | image demo [name]   (BMP only)\n"); return 1; }
 static int n_svc(int ac,char **av){ (void)ac;(void)av; not_impl("service control","orbix-init does not exist yet; kernel services cannot be stopped."); return 1; }
 static int c_svclist(int ac,char **av){ (void)ac;(void)av; out("%-12s %-9s %s\n","SERVICE","STATE","TYPE");
     const char *s[][3]={{"timer-pit","running","kernel driver"},{"keyboard","running","kernel driver (PS/2)"},{"mouse","running","kernel driver (PS/2)"},
@@ -244,12 +262,14 @@ static const cmd_t cmds[] = {
  {"network dhcp",c_netdhcp,"network dhcp","Get an address via DHCP"},
  {"network resolve",c_netresolve,"network resolve <name>","DNS A lookup"},
  {"network configure",c_netcfg,"network configure <ip> <gw>","Set static IPv4"},
- {"package search",n_pkg,"package search <q>","[not implemented]"},
- {"package install",n_pkg,"package install <pkg>","[not implemented]"},
- {"package remove",n_pkg,"package remove <pkg>","[not implemented]"},
+ {"package search",c_pkgsearch,"package search <text>","Search installed packages"},
+ {"archive",c_archive,"archive create|list|extract","tar archives (no compression)"},
+ {"image",c_image,"image view <bmp>|demo","Image Viewer (BMP)"},
+ {"package install",c_pkginstall,"package install <file.tar>","Install a local package"},
+ {"package remove",c_pkgremove,"package remove <name>","Remove a package"},
  {"package update",n_pkg,"package update","[not implemented]"},
  {"package upgrade",n_pkg,"package upgrade","[not implemented]"},
- {"package list",n_pkg,"package list","[not implemented]"},
+ {"package list",c_pkglist,"package list","Installed packages"},
  {"service list",c_svclist,"service list","Running kernel services"},
  {"service start",n_svc,"service start <name>","[not implemented]"},
  {"service stop",n_svc,"service stop <name>","[not implemented]"},

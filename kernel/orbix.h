@@ -25,6 +25,8 @@ void *memmove(void *d, const void *s, size_t n);
 int memcmp(const void *a, const void *b, size_t n);
 size_t strlen(const char *s);
 int strcmp(const char *a, const char *b);
+int strcasecmp(const char *a,const char *b);
+char *strstr(const char *h, const char *n);
 int strncmp(const char *a, const char *b, size_t n);
 char *strcpy(char *d, const char *s);
 char *strncpy(char *d, const char *s, size_t n);
@@ -184,6 +186,12 @@ void ahci_init(void); int disk_count(void); const disk_t *disk_get(int i);
 int disk_read(int disk,uint64_t lba,uint32_t count,void *buf);
 int disk_write(int disk,uint64_t lba,uint32_t count,const void *buf);
 int install_to_disk(int disk);   /* UEFI: MBR + FAT32 ESP + Limine + kernel */
+/* ---- archive (tar) / OPM / image ---- */
+int tar_walk(const uint8_t *d,size_t n,int (*cb)(const char*,size_t,bool,const uint8_t*,void*),void *u);
+int tar_extract(const uint8_t *d,size_t n,const char *dest,int cwd);
+uint8_t *tar_create(int nfiles,const int *nodes,const char **names,size_t *outn);
+int opm_install(const uint8_t *d,size_t n,char *name_out); int opm_remove(const char *name); int opm_list(int idx,char *name,char *ver,char *desc);
+bool image_load(const char *path,int cwd,char *err,int ecap); void image_draw(int x,int y,int mw,int mh); int image_make_demo(const char *path,int cwd);
 /* ---- ORBFS (duz, tek dizinli, diske kalici; alt dizin ve bosluk geri kazanimi yok) ---- */
 #define ORBFS_MAXF 64
 typedef struct { char name[32]; uint32_t start, size; uint8_t pad[24]; } orbfs_ent_t;
@@ -194,7 +202,7 @@ int orbfs_remove(const char *name); const orbfs_ent_t *orbfs_entry(int i); uint6
 /* ---- pencere sistemi / uygulamalar ---- */
 typedef struct win { int x,y,w,h; const char *title; bool open;
     void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int); } win_t;
-enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, NWIN };
+enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, W_IMG, NWIN };
 typedef struct { uint32_t bg, panel, title, text, dim, line, accent; } pal_t;
 extern win_t g_win[NWIN];
 extern int g_mx, g_my;

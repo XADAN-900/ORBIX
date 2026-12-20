@@ -35,7 +35,7 @@ def mcmd(c):
     try: mon.recv(65536)
     except Exception: pass
 def keys(s):
-    names = {" ": "spc", "\n": "ret", "|": "shift-backslash", ">": "shift-dot", "-": "minus", "/": "slash", ".": "dot", "_": "shift-minus", "\"": "shift-apostrophe"}
+    names = {" ": "spc", "\n": "ret", "|": "shift-backslash", ">": "shift-dot", "-": "minus", "=": "equal", "/": "slash", ".": "dot", "_": "shift-minus", "\"": "shift-apostrophe"}
     for ch in s:
         mcmd("sendkey " + names.get(ch, ch)); time.sleep(0.05)
 def shot(name):
@@ -72,7 +72,7 @@ try:
         keys("hardware pci\n"); keys("hardware cpu\n"); time.sleep(1)
         keys("file write note.txt hello orbix\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1)
         keys("disk list\n"); time.sleep(1); keys("disk read 0 1\n"); time.sleep(1.5)
-        keys("network ping 10.0.2.2\n"); time.sleep(6); keys("file write keep.txt persisted on orbfs\n"); time.sleep(0.5); keys("orbfs format 0 --yes\n"); time.sleep(1.5); keys("orbfs save keep.txt\n"); time.sleep(1.5); keys("file remove keep.txt\n"); time.sleep(0.5); keys("orbfs mount 0\n"); time.sleep(1.5); keys("orbfs load keep.txt\n"); time.sleep(1.5); keys("file read keep.txt\n"); time.sleep(1); keys("network dhcp\n"); time.sleep(4); keys("network resolve example.com\n"); time.sleep(6); keys("process spawn\n"); time.sleep(2); keys("process list\n"); time.sleep(1); shot("commands")
+        keys("network ping 10.0.2.2\n"); time.sleep(6); keys("file write keep.txt persisted on orbfs\n"); time.sleep(0.5); keys("orbfs format 0 --yes\n"); time.sleep(1.5); keys("orbfs save keep.txt\n"); time.sleep(1.5); keys("file remove keep.txt\n"); time.sleep(0.5); keys("orbfs mount 0\n"); time.sleep(1.5); keys("orbfs load keep.txt\n"); time.sleep(1.5); keys("file read keep.txt\n"); time.sleep(1); keys("network dhcp\n"); time.sleep(4); keys("network resolve example.com\n"); time.sleep(6); keys("file write package name=demo version=1.0 description=demo\n"); time.sleep(0.5); keys("file write hello.txt hi\n"); time.sleep(0.5); keys("archive create demo.tar package hello.txt\n"); time.sleep(1); keys("package install demo.tar\n"); time.sleep(1.5); keys("package list\n"); time.sleep(1); keys("process spawn\n"); time.sleep(4); keys("process list\n"); time.sleep(1); keys("image demo\n"); time.sleep(0.5); keys("image view demo.bmp\n"); time.sleep(3); shot("commands")
         if not a.recovery:
             mcmd("sendkey ctrl-alt-e"); time.sleep(0.8)
             keys("hello orbix editor"); mcmd("sendkey ret"); keys("line two"); mcmd("sendkey ctrl-s"); time.sleep(0.8); shot("editor")
@@ -86,6 +86,8 @@ try:
         check("ORBFS format/save/remount/load roundtrip on disk", "[orbfs] saved keep.txt" in L and "[orbfs] mounted disk 0, 1 files" in L and "[orbfs] loaded keep.txt 19 bytes" in L)
         check("DHCP lease obtained", "[net] dhcp lease" in L)
         print("INFO DNS lookup via QEMU slirp:", "resolved" if "[net] resolved example.com" in L else "no answer (sandbox has no upstream DNS?)")
+        check("tar archive + OPM package installed from archive", "[opm] installed demo (2 files)" in L)
+        check("Image Viewer loaded a BMP", "[image] demo.bmp 64x64" in L)
         check("AHCI disk identified", "[ahci] disk 0:" in L)
         check("disk sector read OK (data verified)", "[ahci] read lba=1 ok: ORBIX-DISK-TEST" in L)
         check("e1000 initialised, link up", "[net] e1000" in L and "link=up" in L)

@@ -267,6 +267,7 @@ static void help_draw(win_t *w){
     const char *l[]={"Shortcuts","  Ctrl+Alt+T Terminal   F Files   E Editor   C Calculator","  Ctrl+Alt+S Settings   M Monitor   H Hardware   I Install","  Ctrl+Alt+D Disk Utility   N Network   K Task Manager   U Help","","Terminal (type 'help' for everything)","  system info | hardware pci | disk list | orbfs list","  network dhcp | network ping <ip> | network resolve <name>","  process spawn | process list | install <disk> --yes","","Not implemented yet (the system says so): TCP/TLS, USB,","NVMe, audio, Wi-Fi, userspace programs, package manager."};
     for(int i=0;i<12;i++){ gfx_text(x,y,l[i],(i==0||i==5)?p.text:p.dim,1); y+=20; }
 }
+static void img_win_draw(win_t *w){ image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
 /* ===================== Install ORBIX (durum penceresi) ===================== */
 static void inst_draw(win_t *w){
     pal_t p=ui_pal(); int x=w->x+24,y=w->y+TH+20;
@@ -290,5 +291,6 @@ void apps_place(int W,int H){
     g_win[W_NET]=(win_t){ W/2-260,140,520,320,"Network",false,net_draw,0,0 };
     g_win[W_TASK]=(win_t){ W/2-250,150,500,380,"Task Manager",false,task_draw,0,task_click };
     g_win[W_HELP]=(win_t){ W/2-290,100,580,360,"Help Center",false,help_draw,0,0 };
+    g_win[W_IMG]=(win_t){ W/2-300,110,600,460,"Image Viewer",false,img_win_draw,0,0 };
     g_win[W_INST]=(win_t){ W/2-230,H/3,460,330,"Install ORBIX",false,inst_draw,0,0 };
 }

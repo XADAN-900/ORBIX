@@ -1,4 +1,7 @@
 # Changelog
+## 0.0.1 (arşiv, OPM, görüntü)
+- feat: tar arşiv, yerel paket yöneticisi, BMP Image Viewer
+
 ## 0.0.1 (ağ + uygulamalar)
 - feat: UDP, DHCP, DNS istemcisi
 - feat: Task Manager ve Help Center

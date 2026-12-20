@@ -19,6 +19,9 @@ int memcmp(const void *a, const void *b, size_t n){
 }
 size_t strlen(const char *s){ size_t n=0; while(s[n]) n++; return n; }
 int strcmp(const char *a,const char *b){ while(*a && *a==*b){a++;b++;} return (uint8_t)*a-(uint8_t)*b; }
+static int lc(int c){ return c>='A'&&c<='Z'?c+32:c; }
+int strcasecmp(const char *a,const char *b){ while(*a&&lc(*a)==lc(*b)){a++;b++;} return lc((uint8_t)*a)-lc((uint8_t)*b); }
+char *strstr(const char *h,const char *n){ if(!*n) return (char*)h; for(;*h;h++){ const char *a=h,*b=n; while(*a&&*b&&*a==*b){a++;b++;} if(!*b) return (char*)h; } return 0; }
 int strncmp(const char *a,const char *b,size_t n){
     for(size_t i=0;i<n;i++){ if(a[i]!=b[i]) return (uint8_t)a[i]-(uint8_t)b[i]; if(!a[i]) return 0; } return 0;
 }
