@@ -194,17 +194,17 @@ static int c_netresolve(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: network 
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
     net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
 static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
-extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[];
+extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[];
 static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
-void shell_install_bin(void){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end}};
+void shell_install_bin(void){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end}};
     if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true);
-    for(int i=0;i<4;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
+    for(int i=0;i<5;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
 static const char *resolve_cmd(const char *n,char *buf,int cap){
     if(strchr_(n,'/')) return n; ksnprintf(buf,cap,"/bin/%s",n); if(fs_lookup(buf,0)>0) return buf;
     int pd=fs_lookup("/pkg",0); if(pd>0){ int k[64]; int c=fs_children(pd,k,64); for(int i=0;i<c;i++){ ksnprintf(buf,cap,"/pkg/%s/bin/%s",fs_node(k[i])->name,n); if(fs_lookup(buf,0)>0) return buf; } }
     return n; }
 static int c_run(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: run <program>   e.g. run hello   or   run /bin/hello\n"); return 1; } char rb[160]; av[1]=(char*)resolve_cmd(av[1],rb,sizeof rb); fsnode_t *f=need_file(av[1]); if(!f) return 1; user_set_output(user_write); int code=0;
-    kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":"cannot load (segments must lie in 4-8 MiB)"); return 1; }
+    { char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *q=av[i];*q&&k<158;q++) ab[k++]=*q; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab); } kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":"cannot load (segments must lie in 4-8 MiB)"); return 1; }
     if(code<=-1000){ outc(C_ERR,"[process crashed: exception #%d - the kernel survived]\n",-1000-code); kprintf("[user] crash contained\n"); return 1; } out("[process exited with code %d]\n",code); kprintf("[user] exit code %d\n",code); return 0; }
 static int c_sync(int ac,char **av){ (void)ac;(void)av; int sv=0; int r=orbfs_sync_home(&sv); if(r<0){ outc(C_ERR,"ORBFS not mounted (orbfs format <disk> --yes or orbfs mount <disk>)\n"); return 1; } out("synced /home: %d files, %d written\n",r,sv); return 0; }
 static int ar_print(const char *n,size_t sz,bool dir,const uint8_t *d,void *u){ (void)d;(void)u; out("%s %8lu  %s\n",dir?"d":"-",(unsigned long)sz,n); return 0; }

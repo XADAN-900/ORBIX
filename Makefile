@@ -7,7 +7,7 @@ CFLAGS   = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-fi
 LDFLAGS  = -nostdlib -static -z max-page-size=0x1000 -T kernel/linker.ld
 SRC_C    = $(wildcard kernel/*.c)
 SRC_S    = $(wildcard kernel/*.S)
-UPROGS   = build/user/hello.elf build/user/sysinfo.elf build/user/crash.elf build/user/fileio.elf
+UPROGS   = build/user/hello.elf build/user/sysinfo.elf build/user/crash.elf build/user/fileio.elf build/user/wget.elf
 RPROGS   = build/user/primes.elf build/user/fib.elf build/user/banner.elf
 OBJ      = $(patsubst kernel/%.c,build/%.o,$(SRC_C)) $(patsubst kernel/%.S,build/%.o,$(SRC_S))
 OBJ     += build/orbrepo.o
@@ -28,6 +28,8 @@ build/user/hello.elf: user/hello.c | build
 	mkdir -p build/user && $(CC) $(UCF) -DPROG_HELLO $< -o $@
 build/user/sysinfo.elf: user/hello.c | build
 	mkdir -p build/user && $(CC) $(UCF) -DPROG_SYSINFO $< -o $@
+build/user/wget.elf: user/hello.c | build
+	mkdir -p build/user && $(CC) $(UCF) -DPROG_WGET $< -o $@
 build/user/fileio.elf: user/hello.c | build
 	mkdir -p build/user && $(CC) $(UCF) -DPROG_FILEIO $< -o $@
 build/user/crash.elf: user/hello.c | build

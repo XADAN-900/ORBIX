@@ -8,6 +8,10 @@ ap.add_argument("--shots", default="build/shots"); ap.add_argument("--timeout", 
 a = ap.parse_args()
 os.makedirs(a.shots, exist_ok=True)
 tag = ("uefi" if a.uefi else "bios") + ("-recovery" if a.recovery else "-live")
+import os,tempfile
+_d=tempfile.mkdtemp(); open(_d+"/hello.txt","w").write("hello from host http\n")
+_srv=subprocess.Popen(["python3","-m","http.server","18080","--bind","127.0.0.1","-d",_d],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+import atexit; atexit.register(_srv.terminate)
 serial = f"build/serial-{tag}.log"; sock = f"/tmp/orbix-mon-{tag}.sock"
 for f in (serial, sock):
     if os.path.exists(f): os.remove(f)
@@ -35,7 +39,7 @@ def mcmd(c):
     try: mon.recv(65536)
     except Exception: pass
 def keys(s):
-    names = {" ": "spc", "\n": "ret", "|": "shift-backslash", ">": "shift-dot", "-": "minus", "=": "equal", "/": "slash", ".": "dot", "_": "shift-minus", "\"": "shift-apostrophe"}
+    names = {" ": "spc", "\n": "ret", "|": "shift-backslash", ">": "shift-dot", "-": "minus", "=": "equal", "/": "slash", ".": "dot", "_": "shift-minus", "\"": "shift-apostrophe", ":": "shift-semicolon"}
     for ch in s:
         mcmd("sendkey " + names.get(ch, ch)); time.sleep(0.05)
 def shot(name):
@@ -73,7 +77,7 @@ try:
         keys("hardware pci\n"); keys("hardware cpu\n"); time.sleep(1)
         keys("file write note.txt hello orbix\n"); keys("file read note.txt\n"); keys("file list | count\n"); keys("network status\n"); time.sleep(1)
         keys("disk list\n"); time.sleep(1); keys("disk read 0 1\n"); time.sleep(1.5)
-        keys("network ping 10.0.2.2\n"); time.sleep(6); keys("file write keep.txt persisted on orbfs\n"); time.sleep(0.5); keys("orbfs format 0 --yes\n"); time.sleep(1.5); keys("orbfs save keep.txt\n"); time.sleep(1.5); keys("file remove keep.txt\n"); time.sleep(0.5); keys("orbfs mount 0\n"); time.sleep(1.5); keys("orbfs load keep.txt\n"); time.sleep(1.5); keys("file read keep.txt\n"); time.sleep(1); keys("network dhcp\n"); time.sleep(4); keys("network resolve example.com\n"); time.sleep(6); keys("run /bin/hello\n"); time.sleep(2); keys("run /bin/sysinfo\n"); time.sleep(3); keys("run /bin/crash\n"); time.sleep(2); keys("run /bin/fileio\n"); time.sleep(2); keys("beep 600 100\n"); time.sleep(1); keys("file write package name=demo version=1.0 description=demo\n"); time.sleep(0.5); keys("file write hello.txt hi\n"); time.sleep(0.5); keys("archive create demo.tar package hello.txt\n"); time.sleep(1); keys("package install demo.tar\n"); time.sleep(1.5); keys("package list\n"); time.sleep(1); keys("process spawn\n"); time.sleep(4); keys("process list\n"); time.sleep(1); keys("orb install primes\n"); time.sleep(1.5); keys("run primes\n"); time.sleep(2); keys("image demo\n"); time.sleep(0.5); keys("image view demo.bmp\n"); time.sleep(3); shot("commands")
+        keys("network ping 10.0.2.2\n"); time.sleep(6); keys("file write keep.txt persisted on orbfs\n"); time.sleep(0.5); keys("orbfs format 0 --yes\n"); time.sleep(1.5); keys("orbfs save keep.txt\n"); time.sleep(1.5); keys("file remove keep.txt\n"); time.sleep(0.5); keys("orbfs mount 0\n"); time.sleep(1.5); keys("orbfs load keep.txt\n"); time.sleep(1.5); keys("file read keep.txt\n"); time.sleep(1); keys("network dhcp\n"); time.sleep(4); keys("network resolve example.com\n"); time.sleep(6); keys("run /bin/hello\n"); time.sleep(2); keys("run /bin/sysinfo\n"); time.sleep(3); keys("run /bin/crash\n"); time.sleep(2); keys("run /bin/fileio\n"); time.sleep(2); keys("beep 600 100\n"); time.sleep(1); keys("run /bin/wget http://10.0.2.2:18080/hello.txt\n"); time.sleep(4); keys("file write package name=demo version=1.0 description=demo\n"); time.sleep(0.5); keys("file write hello.txt hi\n"); time.sleep(0.5); keys("archive create demo.tar package hello.txt\n"); time.sleep(1); keys("package install demo.tar\n"); time.sleep(1.5); keys("package list\n"); time.sleep(1); keys("process spawn\n"); time.sleep(4); keys("process list\n"); time.sleep(1); keys("orb install primes\n"); time.sleep(1.5); keys("run primes\n"); time.sleep(2); keys("image demo\n"); time.sleep(0.5); keys("image view demo.bmp\n"); time.sleep(3); shot("commands")
         if not a.recovery:
             mcmd("sendkey ctrl-alt-e"); time.sleep(0.8)
             keys("hello orbix editor"); mcmd("sendkey ret"); keys("line two"); mcmd("sendkey ctrl-s"); time.sleep(0.8); shot("editor")
@@ -92,6 +96,7 @@ try:
         check("Image Viewer loaded a BMP", "[image] demo.bmp 256x256" in L)
         check("ring 3 program ran (ELF load + int 0x80 syscalls)", "[user] exit code 0" in L and "[user] exit code 7" in L)
         check("ring 3 file syscalls (write+read back) and beep syscall", "[user] writefile /home/user_io.txt 42 bytes" in L and "[user] beep 880 Hz" in L)
+        check("ring 3 program fetched a page over TCP/HTTP (syscall 10)", "[user] http_get ok 21 bytes status 200" in L)
         check("ring 3 crash contained, kernel survived", "[user] crash contained" in L and "KERNEL PANIC" not in L)
         check("AHCI disk identified", "[ahci] disk 0:" in L)
         check("disk sector read OK (data verified)", "[ahci] read lba=1 ok: ORBIX-DISK-TEST" in L)

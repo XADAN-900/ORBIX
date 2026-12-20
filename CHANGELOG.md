@@ -58,3 +58,6 @@
 ## Syscalls + PC speaker
 - New ring 3 syscalls: 5 readfile, 6 writefile (not under /bin), 7 beep, 8 sleep_ms. `run /bin/fileio` demonstrates them.
 - `beep [hz] [ms]` shell command via the PC speaker. No sound-card (HDA/AC97) driver yet.
+
+## Network + arguments for programs
+- Syscalls 9 (getargs) and 10 (http_get, http:// only): ring 3 programs get command-line arguments and can fetch pages. `run /bin/wget http://host/path`.

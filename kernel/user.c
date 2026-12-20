@@ -1,11 +1,12 @@
 #include "orbix.h"
 /* Userspace (ring 3): ELF64 yukleyici + int 0x80 sistem cagrilari. Tek ortak adres alani, ayni anda tek kullanici islemi (calisana kadar bekler).
-   Bellek korumasi: kullanici sayfalari U/S bitiyle isaretlidir, cekirdek sayfalari kullaniciya kapali. Sistem cagrilari: 1 write 2 exit 3 getpid 4 uptime 5 readfile 6 writefile 7 beep 8 sleep_ms. Ag/cizim sistem cagrisi YOK. */
+   Bellek korumasi: kullanici sayfalari U/S bitiyle isaretlidir, cekirdek sayfalari kullaniciya kapali. Sistem cagrilari: 1 write 2 exit 3 getpid 4 uptime 5 readfile 6 writefile 7 beep 8 sleep_ms 9 getargs 10 http_get. Ag/cizim sistem cagrisi YOK. */
 #define UBASE 0x400000ull
 #define UEND  0x800000ull
 typedef struct { uint64_t r15,r14,r13,r12,r11,r10,r9,r8,rbp,rdi,rsi,rdx,rcx,rbx,rax,rip,cs,rflags,rsp,ss; } sysregs_t;
 extern long user_enter(uint64_t entry,uint64_t stack,uint64_t *kctx); extern void user_return(uint64_t *kctx,long code);
 bool vmm_map_user(uint64_t va,uint64_t phys,bool w); void vmm_unmap_user(uint64_t va); void pmm_free_page(uint64_t phys);
+static char uargs[160]; void user_set_args(const char *a){ size_t i=0; while(a&&a[i]&&i<sizeof uargs-1){ uargs[i]=a[i]; i++; } uargs[i]=0; }
 static uint64_t kctx; static bool active; static uint64_t upages[1100], uva[1100]; static int nup; static void (*uout)(const char*,size_t);
 void user_set_output(void (*f)(const char*,size_t)){ uout=f; }
 bool user_active(void){ return active; }
@@ -29,6 +30,10 @@ long user_syscall(sysregs_t *r){
         kprintf("[user] writefile %s %lu bytes\n",p,n); return fs_write(nd,(void*)b,n,false)<0?-6:(long)n; }
     case 7: kprintf("[user] beep %lu Hz\n",r->rdi); spk_beep((uint32_t)r->rdi,(uint32_t)r->rsi); return 0;
     case 8: { uint64_t t=timer_ticks()+(r->rdi*timer_hz()+999)/1000; while(timer_ticks()<t) __asm__ volatile("sti;hlt"); return 0; }
+    case 9: { /* getargs(buf,cap) -> length */ uint64_t b=r->rdi,cap=r->rsi; size_t n=strlen(uargs); if(!in_user(b,cap)||cap==0) return -2; if(n>=cap) n=cap-1; memcpy((void*)b,uargs,n); ((char*)b)[n]=0; return (long)n; }
+    case 10: { /* http_get(url,buf,cap) -> body bytes, <0 error (http:// only) */
+        char u[160]; if(ucopystr(u,sizeof u,r->rdi)) return -2; uint64_t b=r->rsi,cap=r->rdx; if(cap>(256<<10)||!in_user(b,cap)) return -2;
+        static uint8_t hb[256<<10]; char er[64]; int st=0; kprintf("[user] http_get %s\n",u); __asm__ volatile("sti"); int n=http_get(u,hb,(int)cap,&st,er,sizeof er); if(n<0){ kprintf("[user] http_get failed: %s\n",er); return -7; } memcpy((void*)b,hb,n); kprintf("[user] http_get ok %d bytes status %d\n",n,st); return n; }
     default: return -38; }
 }
 void user_kill(int vec,uint64_t rip,uint64_t cr2){ kprintf("[user] process killed by exception #%d at rip=%lx addr=%lx\n",vec,rip,cr2); user_return(&kctx,-1000-vec); }

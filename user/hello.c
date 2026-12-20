@@ -1,10 +1,14 @@
-/* ORBIX userspace: ring 3 ornek programlar. Sistem cagrilari: int 0x80 (1=write 2=exit 3=getpid 4=uptime 5=readfile 6=writefile 7=beep 8=sleep_ms) */
+/* ORBIX userspace: ring 3 ornek programlar. Sistem cagrilari: int 0x80 (1=write 2=exit 3=getpid 4=uptime 5=readfile 6=writefile 7=beep 8=sleep_ms 9=getargs 10=http_get) */
 static long sc(long n,long a,long b,long c){ long r; __asm__ volatile("int $0x80":"=a"(r):"a"(n),"D"(a),"S"(b),"d"(c):"memory"); return r; }
 static void puts_(const char *s){ long n=0; while(s[n]) n++; sc(1,1,(long)s,n); }
 static void putnum(long v){ char b[24]; int i=23; b[i]=0; if(!v) b[--i]='0'; while(v){ b[--i]='0'+v%10; v/=10; } puts_(b+i); }
 int main(void){
 #ifdef PROG_HELLO
     puts_("Hello from ring 3! (ORBIX userspace, pid "); putnum(sc(3,0,0,0)); puts_(")\n"); return 0;
+#elif defined(PROG_WGET)
+    char url[160]; if(sc(9,(long)url,sizeof url,0)<=0){ puts_("usage: run wget <http://host[:port]/path>\n"); return 1; }
+    static char body[8192]; long n=sc(10,(long)url,(long)body,sizeof body-1); if(n<0){ puts_("http error\n"); return 2; }
+    body[n]=0; puts_("--- "); putnum(n); puts_(" bytes ---\n"); long o=0; while(o<n){ long c=n-o>1000?1000:n-o; sc(1,1,(long)body+o,c); o+=c; } puts_("\n"); return 0;
 #elif defined(PROG_FILEIO)
     const char *m="written by a ring 3 program via syscall 6\n"; long n=0; while(m[n]) n++;
     if(sc(6,(long)"/home/user_io.txt",(long)m,n)!=n){ puts_("write failed\n"); return 1; }

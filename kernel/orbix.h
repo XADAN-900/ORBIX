@@ -136,6 +136,7 @@ int  fs_create(const char *path, int cwd, bool dir);
 int  fs_remove(int node);
 int  fs_write(int node, const void *d, size_t n, bool append);
 int  fs_root(void);
+void user_set_args(const char *a);
 void spk_beep(uint32_t hz,uint32_t ms);
 fsnode_t *fs_node(int i);
 int  fs_count(void);
