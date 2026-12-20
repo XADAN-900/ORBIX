@@ -1,4 +1,5 @@
 #include "orbix.h"
+#include "icons_data.h"
 
 static uint32_t W, H, P;                 /* P: piksel cinsinden pitch */
 static uint32_t *fbmem, *bb, *wall, *tgt;
@@ -168,4 +169,14 @@ void gfx_flip_rect(int x,int y,int w,int h){
     cur_hide();
     if(x<0){ w+=x; x=0; } if(y<0){ h+=y; y=0; } if(x+w>(int)W) w=(int)W-x; if(y+h>(int)H) h=(int)H-y; if(w<=0||h<=0) return;
     for(int j=y;j<y+h;j++) memcpy(fbmem+(size_t)j*P+x, bb+(size_t)j*W+x, (size_t)w*4);
+}
+
+/* Lucide simgesi: 64x64 alfa maskesi, 2x2 ornekleme ile yumusak olceklenir ve renklendirilir. */
+void gfx_icon(int idx,int cx,int cy,int size,uint32_t col){
+    if(idx<0||idx>=ICON_N||size<4) return; const unsigned char *m=icon_data[idx]; int x0=cx-size/2, y0=cy-size/2;
+    for(int y=0;y<size;y++) for(int x=0;x<size;x++){ int acc=0;
+        for(int sy=0;sy<2;sy++) for(int sx=0;sx<2;sx++){ int fx=((x*2+sx)*ICON_PX*16)/(size*2), fy=((y*2+sy)*ICON_PX*16)/(size*2); /* 1/16 piksel */
+            int ix=fx>>4, iy=fy>>4, wx=fx&15, wy=fy&15; if(ix>ICON_PX-2) ix=ICON_PX-2; if(iy>ICON_PX-2) iy=ICON_PX-2;
+            int a=m[iy*ICON_PX+ix]*(16-wx)*(16-wy)+m[iy*ICON_PX+ix+1]*wx*(16-wy)+m[(iy+1)*ICON_PX+ix]*(16-wx)*wy+m[(iy+1)*ICON_PX+ix+1]*wx*wy; acc+=a>>8; }
+        int a=acc/4; if(a>0) pxa(x0+x,y0+y,col,a>=255?256:a); }
 }

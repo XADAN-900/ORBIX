@@ -36,43 +36,29 @@ static void draw_frame(win_t *w,bool foc){
 typedef struct { const char *label; int win; uint32_t col; int ic; } dock_t;
 static const dock_t dock[] = {
   {"Terminal",W_TERM,RGB(108,92,231),0}, {"Files",W_FILES,RGB(224,150,40),1}, {"Editor",W_EDIT,RGB(60,150,220),2},
-  {"Settings",W_SETS,RGB(120,130,160),4}, {"Monitor",W_MON,RGB(40,160,200),5} };
-#define NDOCK 5
+  {"Settings",W_SETS,RGB(120,130,160),4}, {"Monitor",W_MON,RGB(40,160,200),5}, {"Install",W_INST,RGB(46,175,120),7} };
+#define NDOCK_MAX 6
+static int ndock(void){ return g_boot.mode ? NDOCK_MAX-1 : NDOCK_MAX; }   /* Install yalniz Live modda */
 #define DOCK_ICON 56
 #define DOCK_GAP 26
-static int dock_wave[NDOCK];      /* 0..256 yumusatilmis yukselme */
-static void dock_rect(int *x,int *y,int *w,int *h){ *w=NDOCK*DOCK_ICON+(NDOCK+1)*DOCK_GAP; *h=DOCK_ICON+26; *x=((int)gfx_w()-*w)/2; *y=(int)gfx_h()-*h-14; }
+static int dock_wave[NDOCK_MAX];      /* 0..256 yumusatilmis yukselme */
+static void dock_rect(int *x,int *y,int *w,int *h){ *w=ndock()*DOCK_ICON+(ndock()+1)*DOCK_GAP; *h=DOCK_ICON+26; *x=((int)gfx_w()-*w)/2; *y=(int)gfx_h()-*h-14; }
 static int g_tile=56;
-static void icon(int i,int cx,int cy){
-    uint32_t wh=RGB(255,255,255);
-    switch(i){
-    case 0: gfx_text(cx-8,cy-8,">_",wh,1); gfx_text(cx-8,cy-8,">_",wh,1); break;
-    case 1: gfx_rrect(cx-16,cy-9,32,22,3,wh); gfx_fill(cx-16,cy-13,13,5,wh); break;
-    case 2: for(int k=0;k<4;k++) gfx_fill(cx-14,cy-12+k*7,k==3?14:28,3,wh); break;
-    case 3: for(int a=0;a<2;a++) for(int b=0;b<2;b++) gfx_rrect(cx-14+a*16,cy-14+b*16,12,12,3,wh); break;
-    case 4: gfx_ring(cx,cy,10,6,wh,wh); gfx_fill(cx-2,cy-17,4,6,wh); gfx_fill(cx-2,cy+11,4,6,wh); gfx_fill(cx-17,cy-2,6,4,wh); gfx_fill(cx+11,cy-2,6,4,wh); break;
-    case 5: gfx_fill(cx-14,cy+4,7,10,wh); gfx_fill(cx-3,cy-6,7,20,wh); gfx_fill(cx+8,cy-14,7,28,wh); break;
-    case 6: gfx_rrect(cx-11,cy-11,22,22,4,wh); for(int k=0;k<3;k++){ gfx_fill(cx-8+k*7,cy-16,3,5,wh); gfx_fill(cx-8+k*7,cy+11,3,5,wh); gfx_fill(cx-16,cy-8+k*7,5,3,wh); gfx_fill(cx+11,cy-8+k*7,5,3,wh); } break;
-    case 8: gfx_rrect(cx-16,cy-9,32,18,4,wh); gfx_circle(cx+9,cy,3,RGB(70,80,110)); gfx_fill(cx-12,cy-1,14,3,RGB(70,80,110)); break;
-    case 9: gfx_ring(cx,cy,15,3,wh,wh); gfx_ring(cx,cy,8,3,wh,wh); gfx_circle(cx,cy,3,wh); break;
-    case 10: gfx_rrect(cx-16,cy-12,32,24,3,wh); gfx_circle(cx+8,cy-5,3,RGB(220,110,160)); gfx_fill(cx-12,cy+3,9,6,RGB(220,110,160)); gfx_fill(cx-3,cy-1,12,10,RGB(220,110,160)); break;
-    case 11: gfx_text(cx-8,cy-8,"?",wh,2); break;
-    default: gfx_logo(cx,cy,g_tile>=50?46:28); }
-}
+static void icon(int i,int cx,int cy){ gfx_icon(i,cx,cy,g_tile>=50?34:22,RGB(255,255,255)); }
 /* true dondurur: animasyon suruyor, yeniden cizim gerekli */
 static bool dock_animate(void){
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh); bool busy=false; bool over=g_my>=dy-30&&g_my<dy+dh&&g_mx>=dx-20&&g_mx<dx+dw+20;
-    for(int i=0;i<NDOCK;i++){ int cx=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP)+DOCK_ICON/2; int d=g_mx-cx; if(d<0) d=-d;
+    for(int i=0;i<ndock();i++){ int cx=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP)+DOCK_ICON/2; int d=g_mx-cx; if(d<0) d=-d;
         int tgt=0; if(over&&d<130){ int t=130-d; tgt=t*t*256/(130*130); }
         int diff=tgt-dock_wave[i]; if(diff){ int st=diff/3; if(!st) st=diff>0?1:-1; dock_wave[i]+=st; busy=true; } }
     return busy;
 }
 static void draw_dock(void){
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh); gfx_rrect_alpha(dx,dy,dw,dh,18,g_theme?RGB(255,255,255):RGB(16,20,34),g_theme?190:205);
-    for(int i=0;i<NDOCK;i++){ int wv=dock_wave[i]; int sz=DOCK_ICON+wv*14/256; int lift=wv*26/256;
+    for(int i=0;i<ndock();i++){ int wv=dock_wave[i]; int sz=DOCK_ICON+wv*14/256; int lift=wv*26/256;
         int cx=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP)+DOCK_ICON/2, x=cx-sz/2, y=dy+8+DOCK_ICON-sz-lift;
         bool hov=wv>120; 
-        gfx_rrect(x,y,sz,sz,14,hov?gfx_mix(dock[i].col,RGB(255,255,255),40):dock[i].col);
+        { uint32_t c0=hov?gfx_mix(dock[i].col,RGB(255,255,255),40):dock[i].col; gfx_rrect(x,y,sz,sz,14,gfx_mix(c0,RGB(0,0,0),50)); gfx_rrect(x,y,sz,sz-2,14,c0); gfx_rrect_alpha(x+2,y+2,sz-4,sz/2-2,12,RGB(255,255,255),38); }
         icon(dock[i].ic,cx,y+sz/2);
         gfx_text_c(cx,dy+8+DOCK_ICON+6,dock[i].label,g_theme?RGB(60,66,90):RGB(190,198,222),1);
         if(g_win[dock[i].win].open) gfx_fill(cx-8,dy+3,16,3,g_win[dock[i].win].min?RGB(255,180,30):RGB(125,249,255)); }
@@ -89,7 +75,7 @@ static void draw_topbar(void){
 typedef struct { const char *label; int win; uint32_t col; int ic; } mitem_t;
 static const mitem_t mitems[] = {
   {"System",-1,0,0},
-  {"Terminal",W_TERM,RGB(108,92,231),0}, {"Settings",W_SETS,RGB(120,130,160),4}, {"System Monitor",W_MON,RGB(40,160,200),5}, {"Task Manager",W_TASK,RGB(60,170,140),5},
+  {"Terminal",W_TERM,RGB(108,92,231),0}, {"Settings",W_SETS,RGB(120,130,160),4}, {"System Monitor",W_MON,RGB(40,160,200),5}, {"Task Manager",W_TASK,RGB(60,170,140),12},
   {"Hardware Info",W_HW,RGB(150,100,220),6}, {"Disk Utility",W_DISK,RGB(200,120,60),8}, {"Install ORBIX",W_INST,RGB(46,175,120),7},
   {"Accessories",-1,0,0},
   {"Files",W_FILES,RGB(224,150,40),1}, {"Text Editor",W_EDIT,RGB(60,150,220),2}, {"Calculator",W_CALC,RGB(230,90,110),3},
@@ -110,7 +96,7 @@ static void draw_menu(void){
         if(m->win<0){ gfx_text(x+16,iy+7,m->label,p.accent,1); gfx_fill(x+16+(int)strlen(m->label)*8+8,iy+13,w-48-(int)strlen(m->label)*8,1,p.line); iy+=MH_H; continue; }
         bool hov=ui_hover(x+6,iy,w-12,MI_H);
         if(hov) gfx_rrect(x+6,iy,w-12,MI_H-2,8,gfx_mix(m->col,p.panel,150));
-        gfx_rrect(x+14,iy+3,32,32,8,m->col); g_tile=32; icon(m->ic,x+30,iy+19); g_tile=56;
+        { gfx_rrect(x+14,iy+3,32,32,8,gfx_mix(m->col,RGB(0,0,0),50)); gfx_rrect(x+14,iy+3,32,31,8,m->col); gfx_rrect_alpha(x+15,iy+4,30,14,7,RGB(255,255,255),36); } g_tile=32; icon(m->ic,x+30,iy+19); g_tile=56;
         gfx_text(x+58,iy+11,m->label,p.text,1); iy+=MI_H; }
     int by=y+h-50; gfx_fill(x+12,by-4,w-24,1,p.line);
     ui_button(x+14,by+4,140,34,"Restart",false); ui_button(x+w-154,by+4,140,34,"Shut down",true);
@@ -141,7 +127,7 @@ static void on_mouse(mouse_state_t *m,bool *prev_l){
     if(menu_click(m->x,m->y)) return;
     int dx,dy,dw,dh; dock_rect(&dx,&dy,&dw,&dh);
     if(m->x>=dx&&m->x<dx+dw&&m->y>=dy-30&&m->y<dy+dh){
-        for(int i=0;i<NDOCK;i++){ int x=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP); if(m->x>=x-DOCK_GAP/2&&m->x<x+DOCK_ICON+DOCK_GAP/2){ int id=dock[i].win;
+        for(int i=0;i<ndock();i++){ int x=dx+DOCK_GAP+i*(DOCK_ICON+DOCK_GAP); if(m->x>=x-DOCK_GAP/2&&m->x<x+DOCK_ICON+DOCK_GAP/2){ int id=dock[i].win;
             if(g_win[id].open && g_win[id].min) wm_open(id);
             else if(g_win[id].open && g_focus!=id) raise_win(id); else if(g_win[id].open){ g_win[id].open=false; refocus(); } else wm_open(id); } }
         return; }

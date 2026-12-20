@@ -1,0 +1,5 @@
+ORBIX third-party notices
+
+- Limine boot loader (BSD 2-Clause) - https://github.com/limine-bootloader/limine
+- Lucide icons (ISC licence, see third_party/lucide/LICENSE) - https://lucide.dev
+  The window/dock/menu icons are Lucide icons rasterised by tools/gen_icons.py into kernel/icons_data.h.
