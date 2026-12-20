@@ -48,6 +48,10 @@ static int c_exit(int ac,char **av){ (void)ac;(void)av;
     exit_req=true; return 0; }
 static int c_echo(int ac,char **av){ for(int i=1;i<ac;i++) out("%s%s",av[i],i+1<ac?" ":""); out("\n"); return 0; }
 static void fmt_up(char *b,size_t n){ uint64_t s=timer_ticks()/timer_hz(); ksnprintf(b,n,"%luh %02lum %02lus",s/3600,(s/60)%60,s%60); }
+static int c_gui(int ac,char **av){ if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"gui programs need the desktop (not available in Recovery)\n"); return 1; } if(ac<2){ out("usage: gui <program>\n"); return 1; } const char *nm=av[1]; char pa[64]; const char *q=nm; if(*nm!='/'){ ksnprintf(pa,sizeof pa,"/bin/%s",nm); q=pa; }
+    int n=fs_lookup(q,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ ksnprintf(pa,sizeof pa,"/pkg/%s/bin/%s",nm,nm); n=fs_lookup(pa,cwd); f=fs_node(n); } if(!f||f->dir){ outc(C_ERR,"no such program: %s\n",nm); return 1; }
+    char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *p2=av[i];*p2&&k<158;p2++) ab[k++]=*p2; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab);
+    int r=user_run_bg(f->data,f->size,nm); if(r==-9){ outc(C_ERR,"another user program is already running\n"); return 1; } if(r){ outc(C_ERR,"cannot start\n"); return 1; } out("started %s in the background\n",nm); return 0; }
 static long katoi(const char *s){ long v=0; while(*s>='0'&&*s<='9') v=v*10+(*s++-'0'); return v; }
 static int c_beep(int ac,char **av){ uint32_t hz=ac>1?(uint32_t)katoi(av[1]):880, ms=ac>2?(uint32_t)katoi(av[2]):200; if(hz<20||hz>20000){ out("frequency must be 20..20000 Hz\n"); return 1; } spk_beep(hz,ms); out("beep %u Hz %u ms (PC speaker; silent if the host has none)\n",hz,ms); return 0; }
 static int c_uptime(int ac,char **av){ (void)ac;(void)av; char b[32]; fmt_up(b,sizeof b); out("up %s (%lu ticks @ %u Hz)\n",b,timer_ticks(),timer_hz()); return 0; }
@@ -194,11 +198,11 @@ static int c_netresolve(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: network 
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
     net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
 static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
-extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[];
+extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[],up_guidemo[],up_guidemo_end[];
 static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
-void shell_install_bin(void){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end}};
+void shell_install_bin(void){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end},{"guidemo",up_guidemo,up_guidemo_end}};
     if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true);
-    for(int i=0;i<6;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
+    for(int i=0;i<7;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
 static const char *resolve_cmd(const char *n,char *buf,int cap){
     if(strchr_(n,'/')) return n; ksnprintf(buf,cap,"/bin/%s",n); if(fs_lookup(buf,0)>0) return buf;
     int pd=fs_lookup("/pkg",0); if(pd>0){ int k[64]; int c=fs_children(pd,k,64); for(int i=0;i<c;i++){ ksnprintf(buf,cap,"/pkg/%s/bin/%s",fs_node(k[i])->name,n); if(fs_lookup(buf,0)>0) return buf; } }
@@ -290,6 +294,7 @@ static const cmd_t cmds[] = {
  {"exit",c_exit,"exit","Close this terminal window"},
  {"echo",c_echo,"echo <text>","Print text"},
  {"uptime",c_uptime,"uptime","Time since boot"},
+ {"gui",c_gui,"gui <program> [args]","Run a ring 3 program in the background (it may open a window)"},
  {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (no sound card driver yet)"},
  {"date",c_date,"date","Show RTC date and time"},
  {"theme",c_theme,"theme dark|light","Switch terminal/desktop theme"},

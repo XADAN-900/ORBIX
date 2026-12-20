@@ -1,10 +1,19 @@
 /* ORBIX userspace: ring 3 ornek programlar. Sistem cagrilari: int 0x80 (1=write 2=exit 3=getpid 4=uptime 5=readfile 6=writefile 7=beep 8=sleep_ms 9=getargs 10=http_get) */
 static long sc(long n,long a,long b,long c){ long r; __asm__ volatile("int $0x80":"=a"(r):"a"(n),"D"(a),"S"(b),"d"(c):"memory"); return r; }
+static long sc5(long n,long a,long b,long c,long d,long e){ register long r10 __asm__("r10")=d; register long r8 __asm__("r8")=e; long r; __asm__ volatile("int $0x80":"=a"(r):"a"(n),"D"(a),"S"(b),"d"(c),"r"(r10),"r"(r8):"memory"); return r; }
 static void puts_(const char *s){ long n=0; while(s[n]) n++; sc(1,1,(long)s,n); }
 static void putnum(long v){ char b[24]; int i=23; b[i]=0; if(!v) b[--i]='0'; while(v){ b[--i]='0'+v%10; v/=10; } puts_(b+i); }
 int main(void){
 #ifdef PROG_HELLO
     puts_("Hello from ring 3! (ORBIX userspace, pid "); putnum(sc(3,0,0,0)); puts_(")\n"); return 0;
+#elif defined(PROG_GUIDEMO)
+    sc(11,(long)"ORBIX GUI demo",360,sizeof(int)*0+220); int x=10,dx=3,keys=0; long last=0; char buf[48];
+    for(;;){ long e=sc(15,0,0,0); if(e<0) return 0; if(e=='q') return 0; if(e) { keys++; last=e; }
+        sc5(12,0,0,360,220,0x101828); sc5(12,x,90,40,40,0xF8DE70); sc5(12,0,0,360,2,0x6C5CE7);
+
+        { long c=0xFFFFFF; sc5(13,12,10,(long)"Ring 3 GUI program (q = quit)",0,c); sc5(13,12,34,(long)"keys pressed:",0,0x9AA4C8); buf[0]=0; int n=keys,i=0; char t[12]; int k=0; if(!n) t[k++]='0'; while(n){ t[k++]='0'+n%10; n/=10; } while(k) buf[i++]=t[--k]; buf[i]=0; sc5(13,120,34,(long)buf,0,0x7DF9FF);
+          if(last){ char l[2]={(char)last,0}; sc5(13,12,56,(long)"last key:",0,0x9AA4C8); sc5(13,90,56,(long)l,0,0x7DF9FF); } }
+        x+=dx; if(x<4||x>316) dx=-dx; sc(14,0,0,0); sc(8,16,0,0); }
 #elif defined(PROG_WGET)
     char url[160]; if(sc(9,(long)url,sizeof url,0)<=0){ puts_("usage: run wget <http://host[:port]/path>\n"); return 1; }
     static char body[8192]; long n=sc(10,(long)url,(long)body,sizeof body-1); if(n<0){ puts_("http error\n"); return 2; }

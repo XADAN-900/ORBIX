@@ -137,6 +137,7 @@ int  fs_remove(int node);
 int  fs_write(int node, const void *d, size_t n, bool append);
 int  fs_root(void);
 void user_set_args(const char *a);
+int app_open(const char *title,int w,int h); void app_rect(int x,int y,int w,int h,uint32_t c); void app_text(int x,int y,uint32_t c,const char *s); long app_event(void); void app_reset(void); int user_run_bg(const uint8_t *elf,size_t n,const char *name);
 void spk_beep(uint32_t hz,uint32_t ms);
 fsnode_t *fs_node(int i);
 int  fs_count(void);
@@ -212,7 +213,7 @@ int orbfs_remove(const char *name); const orbfs_ent_t *orbfs_entry(int i); uint6
 typedef struct win { int x,y,w,h; const char *title; bool open;
     void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int);
     bool min, max; int sx,sy,sw,sh; } win_t;
-enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, W_IMG, NWIN };
+enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, W_IMG, W_APP, NWIN };
 typedef struct { uint32_t bg, panel, title, text, dim, line, accent; } pal_t;
 extern win_t g_win[NWIN];
 extern int g_mx, g_my;

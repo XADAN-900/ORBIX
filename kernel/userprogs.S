@@ -1,5 +1,5 @@
 .section .rodata
-.global up_hello, up_hello_end, up_sysinfo, up_sysinfo_end, up_crash, up_crash_end, up_fileio, up_fileio_end, up_wget, up_wget_end, up_libctest, up_libctest_end
+.global up_hello, up_hello_end, up_sysinfo, up_sysinfo_end, up_crash, up_crash_end, up_fileio, up_fileio_end, up_wget, up_wget_end, up_libctest, up_libctest_end, up_guidemo, up_guidemo_end
 up_hello: .incbin "build/user/hello.elf"
 up_hello_end:
 up_sysinfo: .incbin "build/user/sysinfo.elf"
@@ -12,4 +12,6 @@ up_wget: .incbin "build/user/wget.elf"
 up_wget_end:
 up_libctest: .incbin "build/user/libctest.elf"
 up_libctest_end:
+up_guidemo: .incbin "build/user/guidemo.elf"
+up_guidemo_end:
 .section .note.GNU-stack,"",@progbits

@@ -1,12 +1,15 @@
 #include "orbix.h"
 /* Userspace (ring 3): ELF64 yukleyici + int 0x80 sistem cagrilari. Tek ortak adres alani, ayni anda tek kullanici islemi (calisana kadar bekler).
-   Bellek korumasi: kullanici sayfalari U/S bitiyle isaretlidir, cekirdek sayfalari kullaniciya kapali. Sistem cagrilari: 1 write 2 exit 3 getpid 4 uptime 5 readfile 6 writefile 7 beep 8 sleep_ms 9 getargs 10 http_get. Ag/cizim sistem cagrisi YOK. */
+   Bellek korumasi: kullanici sayfalari U/S bitiyle isaretlidir, cekirdek sayfalari kullaniciya kapali. Pencere: 11 win_open 12 win_rect 13 win_text 14 present 15 win_event. Sistem cagrilari: 1 write 2 exit 3 getpid 4 uptime 5 readfile 6 writefile 7 beep 8 sleep_ms 9 getargs 10 http_get. Ag/cizim sistem cagrisi YOK. */
 #define UBASE 0x400000ull
 #define UEND  0x800000ull
 typedef struct { uint64_t r15,r14,r13,r12,r11,r10,r9,r8,rbp,rdi,rsi,rdx,rcx,rbx,rax,rip,cs,rflags,rsp,ss; } sysregs_t;
 extern long user_enter(uint64_t entry,uint64_t stack,uint64_t *kctx); extern void user_return(uint64_t *kctx,long code);
 bool vmm_map_user(uint64_t va,uint64_t phys,bool w); void vmm_unmap_user(uint64_t va); void pmm_free_page(uint64_t phys);
 static char uargs[160]; void user_set_args(const char *a){ size_t i=0; while(a&&a[i]&&i<sizeof uargs-1){ uargs[i]=a[i]; i++; } uargs[i]=0; }
+static bool active; typedef struct { uint8_t *e; size_t n; char name[16]; } bg_t; static bg_t bgj;
+static void bg_thread(void *a){ (void)a; int code=0; kprintf("[user] gui %s start\n",bgj.name); int r=user_run(bgj.e,bgj.n,&code); kprintf("[user] gui %s exit r=%d code=%d\n",bgj.name,r,code); g_win[W_APP].open=false; }
+int user_run_bg(const uint8_t *elf,size_t n,const char *name){ if(active) return -9; bgj.e=(uint8_t*)elf; bgj.n=n; strncpy(bgj.name,name,15); bgj.name[15]=0; app_reset(); return sched_spawn("gui-app",bg_thread,0)<0?-8:0; }
 static uint64_t kctx; static bool active; static uint64_t upages[1100], uva[1100]; static int nup; static void (*uout)(const char*,size_t);
 void user_set_output(void (*f)(const char*,size_t)){ uout=f; }
 bool user_active(void){ return active; }
@@ -34,6 +37,11 @@ long user_syscall(sysregs_t *r){
     case 10: { /* http_get(url,buf,cap) -> body bytes, <0 error (http:// only) */
         char u[160]; if(ucopystr(u,sizeof u,r->rdi)) return -2; uint64_t b=r->rsi,cap=r->rdx; if(cap>(256<<10)||!in_user(b,cap)) return -2;
         static uint8_t hb[256<<10]; char er[64]; int st=0; kprintf("[user] http_get %s\n",u); __asm__ volatile("sti"); int n=http_get(u,hb,(int)cap,&st,er,sizeof er); if(n<0){ kprintf("[user] http_get failed: %s\n",er); return -7; } memcpy((void*)b,hb,n); kprintf("[user] http_get ok %d bytes status %d\n",n,st); return n; }
+    case 11: { char t[48]; if(ucopystr(t,sizeof t,r->rdi)) return -2; return app_open(t,(int)r->rsi,(int)r->rdx); }
+    case 12: { /* win_rect(x,y,w,h,color): r10=color via rcx slot -> use r10 */ app_rect((int)r->rdi,(int)r->rsi,(int)r->rdx,(int)r->r10,(uint32_t)r->r8); return 0; }
+    case 13: { char t[96]; if(ucopystr(t,sizeof t,r->rdx)) return -2; app_text((int)r->rdi,(int)r->rsi,(uint32_t)r->r8,t); return 0; }
+    case 14: return 0; /* present: pencere her karede arka tampondan okur */
+    case 15: return app_event();
     default: return -38; }
 }
 void user_kill(int vec,uint64_t rip,uint64_t cr2){ kprintf("[user] process killed by exception #%d at rip=%lx addr=%lx\n",vec,rip,cr2); user_return(&kctx,-1000-vec); }

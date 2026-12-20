@@ -67,3 +67,6 @@
 
 ## User libc
 - Ring 3 programs can link a real libc subset: musl (string.h, ctype.h, qsort, bsearch, atoi) + mpaland printf (printf/snprintf) + a small malloc/realloc/free. Built to build/user/libc.a (Makefile.libc). `run /bin/libctest` demonstrates it. No floats, no stdio files, no threads.
+
+## Ring 3 GUI programs
+- New syscalls 11-15: win_open, win_rect, win_text, present, win_event. `gui <program>` runs a user program in a background kernel thread, so the desktop keeps running while it shows its own window (one user program at a time). `gui guidemo` is the sample. Still a single shared address space; true multi-process (separate page tables) is not implemented.

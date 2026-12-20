@@ -2,7 +2,7 @@
 /* ORBIX Desktop: pencere yoneticisi, ust cubuk, dock, kisayollar. Uygulamalar apps.c'de. */
 #define TITLE_H 30
 int g_focus = -1; uint32_t g_fps;
-static int zorder[NWIN] = { W_IMG, W_TASK, W_HELP, W_DISK, W_NET, W_INST, W_HW, W_MON, W_SETS, W_CALC, W_EDIT, W_FILES, W_TERM };
+static int zorder[NWIN] = { W_APP, W_IMG, W_TASK, W_HELP, W_DISK, W_NET, W_INST, W_HW, W_MON, W_SETS, W_CALC, W_EDIT, W_FILES, W_TERM };
 static int drag = -1, dgx, dgy; static uint32_t frames, fps_tick;
 
 static void raise_win(int id){

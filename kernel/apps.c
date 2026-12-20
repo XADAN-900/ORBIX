@@ -293,6 +293,20 @@ static void help_draw(win_t *w){
     for(int i=0;i<16;i++){ gfx_text(x,y,l[i],(i==4)?p.text:p.dim,1); y+=20; }
 }
 static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
+/* ===================== Kullanici programi penceresi (ring 3 GUI sistem cagrilari) ===================== */
+#define APPW 640
+#define APPH 440
+static uint32_t app_px[APPW*APPH]; static int app_w=320, app_h=200; static char app_title[48]; static int app_q[32], app_qh, app_qt; static volatile bool app_used;
+static void app_draw(win_t *w){ int ox=w->x+(w->w-app_w)/2, oy=w->y+TH+(w->h-TH-app_h)/2; uint32_t *fb=gfx_target(); int W=gfx_w(), H=gfx_h();
+    for(int y=0;y<app_h;y++){ int Y=oy+y; if(Y<0||Y>=H) continue; for(int x=0;x<app_w;x++){ int X=ox+x; if(X<0||X>=W) continue; fb[(size_t)Y*W+X]=app_px[y*APPW+x]; } } }
+static void app_key(win_t *w,key_event_t *e){ (void)w; int c=e->key; if(!c) return; int n=(app_qt+1)&31; if(n!=app_qh){ app_q[app_qt]=c; app_qt=n; } }
+void app_reset(void){ app_qh=app_qt=0; }
+int app_open(const char *title,int w,int h){ if(w<64) w=64; if(h<48) h=48; if(w>APPW) w=APPW; if(h>APPH) h=APPH; app_w=w; app_h=h; strncpy(app_title,title,47); app_title[47]=0;
+    for(int i=0;i<APPW*APPH;i++) app_px[i]=0x101828; app_reset(); win_t *g=&g_win[W_APP]; g->title=app_title; g->w=w+20; g->h=h+TH+20; g->x=gfx_w()/2-g->w/2; g->y=gfx_h()/2-g->h/2; app_used=true; wm_open(W_APP); return 0; }
+void app_rect(int x,int y,int w,int h,uint32_t c){ for(int j=y;j<y+h;j++){ if(j<0||j>=app_h) continue; for(int i=x;i<x+w;i++) if(i>=0&&i<app_w) app_px[j*APPW+i]=c; } }
+void app_text(int x,int y,uint32_t c,const char *s){ for(;*s;s++,x+=8){ unsigned ch=(unsigned char)*s&127; for(int r=0;r<16;r++) for(int k=0;k<8;k++){ int al=orbix_font_a[ch][r][k]; if(!al) continue; int px=x+k,py=y+r; if(px<0||px>=app_w||py<0||py>=app_h) continue;
+        uint32_t o=app_px[py*APPW+px]; int a2=al+(al>>7); uint32_t rr=(((c>>16)&255)*a2+((o>>16)&255)*(256-a2))>>8, gg=(((c>>8)&255)*a2+((o>>8)&255)*(256-a2))>>8, bb=((c&255)*a2+(o&255)*(256-a2))>>8; app_px[py*APPW+px]=(rr<<16)|(gg<<8)|bb; } } }
+long app_event(void){ if(!g_win[W_APP].open) return -1; if(app_qh==app_qt) return 0; int c=app_q[app_qh]; app_qh=(app_qh+1)&31; return c; }
 /* ===================== Install ORBIX (durum penceresi) ===================== */
 static int ipage, isel=-1, ires; static bool irun;
 static const char *istep[]={"Welcome","Disk","Confirm","Install","Finish"};
@@ -360,5 +374,6 @@ void apps_place(int W,int H){
     g_win[W_TASK]=(win_t){ W/2-250,150,500,380,"Task Manager",false,task_draw,0,task_click };
     g_win[W_HELP]=(win_t){ W/2-300,100,600,400,"What is ORBIX?",false,help_draw,0,0 };
     g_win[W_IMG]=(win_t){ W/2-300,110,600,460,"Image Viewer",false,img_win_draw,0,0 };
+    g_win[W_APP]=(win_t){ W/2-170,140,340,260,"App",false,app_draw,app_key,0 };
     g_win[W_INST]=(win_t){ W/2-340,H/2-250,680,440,"Install ORBIX",false,inst_draw,0,inst_click };
 }
