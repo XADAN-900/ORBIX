@@ -126,9 +126,18 @@ static int c_meminfo(int ac,char **av){ (void)ac;(void)av;
     out("Kernel heap      : %lu KiB used of %lu KiB\n",heap_used()>>10,heap_size()>>10);
     out("HHDM offset      : %lx\n",g_boot.hhdm);
     outc(C_DIM,"Paging: bootloader page tables (own VMM not implemented yet)\n"); return 0; }
+static void fat_emit(const char *n,bool dir,uint32_t sz){ if(dir) out("%-40s <DIR>\n",n); else out("%-40s %u bytes\n",n,sz); }
+static int c_fat(int ac,char **av){ if(ac<2){ out("usage: fat mount <disk> | fat ls [path] | fat cat <path> | fat copy <path> [name]   (FAT12/16/32, read-only)\n"); return 1; }
+    if(!strcmp(av[1],"mount")){ int d=ac>2?(int)katoi(av[2]):0; int r=fat_mount(d); if(r<0){ outc(C_ERR,"cannot mount disk %d as FAT (error %d)\n",d,r); return 1; } out("Mounted disk %d as FAT%d (read-only)\n",d,r); return 0; }
+    if(fat_mounted_disk()<0){ outc(C_ERR,"no FAT disk mounted (use: fat mount <disk>)\n"); return 1; }
+    if(!strcmp(av[1],"ls")){ int r=fat_ls(ac>2?av[2]:"/",fat_emit); if(r){ outc(C_ERR,"no such directory\n"); return 1; } return 0; }
+    if(!strcmp(av[1],"cat")||!strcmp(av[1],"copy")){ if(ac<3){ outc(C_ERR,"path needed\n"); return 1; } uint8_t *b; uint32_t n; int r=fat_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; files up to 1 MiB)\n",av[2],r); return 1; }
+        if(!strcmp(av[1],"cat")){ for(uint32_t i=0;i<n&&i<4000;i++) out("%c",(b[i]>=32&&b[i]<127)||b[i]=='\n'?b[i]:(b[i]=='\r'?' ':'.')); out("\n"); kfree(b); return 0; }
+        const char *nm=ac>3?av[3]:av[2]; if(ac<=3){ for(const char *p=av[2];*p;p++) if(*p=='/') nm=p+1; } int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,b,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); kfree(b); return 1; } kprintf("[fat] copied %s -> %s (%u bytes)\n",av[2],nm,n); out("Copied %s (%u bytes)\n",nm,n); kfree(b); return 0; }
+    outc(C_ERR,"unknown fat command\n"); return 1; }
 static int c_disklist(int ac,char **av){ (void)ac;(void)av;
-    if(!disk_count()){ outc(C_WARN,"No SATA disks found. "); out("Only AHCI/SATA is supported; NVMe and USB storage are not implemented.\n"); return 1; }
-    out("%-5s %-34s %-10s %s\n","DISK","MODEL","SIZE","BUS"); for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i); out("%-5d %-34s %-6lu MiB SATA/AHCI (read-only)\n",i,d->model,d->sectors>>11); } return 0; }
+    if(!disk_count()){ outc(C_WARN,"No disks found. "); out("Supported: SATA (AHCI) and NVMe; USB storage is not implemented.\n"); return 1; }
+    out("%-5s %-34s %-10s %s\n","DISK","MODEL","SIZE","BUS"); for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i); out("%-5d %-34s %-6lu MiB %s\n",i,d->model,d->sectors>>11,d->port==100?"NVMe":"SATA/AHCI"); } return 0; }
 static int c_diskread(int ac,char **av){ if(ac<4){ outc(C_ERR,"usage: disk read <disk> <lba>\n"); return 1; } bool o1,o2; uint64_t dk=parse_u64(av[2],&o1), lba=parse_u64(av[3],&o2);
     if(!o1||!o2){ outc(C_ERR,"numbers expected\n"); return 1; } static uint8_t b[512]; int r=disk_read((int)dk,lba,1,b);
     if(r){ outc(C_ERR,"read failed (%d)\n",r); return 1; } kprintf("[ahci] read lba=%lu ok: %.16s\n",lba,(char*)b);
@@ -297,6 +306,7 @@ static const cmd_t cmds[] = {
  {"exit",c_exit,"exit","Close this terminal window"},
  {"echo",c_echo,"echo <text>","Print text"},
  {"uptime",c_uptime,"uptime","Time since boot"},
+ {"fat",c_fat,"fat mount|ls|cat|copy","Read FAT12/16/32 disks (read-only)"},
  {"testprogs",c_testprogs,"testprogs","Install developer self-test programs into /bin"},
  {"gui",c_gui,"gui <program> [args]","Run a ring 3 program in the background (it may open a window)"},
  {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (no sound card driver yet)"},
