@@ -201,7 +201,7 @@ static int hover_key(int mx,int my){ int W=gfx_w(),H=gfx_h();
 void desktop_run(void){
     gfx_wallpaper_build(); apps_init(); apps_place(gfx_w(),gfx_h()); g_focus=-1;
     mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke;
-    bool full=true, hover=false; uint64_t lastdraw=0; int last_hk=-1;
+    bool full=true, hover=false; uint64_t lastdraw=0; int last_hk=-1; bool scene_ok=false;
     for(;;){
         net_poll(); usb_poll(); if(inst_poll()) full=true;
         mouse_state_t n; while(mouse_poll(&n)){ bool btn=(n.l!=prev_l); ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); gfx_cursor_move(ms.x,ms.y);
@@ -219,6 +219,17 @@ void desktop_run(void){
         bool anim=dock_animate(); if(anim) hover=true;
         bool tick=(fid!=last);
         bool tickonly=tick&&!full&&!hover&&!dragging&&!anim&&!g_win[W_TERM].open&&!g_win[W_MON].open&&!g_win[W_APP].open&&!g_win[W_NET].open&&!g_win[W_TASK].open&&!g_win[W_INST].open;
+        if(!dragging&&scene_ok){ scene_ok=false; full=true; }
+        if(dragging&&dr_have&&!full){   /* hizli yol: sahne onbellekten geri yukle + yalniz surukledigimiz pencereyi ciz */
+            win_t *dw=&g_win[drag];
+            if(!scene_ok){ int sx0=dr_x0,sy0=dr_y0,sx1=dr_x1,sy1=dr_y1; (void)sx0;(void)sy0;(void)sx1;(void)sy1;
+                gfx_wallpaper_blit(); draw_topbar(); for(int i=0;i<NWIN;i++){ int id=zorder[i]; win_t *w=&g_win[id]; if(!w->open||w->min||id==drag) continue; draw_frame(w,false); if(w->draw) w->draw(w); }
+                draw_dock(); draw_menu(); gfx_scene_save(); scene_ok=true; dr_x0=0; dr_y0=0; dr_x1=gfx_w(); dr_y1=gfx_h(); }   /* ilk karede tum ekran */
+            int rx=dr_x0,ry=dr_y0,rw=dr_x1-dr_x0,rh=dr_y1-dr_y0; gfx_scene_restore(rx,ry,rw,rh);
+            draw_frame(dw,true); if(dw->draw) dw->draw(dw);
+            if(ry+rh>gfx_h()-130) draw_dock(); if(ry<28) draw_topbar();
+            if(rw>=(int)gfx_w()&&rh>=(int)gfx_h()) gfx_flip(); else gfx_flip_rect(rx,ry,rw,rh);
+            dr_have=false; gfx_cursor_move(ms.x,ms.y); frames++; continue; }
         if(full||tick||(hover&&t-lastdraw>=timer_hz()/30+1)||(dragging&&dr_have)){
             if(tick&&!dragging&&!tickonly) full=true;
             last=fid; hover=anim; lastdraw=t;

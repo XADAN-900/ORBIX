@@ -118,7 +118,7 @@ void gfx_logo(int cx,int cy,int size);
 uint32_t gfx_mix(uint32_t a,uint32_t b,int t256);
 void gfx_cursor(int x,int y);
 void gfx_wallpaper_build(void);
-void gfx_wallpaper_blit(void);
+void gfx_wallpaper_blit(void); void gfx_scene_save(void); void gfx_scene_restore(int x,int y,int w,int h);
 extern const uint8_t orbix_font_a[128][16][8];
 extern const uint8_t orbix_font_big[128][32][16];
 void gfx_wallpaper_style(int style);

@@ -83,3 +83,6 @@
 
 ## Real-hardware boot robustness
 - Safe Mode boot entry (`safe` cmdline): skips AHCI/NVMe/USB/network drivers. Boot splash now names the step being started, so a hang shows where. Boot wait no longer depends on the timer interrupt. xHCI BIOS->OS ownership handoff added. Troubleshooting section in INSTALL.md. Not verified on real hardware.
+
+## Window drag speed
+- While dragging a window the rest of the screen is cached once; each frame only restores the changed rectangle and redraws the dragged window (no more full-screen recomposition per mouse move).

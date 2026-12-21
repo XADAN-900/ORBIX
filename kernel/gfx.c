@@ -130,6 +130,11 @@ void gfx_wallpaper_build(void){
     tgt = save;
 }
 void gfx_wallpaper_style(int style){ g_wall=style; gfx_wallpaper_build(); }
+/* Sahne onbellegi: pencere surukleme sirasinda yalnizca degisen bolgeyi geri yukleyip surukledigimiz pencereyi yeniden cizmek icin. */
+static uint32_t *scene;
+void gfx_scene_save(void){ if(!scene) scene=kmalloc((size_t)W*H*4); if(scene) memcpy(scene,bb,(size_t)W*H*4); }
+void gfx_scene_restore(int x,int y,int w,int h){ if(!scene) return; if(x<0){ w+=x; x=0; } if(y<0){ h+=y; y=0; } if(x+w>(int)W) w=(int)W-x; if(y+h>(int)H) h=(int)H-y; if(w<=0||h<=0) return;
+    for(int j=y;j<y+h;j++) memcpy(bb+(size_t)j*W+x,scene+(size_t)j*W+x,(size_t)w*4); }
 void gfx_wallpaper_blit(void){ memcpy(bb,wall,(size_t)W*H*4); }
 
 static const char *cur[19] = {
