@@ -18,6 +18,7 @@ struct limine_memmap_response *g_memmap;
 
 /* ---- acilis ekrani: gercek baslatma adimlarini gosterir ---- */
 static int step_n; static const int STEPS = 10;
+bool g_safe;
 static void splash(const char *msg){
     kprintf("[boot] %s\n", msg);
     int W=gfx_w(),H=gfx_h(); uint32_t *save=gfx_target(); (void)save;
@@ -48,6 +49,7 @@ void kmain(void){
         strncpy(g_boot.cmdline,file_req.response->executable_file->cmdline,sizeof g_boot.cmdline);
     g_boot.mode = MODE_LIVE;
     for(const char *p=g_boot.cmdline;*p;p++) if(!strncmp(p,"mode=recovery",13)) g_boot.mode=MODE_RECOVERY;
+    for(const char *p=g_boot.cmdline;*p;p++) if(!strncmp(p,"safe",4)) g_safe=true;
     kprintf("[boot] bootloader: %s | cmdline: '%s' | mode: %s\n", g_boot.bootloader, g_boot.cmdline, g_boot.mode?"recovery":"live");
     kprintf("[boot] framebuffer %ux%u bpp=%u pitch=%u\n", g_boot.fb_w,g_boot.fb_h,g_boot.fb_bpp,g_boot.fb_pitch);
     if(g_boot.fb_bpp!=32) panic("Desteklenmeyen framebuffer bpp=%u (32 gerekli)", g_boot.fb_bpp);
@@ -59,19 +61,22 @@ void kmain(void){
     splash("Memory manager ready");
     timer_init(100); sched_init();                   splash("System timer (PIT 100 Hz)");
     fs_init();                         splash("RAM filesystem");
-    kbd_init();                        splash("Keyboard driver");
-    mouse_init();                      splash("Pointer driver");
-    pci_init();                        splash("Scanning PCI bus");
-    ahci_init();                       splash("Storage (AHCI)");
-    nvme_init();                       splash("Storage (NVMe)");
-    usb_init();                        splash("USB (xHCI)");
-    shell_install_bin(); orbfs_restore_home();
-    net_init();                        splash("Network (e1000)");
+    /* Ekranda gorunen metin = su an BASLATILAN adim. Gercek bilgisayarda takilirsa son yazan adim sorunlu olandir. */
+    splash("Starting keyboard driver...");        kbd_init();
+    splash("Starting pointer driver...");         mouse_init();
+    splash("Scanning PCI bus...");                pci_init();
+    if(!g_safe){
+    splash("Starting storage driver (AHCI)...");  ahci_init();
+    splash("Starting storage driver (NVMe)...");  nvme_init();
+    splash("Starting USB driver (xHCI)...");      usb_init();
+    }
+    splash("Preparing system files...");          shell_install_bin(); if(!g_safe) orbfs_restore_home();
+    if(!g_safe){ splash("Starting network driver...");      net_init(); }
     sti();                             kprintf("[cpu] kesmeler etkin\n");
     splash("Interrupts enabled");
     char cpu[64]; cpu_brand(cpu); kprintf("[cpu] %s\n", cpu);
     splash(g_boot.mode==MODE_RECOVERY ? "Starting Recovery Mode" : "Starting ORBIX Desktop");
-    uint64_t t0=timer_ticks(); while(timer_ticks()-t0<60) hlt();
+    { uint64_t t0=timer_ticks(); for(long spin=0; timer_ticks()-t0<60 && spin<300000000L; spin++) __asm__ volatile("pause"); }   /* zamanlayici calismasa bile takilma */
     kprintf("[orbix] ORBIX READY (%s)\n", g_boot.mode?"recovery":"live");
     if(g_boot.mode==MODE_RECOVERY) desktop_recovery(); else desktop_run();
 }

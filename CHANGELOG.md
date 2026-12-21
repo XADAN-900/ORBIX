@@ -80,3 +80,6 @@
 
 ## USB (xHCI)
 - xHCI driver (kernel/usb.c): HID boot keyboard and boot mouse on root ports, polling, 32-byte contexts. USB hubs, mass storage, 64-byte-context controllers, EHCI/UHCI/OHCI are not supported. Tested with QEMU qemu-xhci (tools/usb_test.py), not on real hardware.
+
+## Real-hardware boot robustness
+- Safe Mode boot entry (`safe` cmdline): skips AHCI/NVMe/USB/network drivers. Boot splash now names the step being started, so a hang shows where. Boot wait no longer depends on the timer interrupt. xHCI BIOS->OS ownership handoff added. Troubleshooting section in INSTALL.md. Not verified on real hardware.

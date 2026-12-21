@@ -18,7 +18,7 @@ static int put_file(const char *n,const void *d,size_t sz,uint32_t *cl_out){
     uint32_t secs=(sz+511)/512; uint32_t cl=alloc(secs?secs:1); *cl_out=cl; static uint8_t tmp[128*512]; uint32_t lba=clba(cl);
     for(uint32_t s=0;s<secs;s+=128){ uint32_t c=secs-s>128?128:secs-s; memset(tmp,0,c*512); size_t off=(size_t)s*512; size_t t=sz-off>c*512?c*512:sz-off; memcpy(tmp,(const uint8_t*)d+off,t); if(wr(lba+s,tmp,c)) return -1; }
     (void)n; return 0; }
-static const char CONF[]="timeout: 3\ninterface_branding: ORBIX  -  Built from the ground up\nwallpaper_style: centered\nverbose: no\n\n/ORBIX (installed on disk)\n    protocol: limine\n    path: boot():/boot/kernel.elf\n    cmdline: mode=live installed=1\n    resolution: 1920x1080\n";
+static const char CONF[]="timeout: 3\ninterface_branding: ORBIX  -  Built from the ground up\nwallpaper_style: centered\nverbose: no\n\n/ORBIX (installed on disk)\n    protocol: limine\n    path: boot():/boot/kernel.elf\n    cmdline: mode=live installed=1\n    resolution: 1920x1080\n\n/ORBIX Safe Mode (no disk, USB or network drivers)\n    protocol: limine\n    path: boot():/boot/kernel.elf\n    cmdline: mode=live installed=1 safe\n    resolution: 1920x1080\n";
 int install_to_disk(int d){
     const disk_t *k=disk_get(d); if(!k) return -1; if(k->sectors<40u*2048u) return -2; D=d;
     size_t ksz=0,esz=0; const void *kern=boot_kernel_image(&ksz), *efi=boot_efi_image(&esz); if(!kern||!ksz) return -3; if(!efi||!esz) return -4;

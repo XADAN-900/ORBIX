@@ -65,6 +65,8 @@ void usb_init(void){
     pci_write32(d->bus,d->dev,d->fn,4,pci_read32(d->bus,d->dev,d->fn,4)|6);
     uint64_t bar=(pci_read32(d->bus,d->dev,d->fn,0x10)&~0xFULL)|((uint64_t)pci_read32(d->bus,d->dev,d->fn,0x14)<<32); if(!vmm_map_mmio(bar,0x10000)){ kprintf("[usb] MMIO map failed\n"); return; }
     cap=(volatile uint8_t*)(g_boot.hhdm+bar); op=cap+(cap[0]); rt=cap+(R32(cap,0x18)&~0x1F); db=cap+(R32(cap,0x14)&~3);
+    { uint32_t hccp=R32(cap,0x10); uint32_t xo=(hccp>>16)<<2; /* BIOS->OS sahiplik devri (USB Legacy Support, ID 1) */
+      for(int g=0;xo&&g<32;g++){ uint32_t v=R32(cap,xo); if((v&255)==1){ W32(cap,xo,v|(1u<<24)); for(long i=0;i<2000000&&(R32(cap,xo)&(1u<<16));i++); W32(cap,xo+4,0); break; } uint32_t nx=(v>>8)&255; if(!nx) break; xo+=nx<<2; } }
     uint32_t hcs1=R32(cap,4), hcs2=R32(cap,8), hcc=R32(cap,0x10); maxslots=hcs1&255; maxports=hcs1>>24; if(hcc&4){ kprintf("[usb] 64-byte contexts not supported\n"); return; }
     W32(op,0,R32(op,0)&~1u); for(long i=0;i<3000000&&!(R32(op,4)&1);i++); W32(op,0,2); for(long i=0;i<3000000&&(R32(op,0)&2);i++); for(long i=0;i<3000000&&(R32(op,4)&(1<<11));i++);
     if(maxslots>16) maxslots=16; W32(op,0x38,maxslots); dcbaa=al(4096); cmdr.trb=al(4096); evr=al(4096*4); uint64_t *erst=al(4096); if(!dcbaa||!cmdr.trb||!evr||!erst) return;
