@@ -112,7 +112,11 @@ static void editor_draw(win_t *w){
 }
 static void editor_key(win_t *w,key_event_t *e){
     int k=e->key;
-    if(e->ctrl){ if(k=='s') e_save(); return; }
+    if(e->ctrl){ if(k=='s') e_save();
+        else if(k=='c'||k=='x'){ int l,c; e_pos(&l,&c); int s=e_linestart(l),t=s; while(t<elen&&ebuf[t]!='\n') t++; int n=t-s; if(t<elen) n++; clip_set(ebuf+s,n);
+            if(k=='x'){ memmove(ebuf+s,ebuf+s+n,elen-s-n+1); elen-=n; epos=s; emod=true; } }
+        else if(k=='v'){ for(int i=0;i<g_cliplen&&elen<EMAX-1;i++){ char ch=g_clip[i]; memmove(ebuf+epos+1,ebuf+epos,elen-epos+1); ebuf[epos++]=ch; elen++; emod=true; } }
+        return; }
     if(k==KEY_LEFT){ if(epos>0) epos--; } else if(k==KEY_RIGHT){ if(epos<elen) epos++; }
     else if(k==KEY_HOME){ while(epos>0&&ebuf[epos-1]!='\n') epos--; } else if(k==KEY_END){ while(epos<elen&&ebuf[epos]!='\n') epos++; }
     else if(k==KEY_UP||k==KEY_DOWN){ int l,c; e_pos(&l,&c); int tl=k==KEY_UP?l-1:l+1; if(tl<0) return; int s=e_linestart(tl); if(tl>0&&s>=elen&&(elen==0||ebuf[elen-1]!='\n')&&k==KEY_DOWN) return;

@@ -36,6 +36,8 @@ static const char sc_lo[128] = {0,27,'1','2','3','4','5','6','7','8','9','0','-'
 static const char sc_hi[128] = {0,27,'!','@','#','$','%','^','&','*','(',')','_','+','\b','\t',
  'Q','W','E','R','T','Y','U','I','O','P','{','}','\n',0,'A','S','D','F','G','H','J','K','L',':','"','~',
  0,'|','Z','X','C','V','B','N','M','<','>','?',0,'*',0,' '};
+char g_clip[2048]; int g_cliplen;
+void clip_set(const char *s,int n){ if(n>2047) n=2047; memcpy(g_clip,s,n); g_clip[n]=0; g_cliplen=n; }
 static void kq_push(int key){
     int n=(kt+1)%KQ; if(n==kh) return;
     kq[kt]=(key_event_t){ key,k_ctrl,k_alt,k_shift }; kt=n;

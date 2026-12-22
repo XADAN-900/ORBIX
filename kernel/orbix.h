@@ -93,6 +93,7 @@ void system_shutdown(void) __attribute__((noreturn));
 enum { KEY_NONE=0, KEY_UP=0x100, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_END,
        KEY_DEL, KEY_PGUP, KEY_PGDN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_SUPER };
 typedef struct { int key; bool ctrl, alt, shift; } key_event_t;
+extern char g_clip[2048]; extern int g_cliplen; void clip_set(const char *s,int n);
 bool kbd_poll(key_event_t *e); void kbd_inject(int key,bool ctrl,bool alt,bool shift); void mouse_inject(int dx,int dy,int btn,int wheel); extern bool g_safe; void usb_init(void); void usb_poll(void);
 typedef struct { int x, y; bool l, r, m; int wheel; bool moved, changed; } mouse_state_t;
 bool mouse_poll(mouse_state_t *m);

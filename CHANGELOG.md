@@ -89,3 +89,6 @@
 
 ## FAT (read-only)
 - FAT12/16/32 reader (kernel/fat.c) with long file names, MBR or bare-disk volumes: `fat mount <disk>`, `fat ls [path]`, `fat cat <path>`, `fat copy <path> [name]` (copies into the ORBIX file system, files up to 1 MiB). No write support. Tested on mtools-formatted FAT16/FAT32 images (tools/fat_test.py). USB storage is still not implemented, so USB sticks cannot be read yet.
+
+## Clipboard
+- Shared clipboard (2 KiB): Editor Ctrl+C/Ctrl+X (current line) and Ctrl+V; Terminal Ctrl+Y (copy input line) and Ctrl+V; `clip [set text]` command. No mouse text selection yet.

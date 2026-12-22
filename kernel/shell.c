@@ -53,6 +53,8 @@ static int c_gui(int ac,char **av){ if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"
     char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *p2=av[i];*p2&&k<158;p2++) ab[k++]=*p2; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab);
     int r=user_run_bg(f->data,f->size,nm); if(r==-9){ outc(C_ERR,"another user program is already running\n"); return 1; } if(r){ outc(C_ERR,"cannot start\n"); return 1; } out("started %s in the background\n",nm); return 0; }
 static long katoi(const char *s){ long v=0; while(*s>='0'&&*s<='9') v=v*10+(*s++-'0'); return v; }
+static int c_clip(int ac,char **av){ if(ac>=2&&!strcmp(av[1],"set")){ char b[256]; int n=0; for(int i=2;i<ac;i++){ if(i>2&&n<255) b[n++]=' '; for(const char *p=av[i];*p&&n<255;p++) b[n++]=*p; } clip_set(b,n); }
+    if(!g_cliplen) out("(clipboard empty)\n"); else out("%s\n",g_clip); return 0; }
 static int c_beep(int ac,char **av){ uint32_t hz=ac>1?(uint32_t)katoi(av[1]):880, ms=ac>2?(uint32_t)katoi(av[2]):200; if(hz<20||hz>20000){ out("frequency must be 20..20000 Hz\n"); return 1; } spk_beep(hz,ms); out("beep %u Hz %u ms (PC speaker; silent if the host has none)\n",hz,ms); return 0; }
 static int c_uptime(int ac,char **av){ (void)ac;(void)av; char b[32]; fmt_up(b,sizeof b); out("up %s (%lu ticks @ %u Hz)\n",b,timer_ticks(),timer_hz()); return 0; }
 static int c_date(int ac,char **av){ (void)ac;(void)av; int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s);
@@ -309,6 +311,7 @@ static const cmd_t cmds[] = {
  {"fat",c_fat,"fat mount|ls|cat|copy","Read FAT12/16/32 disks (read-only)"},
  {"testprogs",c_testprogs,"testprogs","Install developer self-test programs into /bin"},
  {"gui",c_gui,"gui <program> [args]","Run a ring 3 program in the background (it may open a window)"},
+ {"clip",c_clip,"clip [set text]","Show or set the clipboard (Ctrl+C/X/V in editor, Ctrl+Y/V in terminal)"},
  {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (no sound card driver yet)"},
  {"date",c_date,"date","Show RTC date and time"},
  {"theme",c_theme,"theme dark|light","Switch terminal/desktop theme"},
@@ -499,6 +502,8 @@ void shell_key(term_t *t,key_event_t *e){
         if(k=='l'){ term_clear(T); sx=0; sy=0; int x,y; term_get_cursor(T,&x,&y,&sc_seen); prompt(); redraw(); }
         else if(k=='c'){ term_puts(T,"^C\n"); len=pos=0; line[0]=0; prompt(); }
         else if(k=='u'){ len=pos=0; line[0]=0; redraw(); }
+        else if(k=='y'){ clip_set(line,len); }
+        else if(k=='v'){ for(int i=0;i<g_cliplen&&len<250;i++){ char ch=g_clip[i]; if(ch<32||ch>126) continue; memmove(line+pos+1,line+pos,len-pos+1); line[pos++]=ch; len++; } redraw(); }
         else if(k=='a'){ pos=0; redraw(); } else if(k=='e'){ pos=len; redraw(); }
         return; }
     if(k=='\n'){
