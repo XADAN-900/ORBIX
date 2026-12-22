@@ -128,6 +128,7 @@ extern int g_wall;
 
 /* ---- ramfs ---- */
 #define FS_NAME 32
+#define FS_MAXFILE (8u<<20)
 typedef struct fsnode {
     char name[FS_NAME]; bool dir, used; int parent;
     uint8_t *data; size_t size, cap; uint64_t mtime;
@@ -140,9 +141,9 @@ int  fs_write(int node, const void *d, size_t n, bool append);
 int  fs_root(void);
 static inline uint64_t irq_save(void){ uint64_t f; __asm__ volatile("pushfq; pop %0; cli":"=r"(f)::"memory"); return f; }
 static inline void irq_restore(uint64_t f){ if(f&0x200) __asm__ volatile("sti"::: "memory"); }
-void arch_set_rsp0(uint64_t v); void sched_set_space(uint64_t cr3,uint64_t rsp0,void *proc); void *sched_proc(void); int sched_self(void);
+void arch_set_rsp0(uint64_t v); void arch_wrmsr(uint32_t m,uint64_t v); void arch_user_features(void); void sched_set_fsbase(uint64_t v); void sched_set_space(uint64_t cr3,uint64_t rsp0,void *proc); void *sched_proc(void); int sched_self(void);
 uint64_t vmm_new_space(void); bool vmm_map_user(uint64_t space,uint64_t va,uint64_t phys,bool w); void vmm_free_space(uint64_t space);
-void user_proc_free(void *p); int user_count(void); void http_unlock(int tid);
+void user_proc_free(void *p); int user_count(void); int users_current(void); const char *users_name(int uid); int users_list(int i,const char **name,int *uid,bool *pw); bool users_exists(const char *n); bool users_has_pw(const char *n); bool users_check(const char *n,const char *pw); int users_add(const char *n); int users_del(const char *n); int users_set_pw(const char *n,const char *pw); void users_switch(const char *n); bool users_can_write(int node); int user_proc_uid(void); void user_set_cwd(int c); void user_set_name(const char *nm); int fs_children(int dir,int *out,int max); void http_unlock(int tid);
 void pmm_free_page(uint64_t phys);
 void user_set_args(const char *a);
 int app_open(const char *title,int w,int h); void app_rect(int x,int y,int w,int h,uint32_t c); void app_text(int x,int y,uint32_t c,const char *s); long app_event(void); void app_reset(void); int user_run_bg(const uint8_t *elf,size_t n,const char *name);
@@ -200,6 +201,7 @@ extern volatile uint64_t g_sched_switches;
 
 /* ---- disk (AHCI/SATA, salt-okunur) ---- */
 typedef struct { char model[41]; uint64_t sectors; int port; } disk_t;
+int ntfs_mount(int disk); int ntfs_mounted(void); int ntfs_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)); int ntfs_read(const char *path,uint8_t **buf,uint32_t *size);
 int ext4_mount(int disk); int ext4_mounted(void); int ext4_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)); int ext4_read(const char *path,uint8_t **buf,uint32_t *size);
 int fat_mount(int disk); int fat_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)); int fat_read(const char *path,uint8_t **buf,uint32_t *size); int fat_mounted_disk(void); int fat_write(const char *path,const void *data,uint32_t n); int fat_mkdir(const char *path); int fat_rm(const char *path);
 void disk_add_usb(const char *m,uint64_t sec); int usb_disk_rw(uint64_t lba,uint32_t cnt,void *buf,bool wr);

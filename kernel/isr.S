@@ -207,3 +207,51 @@ isr_table:
     .quad isr\n
 .endr
 .section .note.GNU-stack,"",@progbits
+
+/* Linux x86-64 'syscall' komutu: rcx=rip, r11=rflags; yigini kendimiz degistiririz (tek CPU). sysregs_t duzeni kurulur, iretq ile donulur. */
+.section .text
+.global syscall_entry
+syscall_entry:
+    mov %rsp, sc_user_rsp(%rip)
+    mov sc_kernel_rsp(%rip), %rsp
+    pushq $0x1B
+    pushq sc_user_rsp(%rip)
+    push %r11
+    pushq $0x23
+    push %rcx
+    push %rax
+    push %rbx
+    push %rcx
+    push %rdx
+    push %rsi
+    push %rdi
+    push %rbp
+    push %r8
+    push %r9
+    push %r10
+    push %r11
+    push %r12
+    push %r13
+    push %r14
+    push %r15
+    mov %rsp, %rdi
+    cld
+    call linux_syscall
+    mov %rax, 112(%rsp)
+    pop %r15
+    pop %r14
+    pop %r13
+    pop %r12
+    pop %r11
+    pop %r10
+    pop %r9
+    pop %r8
+    pop %rbp
+    pop %rdi
+    pop %rsi
+    pop %rdx
+    pop %rcx
+    pop %rbx
+    pop %rax
+    iretq
+.section .note.GNU-stack,"",@progbits

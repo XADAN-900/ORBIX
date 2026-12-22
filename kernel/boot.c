@@ -72,6 +72,7 @@ void kmain(void){
     splash("Starting USB driver (xHCI)...");      usb_init();
     }
     splash("Reading ACPI tables..."); acpi_init(rsdp_req.response?(uint64_t)rsdp_req.response->address:0);
+    arch_user_features();
     splash("Preparing system files...");          shell_install_bin(); if(!g_safe) orbfs_restore_home();
     if(!g_safe){ splash("Starting network driver...");      net_init(); splash("Starting audio driver (HDA)..."); hda_init(); }
     sti();                             kprintf("[cpu] kesmeler etkin\n");

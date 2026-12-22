@@ -1,4 +1,10 @@
 # Changelog
+## Linux uyumlulugu, kullanicilar, NTFS
+- Statik Linux x86-64 programlari calisir (`run <dosya>`): temel dosya/bellek/zaman cagrilari, SSE; busybox ile denendi. YOK: dinamik baglanti, fork/exec (busybox sh calismaz), thread, sinyal, soket, klavyeden girdi.
+- Kullanici hesaplari: `useradd`, `userdel`, `passwd`, `su`, `whoami`, `users`. Root disindakiler yalnizca kendi /home dizinine ve /tmp'ye yazar. Okuma kisitlamasi yok. Parolalar tuzlu, tekrarli SHA-256.
+- NTFS salt-okunur: `ntfs mount|ls|cat|copy`.
+- Dosya siniri 1 MiB -> 8 MiB.
+
 ## 0.0.1 (userspace + kalıcı /home)
 - feat: ring 3, ELF yükleyici, int 0x80, run; çökme izolasyonu
 - feat: /home otomatik geri yükleme + sync; persist_test.py

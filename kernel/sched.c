@@ -4,12 +4,14 @@
 enum { TS_FREE, TS_READY, TS_RUN, TS_DEAD };
 #define MAXT 16
 #define STK (64*1024)
-typedef struct { int state; uint64_t rsp; uint8_t *stack; char name[16]; uint64_t ticks; uint64_t counter; void (*fn)(void*); void *arg; uint64_t cr3,rsp0; void *proc; } th_t;
-static th_t T[MAXT]; static int cur=0; static bool on=false;
+typedef struct { int state; uint64_t rsp; uint8_t *stack; char name[16]; uint64_t ticks; uint64_t counter; void (*fn)(void*); void *arg; uint64_t cr3,rsp0; void *proc; uint64_t fsbase; uint8_t fx[512] __attribute__((aligned(16))); } th_t;
+static th_t T[MAXT] __attribute__((aligned(16))); static int cur=0; static bool on=false;
 volatile uint64_t g_sched_switches;
 static uint64_t kcr3;
-static void load_space(const th_t *t){ uint64_t c=t->cr3?t->cr3:kcr3,o; __asm__ volatile("mov %%cr3,%0":"=r"(o)); if(c!=o) __asm__ volatile("mov %0,%%cr3"::"r"(c):"memory"); arch_set_rsp0(t->rsp0); }
-void sched_set_space(uint64_t cr3,uint64_t rsp0,void *proc){ uint64_t fl=irq_save(); T[cur].cr3=cr3; T[cur].rsp0=rsp0; T[cur].proc=proc; load_space(&T[cur]); irq_restore(fl); }
+static void load_space(const th_t *t){ uint64_t c=t->cr3?t->cr3:kcr3,o; __asm__ volatile("mov %%cr3,%0":"=r"(o)); if(c!=o) __asm__ volatile("mov %0,%%cr3"::"r"(c):"memory"); arch_set_rsp0(t->rsp0); arch_wrmsr(0xC0000100,t->fsbase); }
+static void fx_fresh(th_t *t){ memset(t->fx,0,512); t->fx[0]=0x7F; t->fx[1]=0x03; t->fx[24]=0x80; t->fx[25]=0x1F; t->fsbase=0; }
+void sched_set_fsbase(uint64_t v){ T[cur].fsbase=v; arch_wrmsr(0xC0000100,v); }
+void sched_set_space(uint64_t cr3,uint64_t rsp0,void *proc){ uint64_t fl=irq_save(); T[cur].cr3=cr3; T[cur].rsp0=rsp0; T[cur].proc=proc; fx_fresh(&T[cur]); __asm__ volatile("fxrstor (%0)"::"r"(T[cur].fx)); load_space(&T[cur]); irq_restore(fl); }
 void *sched_proc(void){ return T[cur].proc; }
 int sched_self(void){ return cur; }
 extern void switch_to(uint64_t *old,uint64_t nw); extern void thread_start(void);
@@ -24,7 +26,7 @@ int sched_spawn(const char *name,void (*fn)(void*),void *arg){
     *--sp=(uint64_t)thread_start; *--sp=0; *--sp=0; *--sp=(uint64_t)fn; *--sp=(uint64_t)arg; *--sp=0; *--sp=0; /* rbx rbp r12 r13 r14 r15 */
     /* sira: pop r15,r14,r13,r12,rbp,rbx -> r15=0 r14=0 r13=arg r12=fn rbp=0 rbx=0 */
     __asm__ volatile("cli");
-    T[id]=(th_t){ .state=TS_READY, .rsp=(uint64_t)sp, .stack=st, .fn=fn, .arg=arg }; strncpy(T[id].name,name,15);
+    T[id]=(th_t){ .state=TS_READY, .rsp=(uint64_t)sp, .stack=st, .fn=fn, .arg=arg }; fx_fresh(&T[id]); strncpy(T[id].name,name,15);
     __asm__ volatile("sti"); return id;
 }
 void sched_tick(void){
@@ -33,7 +35,7 @@ void sched_tick(void){
     if(n==cur) return;
     if(T[cur].state==TS_RUN) T[cur].state=TS_READY;
     int old=cur; cur=n; T[n].state=TS_RUN; g_sched_switches++;
-    load_space(&T[n]); switch_to(&T[old].rsp,T[n].rsp);
+    load_space(&T[n]); __asm__ volatile("fxsave (%0)"::"r"(T[old].fx):"memory"); __asm__ volatile("fxrstor (%0)"::"r"(T[n].fx)); switch_to(&T[old].rsp,T[n].rsp);
 }
 void sched_exit(void){ __asm__ volatile("cli"); T[cur].state=TS_DEAD; __asm__ volatile("sti"); }
 int sched_kill(int pid){ if(pid<=0||pid>=MAXT) return -1; __asm__ volatile("cli"); int r=-1;

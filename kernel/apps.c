@@ -293,7 +293,7 @@ static void help_draw(win_t *w){
      "",
      "Works today: desktop, files, editor, SATA/NVMe/USB disks, FAT,",
      "e1000 network (DHCP, DNS, https), HDA audio, UEFI install.",
-     "Not yet: SMP, user accounts, Wi-Fi, Bluetooth, Linux apps." };
+     "Not yet: SMP, Wi-Fi, Bluetooth, GPU drivers, dynamic Linux apps." };
     for(int i=0;i<16;i++){ gfx_text(x,y,l[i],(i==4)?p.text:p.dim,1); y+=20; }
 }
 static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }

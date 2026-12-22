@@ -40,6 +40,7 @@ int fs_create(const char *path,int cwd,bool dir){
     int nl=strlen(name); if(name[nl-1]=='/') nl--;
     if(nl<=0 || nl>=FS_NAME) return -1;
     if(find_child(parent,name,nl)>=0) return -3;
+    if(!users_can_write(parent)) return -5;
     for(int i=1;i<MAXN;i++) if(!nodes[i].used){
         memset(&nodes[i],0,sizeof nodes[i]); nodes[i].used=true; nodes[i].dir=dir; nodes[i].parent=parent;
         memcpy(nodes[i].name,name,nl); nodes[i].mtime=timer_ticks(); return i; }
@@ -47,13 +48,15 @@ int fs_create(const char *path,int cwd,bool dir){
 }
 int fs_remove(int n){
     if(n<=0||!nodes[n].used) return -1;
+    if(!users_can_write(n)) return -3;
     if(nodes[n].dir) for(int i=1;i<MAXN;i++) if(nodes[i].used && nodes[i].parent==n) return -2;   /* bos degil */
     kfree(nodes[n].data); memset(&nodes[n],0,sizeof nodes[n]); return 0;
 }
 int fs_write(int n,const void *d,size_t len,bool append){
     fsnode_t *f=fs_node(n); if(!f||f->dir) return -1;
+    if(!users_can_write(n)) return -4;
     size_t start = append ? f->size : 0, need = start+len;
-    if(need > (1u<<20)) return -2;                          /* dosya basina 1 MiB sinir */
+    if(need > FS_MAXFILE) return -2;
     if(need+1 > f->cap){ size_t nc = (need+1+255)&~255ull; uint8_t *nd = krealloc(f->data,nc); if(!nd) return -3; f->data=nd; f->cap=nc; }
     memcpy(f->data+start,d,len); f->size=need; f->data[need]=0; f->mtime=timer_ticks(); return 0;
 }

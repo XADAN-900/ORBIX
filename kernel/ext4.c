@@ -36,7 +36,7 @@ typedef struct { void (*emit)(const char*,bool,uint32_t); } ls_t;
 static int ls_cb(uint32_t i,uint8_t t,const char *n,void *u){ if(!strcmp(n,".")||!strcmp(n,"..")) return 0; uint8_t in[128]; uint32_t sz=0; bool dir=t==2; if(!rd_inode(i,in)){ sz=R32(in+4); dir=(R16(in)&0xF000)==0x4000; } ((ls_t*)u)->emit(n,dir,sz); return 0; }
 int ext4_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)){ if(edisk<0) return -1; uint32_t i=resolve(path); if(!i) return -2; ls_t l={emit}; return walk(i,ls_cb,&l)<0?-2:0; }
 /* en cok 1 MiB; tampon kmalloc (cagiran birakir). Sembolik baglanti izlenmez. */
-int ext4_read(const char *path,uint8_t **buf,uint32_t *size){ if(edisk<0) return -1; uint32_t i=resolve(path); uint8_t in[128]; if(!i||rd_inode(i,in)||(R16(in)&0xF000)!=0x8000) return -2; uint32_t sz=R32(in+4); if(R32(in+108)||sz>(1u<<20)) return -3;
+int ext4_read(const char *path,uint8_t **buf,uint32_t *size){ if(edisk<0) return -1; uint32_t i=resolve(path); uint8_t in[128]; if(!i||rd_inode(i,in)||(R16(in)&0xF000)!=0x8000) return -2; uint32_t sz=R32(in+4); if(R32(in+108)||sz>FS_MAXFILE) return -3;
     uint8_t *m=kmalloc(sz?sz:1), *blk=kmalloc(bs); if(!m||!blk){ if(m) kfree(m); if(blk) kfree(blk); return -4; }
     for(uint32_t o=0;o<sz;o+=bs){ int64_t p=bmap(in,o/bs); uint32_t c=sz-o<bs?sz-o:bs; if(p<0||(p&&rdblk(p,blk))){ kfree(m); kfree(blk); return -5; } if(p) memcpy(m+o,blk,c); else memset(m+o,0,c); }
     kfree(blk); *buf=m; *size=sz; return 0; }

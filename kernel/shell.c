@@ -52,7 +52,7 @@ static void user_write(const char *p,size_t n);
 static int c_gui(int ac,char **av){ if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"gui programs need the desktop (not available in Recovery)\n"); return 1; } if(ac<2){ out("usage: gui <program>\n"); return 1; } const char *nm=av[1]; char pa[64]; const char *q=nm; if(*nm!='/'){ ksnprintf(pa,sizeof pa,"/bin/%s",nm); q=pa; }
     int n=fs_lookup(q,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ ksnprintf(pa,sizeof pa,"/pkg/%s/bin/%s",nm,nm); n=fs_lookup(pa,cwd); f=fs_node(n); } if(!f||f->dir){ outc(C_ERR,"no such program: %s\n",nm); return 1; }
     char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *p2=av[i];*p2&&k<158;p2++) ab[k++]=*p2; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab);
-    user_set_output(user_write); int r=user_run_bg(f->data,f->size,nm); if(r==-9){ outc(C_ERR,"too many user programs running (max 8)\n"); return 1; } if(r<0){ outc(C_ERR,"cannot start\n"); return 1; } out("started %s in the background (pid %d)\n",nm,r); return 0; }
+    user_set_output(user_write); user_set_cwd(cwd); int r=user_run_bg(f->data,f->size,nm); if(r==-9){ outc(C_ERR,"too many user programs running (max 8)\n"); return 1; } if(r<0){ outc(C_ERR,"cannot start\n"); return 1; } out("started %s in the background (pid %d)\n",nm,r); return 0; }
 static int c_browse(int ac,char **av){ if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"the web browser needs the desktop (not available in Recovery)\n"); return 1; } browser_open(ac>1?av[1]:0); return 0; }
 static int c_bg(int ac,char **av){ if(ac<2){ out("usage: bg <program> [args]   (runs alongside other programs, own memory)\n"); return 1; } return c_gui(ac,av); }
 static long katoi(const char *s){ long v=0; while(*s>='0'&&*s<='9') v=v*10+(*s++-'0'); return v; }
@@ -154,7 +154,7 @@ static int c_fat(int ac,char **av){ if(ac<2){ out("usage: fat mount <disk> | fat
     if(!strcmp(av[1],"mount")){ int d=ac>2?(int)katoi(av[2]):0; int r=fat_mount(d); if(r<0){ outc(C_ERR,"cannot mount disk %d as FAT (error %d)\n",d,r); return 1; } out("Mounted disk %d (%s)\n",d,r==4?"exFAT":r==3?"FAT32":r==2?"FAT16":"FAT12"); return 0; }
     if(fat_mounted_disk()<0){ outc(C_ERR,"no FAT disk mounted (use: fat mount <disk>)\n"); return 1; }
     if(!strcmp(av[1],"ls")){ int r=fat_ls(ac>2?av[2]:"/",fat_emit); if(r){ outc(C_ERR,"no such directory\n"); return 1; } return 0; }
-    if(!strcmp(av[1],"cat")||!strcmp(av[1],"copy")){ if(ac<3){ outc(C_ERR,"path needed\n"); return 1; } uint8_t *b; uint32_t n; int r=fat_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; files up to 1 MiB)\n",av[2],r); return 1; }
+    if(!strcmp(av[1],"cat")||!strcmp(av[1],"copy")){ if(ac<3){ outc(C_ERR,"path needed\n"); return 1; } uint8_t *b; uint32_t n; int r=fat_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; files up to 8 MiB)\n",av[2],r); return 1; }
         if(!strcmp(av[1],"cat")){ for(uint32_t i=0;i<n&&i<4000;i++) out("%c",(b[i]>=32&&b[i]<127)||b[i]=='\n'?b[i]:(b[i]=='\r'?' ':'.')); out("\n"); kfree(b); return 0; }
         const char *nm=ac>3?av[3]:av[2]; if(ac<=3){ for(const char *p=av[2];*p;p++) if(*p=='/') nm=p+1; } int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,b,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); kfree(b); return 1; } kprintf("[fat] copied %s -> %s (%u bytes)\n",av[2],nm,n); out("Copied %s (%u bytes)\n",nm,n); kfree(b); return 0; }
     if(!strcmp(av[1],"put")){ if(ac<4){ outc(C_ERR,"usage: fat put <local file> <fat path>\n"); return 1; } int nd=fs_lookup(av[2],cwd); fsnode_t *fn=nd>=0?fs_node(nd):0; if(!fn||fn->dir){ outc(C_ERR,"no such file: %s\n",av[2]); return 1; }
@@ -166,11 +166,20 @@ static int c_ext4(int ac,char **av){ if(ac<2){ out("usage: ext4 mount <disk> | e
     if(!strcmp(av[1],"mount")){ int d=ac>2?(int)katoi(av[2]):0; int r=ext4_mount(d); if(r){ outc(C_ERR,"cannot mount disk %d as ext2/3/4 (error %d)\n",d,r); return 1; } out("Mounted disk %d (ext, read-only)\n",d); return 0; }
     if(!ext4_mounted()){ outc(C_ERR,"no ext disk mounted (use: ext4 mount <disk>)\n"); return 1; }
     if(!strcmp(av[1],"ls")){ if(ext4_ls(ac>2?av[2]:"/",fat_emit)){ outc(C_ERR,"no such directory\n"); return 1; } return 0; }
-    if((!strcmp(av[1],"cat")||!strcmp(av[1],"copy"))&&ac>2){ uint8_t *b; uint32_t n; int r=ext4_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; regular files up to 1 MiB)\n",av[2],r); return 1; }
+    if((!strcmp(av[1],"cat")||!strcmp(av[1],"copy"))&&ac>2){ uint8_t *b; uint32_t n; int r=ext4_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; regular files up to 8 MiB)\n",av[2],r); return 1; }
         if(!strcmp(av[1],"cat")){ for(uint32_t i=0;i<n&&i<4000;i++) out("%c",(b[i]>=32&&b[i]<127)||b[i]=='\n'?b[i]:'.'); out("\n"); kfree(b); return 0; }
         const char *nm=ac>3?av[3]:av[2]; if(ac<=3){ for(const char *p=av[2];*p;p++) if(*p=='/') nm=p+1; } int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,b,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); kfree(b); return 1; }
         kprintf("[ext4] copied %s -> %s (%u bytes)\n",av[2],nm,(unsigned)n); out("copied %u bytes to %s\n",(unsigned)n,nm); kfree(b); return 0; }
     outc(C_ERR,"unknown ext4 command\n"); return 1; }
+static int c_ntfs(int ac,char **av){ if(ac<2){ out("usage: ntfs mount <disk> | ntfs ls [path] | ntfs cat <path> | ntfs copy <path> [name]   (NTFS, read-only)\n"); return 1; }
+    if(!strcmp(av[1],"mount")){ int d=ac>2?(int)katoi(av[2]):0; int r=ntfs_mount(d); if(r){ outc(C_ERR,"cannot mount disk %d as NTFS (error %d)\n",d,r); return 1; } out("Mounted disk %d (NTFS, read-only)\n",d); return 0; }
+    if(!ntfs_mounted()){ outc(C_ERR,"no NTFS disk mounted (use: ntfs mount <disk>)\n"); return 1; }
+    if(!strcmp(av[1],"ls")){ if(ntfs_ls(ac>2?av[2]:"/",fat_emit)){ outc(C_ERR,"no such directory\n"); return 1; } return 0; }
+    if((!strcmp(av[1],"cat")||!strcmp(av[1],"copy"))&&ac>2){ uint8_t *b; uint32_t n; int r=ntfs_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; regular files up to 8 MiB)\n",av[2],r); return 1; }
+        if(!strcmp(av[1],"cat")){ for(uint32_t i=0;i<n&&i<4000;i++) out("%c",(b[i]>=32&&b[i]<127)||b[i]=='\n'?b[i]:'.'); out("\n"); kfree(b); return 0; }
+        const char *nm=ac>3?av[3]:av[2]; if(ac<=3){ for(const char *p=av[2];*p;p++) if(*p=='/') nm=p+1; } int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,b,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); kfree(b); return 1; }
+        kprintf("[ntfs] copied %s -> %s (%u bytes)\n",av[2],nm,(unsigned)n); out("copied %u bytes to %s\n",(unsigned)n,nm); kfree(b); return 0; }
+    outc(C_ERR,"unknown ntfs command\n"); return 1; }
 static int c_disklist(int ac,char **av){ (void)ac;(void)av;
     if(!disk_count()){ outc(C_WARN,"No disks found. "); out("Supported: SATA (AHCI), NVMe and USB mass storage (BOT, 512-byte sectors, no hubs).\n"); return 1; }
     out("%-5s %-34s %-10s %s\n","DISK","MODEL","SIZE","BUS"); for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i); out("%-5d %-34s %-6lu MiB %s\n",i,d->model,d->sectors>>11,d->port==100?"NVMe":"SATA/AHCI"); } return 0; }
@@ -246,7 +255,7 @@ static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=f
 extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[],up_guidemo[],up_guidemo_end[],up_isotest[],up_isotest_end[];
 static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
 static void install_progs(int a,int b){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end},{"guidemo",up_guidemo,up_guidemo_end},{"isotest",up_isotest,up_isotest_end}};
-    if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true);
+    if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true); if(fs_lookup("/tmp",0)<0) fs_create("/tmp",0,true);
     for(int i=a;i<b;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
 /* order: 0 hello 1 sysinfo 2 crash 3 fileio 4 wget 5 libctest 6 guidemo. Only wget is a normal tool; the rest are developer self-test programs (command: testprogs). */
 void shell_install_bin(void){ install_progs(4,5); }
@@ -256,7 +265,7 @@ static const char *resolve_cmd(const char *n,char *buf,int cap){
     int pd=fs_lookup("/pkg",0); if(pd>0){ int k[64]; int c=fs_children(pd,k,64); for(int i=0;i<c;i++){ ksnprintf(buf,cap,"/pkg/%s/bin/%s",fs_node(k[i])->name,n); if(fs_lookup(buf,0)>0) return buf; } }
     return n; }
 static int c_run(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: run <program>   e.g. run hello   or   run /bin/hello\n"); return 1; } char rb[160]; av[1]=(char*)resolve_cmd(av[1],rb,sizeof rb); fsnode_t *f=need_file(av[1]); if(!f) return 1; user_set_output(user_write); int code=0;
-    { char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *q=av[i];*q&&k<158;q++) ab[k++]=*q; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab); } kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":"cannot load (segments must lie in 4-8 MiB)"); return 1; }
+    { char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *q=av[i];*q&&k<158;q++) ab[k++]=*q; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab); } user_set_cwd(cwd); user_set_name(av[1]); kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":r==-4?"dynamically linked Linux binaries are not supported (need a static one)":"cannot load (too large or bad segments)"); return 1; }
     if(code<=-1000){ outc(C_ERR,"[process crashed: exception #%d - the kernel survived]\n",-1000-code); kprintf("[user] crash contained\n"); return 1; } out("[process exited with code %d]\n",code); kprintf("[user] exit code %d\n",code); return 0; }
 static int c_sync(int ac,char **av){ (void)ac;(void)av; int sv=0; int r=orbfs_sync_home(&sv); if(r<0){ outc(C_ERR,"ORBFS not mounted (orbfs format <disk> --yes or orbfs mount <disk>)\n"); return 1; } out("synced /home: %d files, %d written\n",r,sv); return 0; }
 static int ar_print(const char *n,size_t sz,bool dir,const uint8_t *d,void *u){ (void)d;(void)u; out("%s %8lu  %s\n",dir?"d":"-",(unsigned long)sz,n); return 0; }
@@ -275,12 +284,12 @@ static int c_pkgremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package r
 /* ---------- ag: download / http ---------- */
 static uint8_t *dl_buf; 
 static int c_download(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: download <http(s)://host[:port]/path> [file]\n"); return 1; }
-    if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; out("Downloading %s ...\n",av[1]); int n=http_get(av[1],dl_buf,1<<20,&st,e,sizeof e);
+    if(!dl_buf) dl_buf=kmalloc(FS_MAXFILE); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; out("Downloading %s ...\n",av[1]); int n=http_get(av[1],dl_buf,FS_MAXFILE,&st,e,sizeof e);
     if(n<0){ outc(C_ERR,"download failed: %s\n",e); return 1; } if(st!=200){ outc(C_ERR,"server answered HTTP %d (no file saved)\n",st); return 1; }
     const char *nm=ac>2?av[2]:0; if(!nm){ nm=av[1]; for(const char *p=av[1];*p;p++) if(*p=='/') nm=p+1; if(!*nm) nm="index.html"; }
     int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,dl_buf,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); return 1; } out("Saved %s (%d bytes)\n",nm,n); return 0; }
 static int c_httpget(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: http get <http(s)://host[:port]/path>\n"); return 1; }
-    if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; int n=http_get(av[2],dl_buf,1<<20,&st,e,sizeof e);
+    if(!dl_buf) dl_buf=kmalloc(FS_MAXFILE); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; int n=http_get(av[2],dl_buf,FS_MAXFILE,&st,e,sizeof e);
     if(n<0){ outc(C_ERR,"request failed: %s\n",e); return 1; } out("HTTP %d, %d bytes\n",st,n); for(int i=0;i<n&&i<1500;i++) out("%c",dl_buf[i]=='\r'?' ':dl_buf[i]); out("\n"); return 0; }
 
 /* ---------- orb: paket yoneticisi (ISO icindeki yerel depo) ---------- */
@@ -298,7 +307,7 @@ static int c_orbrepo(int ac,char **av){ if(ac>=3){ if(strncmp(av[2],"http://",7)
 static int c_orbinstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb install <name> [name...]\n"); return 1; } int rc=0;
     for(int a=2;a<ac;a++){ const orb_ent_t *p=orb_find(av[a]);
         if(!p){ rent_t r; if(orb_base[0]&&rent_find(av[a],&r)){ if(orb_inst(r.name)){ out("%s is already installed\n",r.name); continue; }
-                char url[220]; ksnprintf(url,sizeof url,"%s/%s",orb_base,r.file); if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ rc=1; continue; } int st; char e[96]; out("Downloading %s ...\n",r.file); int n=http_get(url,dl_buf,1<<20,&st,e,sizeof e);
+                char url[220]; ksnprintf(url,sizeof url,"%s/%s",orb_base,r.file); if(!dl_buf) dl_buf=kmalloc(FS_MAXFILE); if(!dl_buf){ rc=1; continue; } int st; char e[96]; out("Downloading %s ...\n",r.file); int n=http_get(url,dl_buf,1<<20,&st,e,sizeof e);
                 if(n<0||st!=200){ outc(C_ERR,"download failed: %s\n",n<0?e:"HTTP error"); rc=1; continue; } char nm[32]; int fr=opm_install(dl_buf,(size_t)n,nm); if(fr<0){ outc(C_ERR,"install of %s failed (error %d)\n",r.name,fr); rc=1; continue; }
                 out("Installed %s %s (%d files) in /pkg/%s  [from %s]\n",r.name,r.ver,fr,nm,orb_base); continue; }
             outc(C_ERR,"package '%s' not found (try: orb update, orb search)\n",av[a]); rc=1; continue; }
@@ -334,7 +343,35 @@ static int c_svcstatus(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: service s
     const char *k[]={"timer-pit","keyboard","mouse","serial-com1","ramfs","desktop"}; for(int i=0;i<6;i++) if(!strcmp(k[i],av[2])){ out("%s: running\n",k[i]); return 0; }
     outc(C_ERR,"unknown service: %s\n",av[2]); return 1; }
 
+/* parola sorma: yazilanlar ekrana basilmaz, gecmise girmez */
+static void prompt(void);
+static int pw_act; static char pw_user[24], pw_buf[64], pw_first[64]; static int pw_len;
+static void pw_ask(int act,const char *user,const char *q){ pw_act=act; strncpy(pw_user,user,23); pw_user[23]=0; pw_len=0; term_puts(T,q); }
+static void pw_done(void){
+    pw_buf[pw_len]=0; int act=pw_act; pw_act=0; term_putc(T,'\n');
+    if(act==1){ strcpy(pw_first,pw_buf); pw_ask(2,pw_user,"Repeat new password: "); }
+    else if(act==2){ if(strcmp(pw_first,pw_buf)) outc(C_ERR,"passwords do not match\n"); else if(users_set_pw(pw_user,pw_buf)) outc(C_ERR,"cannot save password\n"); else outc(C_OK,pw_buf[0]?"password set for %s\n":"password removed for %s\n",pw_user); memset(pw_first,0,sizeof pw_first); }
+    else if(act==3){ if(users_check(pw_user,pw_buf)){ users_switch(pw_user); char h[48]; ksnprintf(h,sizeof h,"/home/%s",pw_user); int d=fs_lookup(h,0); if(d>=0) cwd=d; kprintf("[users] su %s ok\n",pw_user); } else { outc(C_ERR,"su: wrong password\n"); kprintf("[users] su %s denied\n",pw_user); } }
+    memset(pw_buf,0,sizeof pw_buf); if(!pw_act) prompt(); }
+static int c_whoami(int ac,char **av){ (void)ac; (void)av; out("%s (uid %d)\n",users_name(users_current()),users_current()); return 0; }
+static int c_users(int ac,char **av){ (void)ac; (void)av; const char *n; int id; bool pw; for(int i=0;!users_list(i,&n,&id,&pw);i++) out("%-18s uid %-6d %s\n",n,id,pw?"password":"no password"); return 0; }
+static int c_useradd(int ac,char **av){ if(users_current()){ outc(C_ERR,"useradd: only root can do this\n"); return 1; } if(ac<2){ outc(C_ERR,"usage: useradd <name>\n"); return 1; }
+    int r=users_add(av[1]); if(r){ outc(C_ERR,"useradd: %s\n",r==-1?"use 1-16 chars: a-z, 0-9, _ or -":r==-2?"user exists":r==-3?"too many users":"cannot save"); return 1; }
+    out("user %s created, home /home/%s. Set a password with: passwd %s\n",av[1],av[1],av[1]); if(!users_has_pw("root")) outc(C_WARN,"root has no password, so any user can 'su root'. Run: passwd root\n"); return 0; }
+static int c_userdel(int ac,char **av){ if(users_current()){ outc(C_ERR,"userdel: only root can do this\n"); return 1; } if(ac<2||users_del(av[1])){ outc(C_ERR,"usage: userdel <name> (not root; files are kept)\n"); return 1; } return 0; }
+static int c_passwd(int ac,char **av){ const char *n=ac>1?av[1]:users_name(users_current()); if(!users_exists(n)){ outc(C_ERR,"passwd: no such user\n"); return 1; }
+    if(users_current()&&strcmp(n,users_name(users_current()))){ outc(C_ERR,"passwd: only root can change another user's password\n"); return 1; } pw_ask(1,n,"New password (empty = none): "); return 0; }
+static int c_su(int ac,char **av){ const char *n=ac>1?av[1]:"root"; if(!users_exists(n)){ outc(C_ERR,"su: no such user\n"); return 1; }
+    if(users_current()&&users_has_pw(n)){ pw_ask(3,n,"Password: "); return 0; }
+    users_switch(n); char h[48]; ksnprintf(h,sizeof h,"/home/%s",n); int d=fs_lookup(h,0); if(d>=0) cwd=d; kprintf("[users] su %s ok\n",n); return 0; }
+
 static const cmd_t cmds[] = {
+ {"whoami",c_whoami,"whoami","Show current user"},
+ {"users",c_users,"users","List user accounts"},
+ {"useradd",c_useradd,"useradd <name>","Create a user (root)"},
+ {"userdel",c_userdel,"userdel <name>","Delete a user (root)"},
+ {"passwd",c_passwd,"passwd [name]","Set a password"},
+ {"su",c_su,"su [name]","Switch user"},
  {"help",c_help,"help [command]","Show commands"},
  {"clear",c_clear,"clear","Clear the terminal"},
  {"version",c_version,"version","Show ORBIX version"},
@@ -351,6 +388,7 @@ static const cmd_t cmds[] = {
  {"audio",c_audio,"audio","Audio device status (Intel HDA)"},
  {"play",c_play,"play <hz> [ms] | <wav>","Play a tone or WAV file via Intel HDA"},
  {"ext4",c_ext4,"ext4 mount|ls|cat|copy","Read ext2/3/4 disks (read-only)"},
+ {"ntfs",c_ntfs,"ntfs mount|ls|cat|copy","Read NTFS disks (read-only)"},
  {"browse",c_browse,"browse [url]","Open the text web browser (http/https)"},
  {"bg",c_bg,"bg <program> [args]","Run a program in the background (own address space)"},
  {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (for sound card output use: play)"},
@@ -439,6 +477,8 @@ static int tokenize(char *s,char **av,int max){
 }
 static int run_stage(char *s){
     char *av[16]; int ac=tokenize(s,av,16); if(!ac) return 0;
+    if(users_current()){ const char *adm[]={"install","orbfs","orbpkg","fat","shutdown","reboot"};
+        for(int i=0;i<6;i++) if(!strcmp(av[0],adm[i])&&(i<3||(i==3&&ac>1&&(!strcmp(av[1],"put")||!strcmp(av[1],"mkdir")||!strcmp(av[1],"rm"))))){ outc(C_ERR,"%s: permission denied (root only: su root)\n",av[0]); return 1; } }
     if(ac>=2){ char k[64]; ksnprintf(k,sizeof k,"%s %s",av[0],av[1]);
         for(int i=0;i<NCMD;i++) if(!strcmp(cmds[i].name,k)) return cmds[i].fn(ac,av); }
     for(int i=0;i<NCMD;i++) if(!strcmp(cmds[i].name,av[0]) && !strchr_(cmds[i].name,' ')) return cmds[i].fn(ac,av);
@@ -478,7 +518,7 @@ static void execute(char *s){
 static int sc_seen, last_len;
 static void prompt(void){
     char p[160]; fs_path(cwd,p,sizeof p); bool rec=g_boot.mode==MODE_RECOVERY;
-    term_color(T,rec?C_WARN:C_OK); term_puts(T,rec?"recovery@orbix":"live@orbix"); term_color(T,C_DIM); term_puts(T,":");
+    term_color(T,rec?C_WARN:C_OK); if(users_current()){ term_puts(T,users_name(users_current())); term_puts(T,"@orbix"); } else term_puts(T,rec?"recovery@orbix":"live@orbix"); term_color(T,C_DIM); term_puts(T,":");
     term_color(T,C_ACC); term_puts(T,p); term_color(T,C_DIM); term_puts(T,rec?"# ":"$ "); term_color(T,0);
     int c; term_get_cursor(T,&sx,&sy,&c); sc_seen=c; last_len=0;
 }
@@ -529,7 +569,7 @@ static void complete(void){
 }
 
 void shell_init(term_t *t){
-    T=t; cwd=0; exit_req=false; len=pos=0; line[0]=0;
+    T=t; cwd=0; pw_act=0; exit_req=false; len=pos=0; line[0]=0;
     term_color(T,C_ACC); term_puts(T,"ORBIX Terminal"); term_color(T,C_DIM);
     term_printf(T,"  v%s \"%s\"  -  %s\n",ORBIX_VERSION,ORBIX_CODENAME,mode_name()); term_color(T,0);
     term_puts(T,"Type 'help' for commands.\n\n");
@@ -539,6 +579,7 @@ bool shell_exit_requested(void){ bool r=exit_req; exit_req=false; return r; }
 
 void shell_key(term_t *t,key_event_t *e){
     T=t; int k=e->key;
+    if(pw_act){ if(e->ctrl&&k=='c'){ pw_act=0; term_puts(T,"^C\n"); prompt(); } else if(k=='\n') pw_done(); else if(k=='\b'){ if(pw_len) pw_len--; } else if(!e->ctrl&&k>=32&&k<127&&pw_len<63) pw_buf[pw_len++]=(char)k; return; }
     if(e->ctrl){
         if(k=='l'){ term_clear(T); sx=0; sy=0; int x,y; term_get_cursor(T,&x,&y,&sc_seen); prompt(); redraw(); }
         else if(k=='c'){ term_puts(T,"^C\n"); len=pos=0; line[0]=0; prompt(); }
@@ -551,7 +592,7 @@ void shell_key(term_t *t,key_event_t *e){
         pos=len; redraw(); term_putc(T,'\n'); line[len]=0;
         if(len){ if(!hn || strcmp(hist[(hn-1)%16],line)) { ksnprintf(hist[hn%16],256,"%s",line); hn++; } }
         hi=-1; char buf[256]; ksnprintf(buf,sizeof buf,"%s",line); len=pos=0; line[0]=0;
-        execute(buf); prompt(); return; }
+        execute(buf); if(!pw_act) prompt(); return; }
     if(k=='\b'){ if(pos>0){ memmove(line+pos-1,line+pos,len-pos+1); pos--; len--; redraw(); } return; }
     if(k==KEY_DEL){ if(pos<len){ memmove(line+pos,line+pos+1,len-pos); len--; redraw(); } return; }
     if(k==KEY_LEFT){ if(pos>0) pos--; redraw(); return; } if(k==KEY_RIGHT){ if(pos<len) pos++; redraw(); return; }

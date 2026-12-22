@@ -9,7 +9,15 @@ static struct tss tss;
 static uint8_t ist1_stack[16384] __attribute__((aligned(16)));
 static uint8_t rsp0_stack[16384] __attribute__((aligned(16)));
 extern void gdt_flush(struct gdtr *);
-void arch_set_rsp0(uint64_t v){ tss.rsp[0]=v?v:(uint64_t)(rsp0_stack+sizeof rsp0_stack); }
+uint64_t sc_user_rsp, sc_kernel_rsp;
+void arch_set_rsp0(uint64_t v){ tss.rsp[0]=v?v:(uint64_t)(rsp0_stack+sizeof rsp0_stack); sc_kernel_rsp=tss.rsp[0]; }
+void arch_wrmsr(uint32_t m,uint64_t v){ __asm__ volatile("wrmsr"::"c"(m),"a"((uint32_t)v),"d"((uint32_t)(v>>32))); }
+static uint64_t rdmsr_(uint32_t m){ uint32_t a,d; __asm__ volatile("rdmsr":"=a"(a),"=d"(d):"c"(m)); return ((uint64_t)d<<32)|a; }
+/* SYSCALL komutu + SSE (Linux programlari icin). Cekirdek SSE kullanmaz; FPU durumu thread degisiminde saklanir. */
+void arch_user_features(void){ extern void syscall_entry(void); uint64_t c;
+    __asm__ volatile("mov %%cr0,%0":"=r"(c)); c=(c&~(1ull<<2))|(1ull<<1); __asm__ volatile("mov %0,%%cr0"::"r"(c));
+    __asm__ volatile("mov %%cr4,%0":"=r"(c)); c|=(1ull<<9)|(1ull<<10); __asm__ volatile("mov %0,%%cr4"::"r"(c));
+    arch_wrmsr(0xC0000080,rdmsr_(0xC0000080)|1); arch_wrmsr(0xC0000081,(uint64_t)0x08<<32); arch_wrmsr(0xC0000082,(uint64_t)syscall_entry); arch_wrmsr(0xC0000084,0x700); arch_set_rsp0(0); }
 
 static void gdt_set(int i, uint8_t access, uint8_t gran){
     gdt.e[i] = (struct gdt_entry){ 0, 0, 0, access, gran, 0 };
