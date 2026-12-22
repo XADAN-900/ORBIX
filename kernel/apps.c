@@ -255,7 +255,7 @@ static void net_draw(win_t *w){
     ksnprintf(b,sizeof b,"IPv4 %u.%u.%u.%u  gateway %u.%u.%u.%u (static)",ip>>24&255,ip>>16&255,ip>>8&255,ip&255,gw>>24&255,gw>>16&255,gw>>8&255,gw&255); gfx_text(x,y,b,p.text,1); y+=24;
     ksnprintf(b,sizeof b,"rx %lu  tx %lu packets",net_rxcount(),net_txcount()); gfx_text(x,y,b,p.text,1); y+=34;
     gfx_text(x,y,"Use 'network ping <ip>' in the terminal.",p.dim,1); y+=22;
-    gfx_text(x,y,"Not implemented: DHCP, DNS, UDP, TCP, TLS, Wi-Fi.",RGB(224,160,40),1);
+    gfx_text(x,y,"Not implemented: IPv6, Wi-Fi.",RGB(224,160,40),1);
 }
 
 /* ===================== Task Manager / Help ===================== */
@@ -291,9 +291,9 @@ static void help_draw(win_t *w){
      "  Files in /home are kept on an ORBFS disk when you run 'sync'.",
      "  Packages: orb search | orb install <name> | orb list (built-in repo).",
      "",
-     "Works today: desktop, files, editor, SATA disks, e1000 network",
-     "(DHCP, ping, DNS), ring 3 programs, UEFI install to a disk.",
-     "Not yet: TCP/TLS (no web browser), USB, NVMe, audio, Wi-Fi." };
+     "Works today: desktop, files, editor, SATA/NVMe/USB disks, FAT,",
+     "e1000 network (DHCP, DNS, https), HDA audio, UEFI install.",
+     "Not yet: web browser, multi-process, Wi-Fi, ACPI, Linux apps." };
     for(int i=0;i<16;i++){ gfx_text(x,y,l[i],(i==4)?p.text:p.dim,1); y+=20; }
 }
 static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }

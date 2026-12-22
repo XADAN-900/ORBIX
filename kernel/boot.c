@@ -9,6 +9,7 @@ __attribute__((used, section(".limine_requests"))) static volatile struct limine
 __attribute__((used, section(".limine_requests"))) static volatile struct limine_executable_file_request file_req = { .id = LIMINE_EXECUTABLE_FILE_REQUEST, .revision = 0 };
 __attribute__((used, section(".limine_requests"))) static volatile struct limine_bootloader_info_request bl_req = { .id = LIMINE_BOOTLOADER_INFO_REQUEST, .revision = 0 };
 __attribute__((used, section(".limine_requests"))) static volatile struct limine_module_request mod_req = { .id = LIMINE_MODULE_REQUEST, .revision = 0 };
+__attribute__((used, section(".limine_requests"))) static volatile struct limine_rsdp_request rsdp_req = { .id = LIMINE_RSDP_REQUEST, .revision = 0 };
 __attribute__((used, section(".limine_requests_end"))) static volatile LIMINE_REQUESTS_END_MARKER
 
 boot_info_t g_boot;
@@ -70,8 +71,9 @@ void kmain(void){
     splash("Starting storage driver (NVMe)...");  nvme_init();
     splash("Starting USB driver (xHCI)...");      usb_init();
     }
+    splash("Reading ACPI tables..."); acpi_init(rsdp_req.response?(uint64_t)rsdp_req.response->address:0);
     splash("Preparing system files...");          shell_install_bin(); if(!g_safe) orbfs_restore_home();
-    if(!g_safe){ splash("Starting network driver...");      net_init(); }
+    if(!g_safe){ splash("Starting network driver...");      net_init(); splash("Starting audio driver (HDA)..."); hda_init(); }
     sti();                             kprintf("[cpu] kesmeler etkin\n");
     splash("Interrupts enabled");
     char cpu[64]; cpu_brand(cpu); kprintf("[cpu] %s\n", cpu);

@@ -12,6 +12,7 @@
 static inline void outb(uint16_t p, uint8_t v){ __asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p)); }
 static inline uint8_t inb(uint16_t p){ uint8_t v; __asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p)); return v; }
 static inline void outw(uint16_t p, uint16_t v){ __asm__ volatile("outw %0,%1"::"a"(v),"Nd"(p)); }
+static inline uint16_t inw(uint16_t p){ uint16_t v; __asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p)); return v; }
 static inline void io_wait(void){ outb(0x80,0); }
 static inline void cli(void){ __asm__ volatile("cli"); }
 static inline void sti(void){ __asm__ volatile("sti"); }
@@ -26,7 +27,7 @@ int memcmp(const void *a, const void *b, size_t n);
 size_t strlen(const char *s);
 int strcmp(const char *a, const char *b);
 int strcasecmp(const char *a,const char *b);
-char *strstr(const char *h, const char *n);
+char *strstr(const char *h, const char *n); char *strchr(const char *s,int c);
 int strncmp(const char *a, const char *b, size_t n);
 char *strcpy(char *d, const char *s);
 char *strncpy(char *d, const char *s, size_t n);
@@ -178,6 +179,7 @@ uint64_t net_rxcount(void); uint64_t net_txcount(void);
 int net_ping(uint32_t ip,int *ticks);               /* 0 tamam, -1 ARP yok, -2 zaman asimi, -3 surucu yok */
 int net_dhcp(void); int net_resolve(const char *name,uint32_t *ip); uint32_t net_getdns(void);
 int tcp_connect(uint32_t ip,uint16_t port); int tcp_send(const void *d,int n); int tcp_recv(void *buf,int max,int ticks); void tcp_close(void);
+int tls_connect(uint32_t ip,const char *host,uint16_t port,char *err,int ecap); int tls_send(const void *d,int n); int tls_recv(void *b,int n); void tls_close(void); int tls_addca(const uint8_t *pem,size_t len); int tls_nanchors(void);
 int http_get(const char *url,uint8_t *out,int cap,int *status,char *err,int ecap);
 bool net_parse_ip(const char *s,uint32_t *ip);
 
@@ -190,11 +192,13 @@ extern volatile uint64_t g_sched_switches;
 
 /* ---- disk (AHCI/SATA, salt-okunur) ---- */
 typedef struct { char model[41]; uint64_t sectors; int port; } disk_t;
-int fat_mount(int disk); int fat_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)); int fat_read(const char *path,uint8_t **buf,uint32_t *size); int fat_mounted_disk(void);
+int fat_mount(int disk); int fat_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)); int fat_read(const char *path,uint8_t **buf,uint32_t *size); int fat_mounted_disk(void); int fat_write(const char *path,const void *data,uint32_t n); int fat_mkdir(const char *path); int fat_rm(const char *path);
 void disk_add_usb(const char *m,uint64_t sec); int usb_disk_rw(uint64_t lba,uint32_t cnt,void *buf,bool wr);
+void acpi_init(uint64_t rsdp); bool acpi_poweroff(void); void acpi_reset(void);
+int hda_init(void); bool hda_ready(void); const char *hda_status(void); int hda_play(const int16_t *pcm,uint32_t frames,uint32_t rate);
 void ahci_init(void); void nvme_init(void); void disk_add_nvme(const char *m,uint64_t sec); int nvme_rw(uint64_t lba,uint32_t cnt,void *buf,bool wr); int disk_count(void); const disk_t *disk_get(int i);
-int disk_read(int disk,uint64_t lba,uint32_t count,void *buf);
-int disk_write(int disk,uint64_t lba,uint32_t count,const void *buf);
+int odisk_read(int disk,uint64_t lba,uint32_t count,void *buf);
+int odisk_write(int disk,uint64_t lba,uint32_t count,const void *buf);
 int install_to_disk(int disk);   /* UEFI: MBR + FAT32 ESP + Limine + kernel */
 /* ---- archive (tar) / OPM / image ---- */
 int tar_walk(const uint8_t *d,size_t n,int (*cb)(const char*,size_t,bool,const uint8_t*,void*),void *u);

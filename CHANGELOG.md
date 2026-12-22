@@ -98,3 +98,10 @@
 
 ## USB mass storage
 - xHCI Bulk-Only Transport driver (SCSI READ/WRITE(10), 512-byte sectors): USB sticks appear in `disk list` and work with `fat mount`. No hubs (plug the stick directly into a root port), no UAS-only devices, no hot-plug, one stick at a time, not tested on real hardware (tools/usbms_test.py in QEMU only).
+
+## One big batch (open-source based)
+- **FAT write**: FatFs R0.16 (ChaN) replaces the old read-only reader: FAT12/16/32 and exFAT (exFAT untested), long names, `fat put <file> <path>`, `fat mkdir`, `fat rm`. Tested with mtools-made FAT16/FAT32 images.
+- **HTTPS**: BearSSL (MIT) TLS 1.0-1.2 client with certificate validation (Mozilla CA bundle, 117 anchors, tools/gen_ta.py) on our TCP; `https://` in `http get`, `download`, `wget`, `orb`; `tls addca <pem>`. Needs a correct RTC clock; TLS 1.3 unsupported; cannot reach real sites from the build sandbox (tested against a local TLS server with a test CA).
+- **Audio**: Intel HDA driver (immediate-command interface), `audio`, `play <hz> [ms]`, `play file.wav` (16-bit PCM, 44.1/48 kHz). Tested in QEMU by capturing the output to a WAV (440 Hz tone verified). Not tested on real hardware.
+- **ACPI**: RSDP/FADT/_S5 parsing: real power-off via PM1a, FADT reset register for reboot. No AML interpreter (no battery/thermal/sleep).
+- Stale "not implemented" texts for DHCP/DNS/TCP fixed (these existed already).

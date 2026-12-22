@@ -8,3 +8,7 @@ stb_image v2.34 (third_party/stb/stb_image.h) - Sean Barrett et al., public doma
 
 musl libc (third_party/musl: string, ctype, atoi, qsort, bsearch subset) - MIT, Copyright Rich Felker et al. (third_party/musl/COPYRIGHT).
 mpaland/printf (third_party/printf) - MIT, Copyright Marco Paland (one patch: no float va_arg).
+
+FatFs R0.16 (C) ChaN - BSD-style license, third_party/fatfs/LICENSE.txt
+BearSSL (C) Thomas Pornin - MIT license, third_party/bearssl/LICENSE.txt (ESP8266 port by Earle F. Philhower III used as source tree)
+Mozilla CA certificate bundle via certifi (MPL 2.0), converted by tools/gen_ta.py into kernel/tabundle.c

@@ -15,7 +15,7 @@ int main(void){
           if(last){ char l[2]={(char)last,0}; sc5(13,12,56,(long)"last key:",0,0x9AA4C8); sc5(13,90,56,(long)l,0,0x7DF9FF); } }
         x+=dx; if(x<4||x>316) dx=-dx; sc(14,0,0,0); sc(8,16,0,0); }
 #elif defined(PROG_WGET)
-    char url[160]; if(sc(9,(long)url,sizeof url,0)<=0){ puts_("usage: run wget <http://host[:port]/path>\n"); return 1; }
+    char url[160]; if(sc(9,(long)url,sizeof url,0)<=0){ puts_("usage: run wget <http(s)://host[:port]/path>\n"); return 1; }
     static char body[8192]; long n=sc(10,(long)url,(long)body,sizeof body-1); if(n<0){ puts_("http error\n"); return 2; }
     body[n]=0; puts_("--- "); putnum(n); puts_(" bytes ---\n"); long o=0; while(o<n){ long c=n-o>1000?1000:n-o; sc(1,1,(long)body+o,c); o+=c; } puts_("\n"); return 0;
 #elif defined(PROG_FILEIO)

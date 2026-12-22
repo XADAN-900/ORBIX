@@ -20,11 +20,15 @@ def run(path,tag):
         for ch in s: c("sendkey "+KEYS.get(ch,ch))
     time.sleep(15); c("sendkey ret"); time.sleep(10); c("sendkey ctrl-alt-t"); time.sleep(1)
     keys("fat mount 0\n"); time.sleep(1.5); keys("fat ls\n"); time.sleep(1); keys("fat copy longfilename_test.bin big.bin\n"); time.sleep(2); keys("fat copy /docs/inner.txt inner.txt\n"); time.sleep(2)
+    keys("fat put inner.txt /new_file.txt\n"); time.sleep(2); keys("fat mkdir /dd\n"); time.sleep(1.5); keys("fat put inner.txt /dd/long_name_here.txt\n"); time.sleep(2); keys("fat rm /docs/inner.txt\n"); time.sleep(2)
     p.terminate(); p.wait(); return open(log,errors="ignore").read()
 ok=True
 for tag,mb,f32 in (("fat16",32,False),("fat32",80,True)):
     img=f"build/fat-{tag}.img"; mkimg(img,mb,f32); L=run(img,tag)
     want="FAT32" if f32 else "FAT16"
     a=f"[fat] mounted disk 0: {want}" in L; b="[fat] copied longfilename_test.bin -> big.bin (100000 bytes)" in L; d="[fat] copied /docs/inner.txt -> inner.txt (11 bytes)" in L
+    def mt(p): r=subprocess.run(["mtype","-i",img,p],capture_output=True,text=True); return r.stdout
+    w1=mt("::new_file.txt")=="inner file\n"; w2=mt("::dd/long_name_here.txt")=="inner file\n"; w3=subprocess.run(["mtype","-i",img,"::docs/inner.txt"],capture_output=True).returncode!=0
+    for n,v in (("write: new file readable by mtools",w1),("write: file with long name in new subdirectory",w2),("rm: file removed",w3)): print(("PASS " if v else "FAIL ")+tag+": "+n); ok&=v
     for n,v in (("mounted as "+want,a),("long file name + multi-cluster file read (100000 bytes)",b),("file inside subdirectory read",d)): print(("PASS " if v else "FAIL ")+tag+": "+n); ok&=v
 sys.exit(0 if ok else 1)

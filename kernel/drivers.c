@@ -139,14 +139,16 @@ void system_reboot(void){
     cli();
     for(int i=0;i<100000 && (inb(0x64)&2);i++);
     outb(0x64,0xFE);
+    acpi_reset(); outb(0xCF9,0x06);
     for(;;) hlt();
 }
 void system_shutdown(void){
     cli();
+    acpi_poweroff();
     outw(0x604,0x2000);    /* QEMU / ACPI PM1a (QEMU) */
     outw(0xB004,0x2000);   /* eski QEMU / Bochs */
     outw(0x4004,0x3400);   /* VirtualBox */
-    kprintf("[power] ACPI kapatma henuz uygulanmadi, CPU durduruluyor\n");
+    kprintf("[power] kapatma yazmaci calismadi, CPU durduruluyor\n");
     for(;;) hlt();
 }
 

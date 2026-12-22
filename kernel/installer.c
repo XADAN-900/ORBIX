@@ -5,7 +5,7 @@ extern const void *boot_kernel_image(size_t *n); extern const void *boot_efi_ima
 #define PART0 2048u
 #define RESV 32u
 static uint32_t pstart, ptotal, fatsz, dstart, nextc; static int D; static uint32_t fat[8192];
-static int wr(uint32_t lba,const void *b,uint32_t n){ return disk_write(D,lba,n,b); }
+static int wr(uint32_t lba,const void *b,uint32_t n){ return odisk_write(D,lba,n,b); }
 static int zero_range(uint32_t lba,uint32_t n){ static uint8_t z[128*512]; memset(z,0,sizeof z); while(n){ uint32_t c=n>128?128:n; if(wr(lba,z,c)) return -1; lba+=c; n-=c; } return 0; }
 static uint32_t alloc(uint32_t n){ uint32_t f=nextc; for(uint32_t i=0;i<n;i++){ fat[f+i]=(i+1==n)?0x0FFFFFFFu:f+i+1; } nextc+=n; return f; }
 static uint32_t clba(uint32_t c){ return dstart+(c-2); }

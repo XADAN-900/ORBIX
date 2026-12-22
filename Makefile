@@ -3,7 +3,7 @@ CC      ?= gcc
 LD      ?= ld
 CFLAGS   = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -ffreestanding -Istubinc -fno-stack-protector -fno-pic -fno-pie \
            -mno-red-zone -mcmodel=kernel -mno-sse -mno-sse2 -mno-mmx -mno-80387 -fno-builtin-memcpy -fno-builtin-memset \
-           -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-strlen -fno-lto -Ikernel -DLIMINE_API_REVISION=2 -Wno-misleading-indentation -MMD -MP
+           -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-strlen -fno-lto -Ikernel -Ithird_party/bearssl/inc -DBR_AES_X86NI=0 -DBR_SSE2=0 -DBR_RDRAND=0 -DBR_USE_UNIX_TIME=0 -DBR_USE_URANDOM=0 -DBR_USE_GETENTROPY=0 -DBR_USE_WIN32_RAND=0 -DBR_USE_WIN32_TIME=0 -DBR_POWER8=0 -DLIMINE_API_REVISION=2 -Wno-misleading-indentation -MMD -MP
 LDFLAGS  = -nostdlib -static -z max-page-size=0x1000 -T kernel/linker.ld
 SRC_C    = $(wildcard kernel/*.c)
 SRC_S    = $(wildcard kernel/*.S)
@@ -11,6 +11,8 @@ UPROGS   = build/user/hello.elf build/user/sysinfo.elf build/user/crash.elf buil
 RPROGS   = build/user/primes.elf build/user/fib.elf build/user/banner.elf
 OBJ      = $(patsubst kernel/%.c,build/%.o,$(SRC_C)) $(patsubst kernel/%.S,build/%.o,$(SRC_S))
 OBJ     += build/orbrepo.o
+SRC_BSSL = $(shell find third_party/bearssl/src -name '*.c')
+OBJ     += $(patsubst third_party/bearssl/src/%.c,build/bssl/%.o,$(SRC_BSSL))
 LIMINE  ?= limine
 ISO      = build/orbix-x86_64.iso
 
@@ -19,6 +21,9 @@ all: iso
 kernel: build/orbix.elf
 build/%.o: kernel/%.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
+build/bssl/%.o: third_party/bearssl/src/%.c | build
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -w -Ithird_party/bearssl/src -c $< -o $@
 build/%.o: kernel/%.S | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build:

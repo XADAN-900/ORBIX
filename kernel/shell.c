@@ -56,6 +56,23 @@ static long katoi(const char *s){ long v=0; while(*s>='0'&&*s<='9') v=v*10+(*s++
 static int c_clip(int ac,char **av){ if(ac>=2&&!strcmp(av[1],"set")){ char b[256]; int n=0; for(int i=2;i<ac;i++){ if(i>2&&n<255) b[n++]=' '; for(const char *p=av[i];*p&&n<255;p++) b[n++]=*p; } clip_set(b,n); }
     if(!g_cliplen) out("(clipboard empty)\n"); else out("%s\n",g_clip); return 0; }
 static int c_keymap(int ac,char **av){ if(ac>=2){ if(!strcmp(av[1],"tr")) g_trkb=true; else if(!strcmp(av[1],"us")) g_trkb=false; else { out("usage: keymap tr|us\n"); return 1; } } out("keyboard layout: %s (AltGr: @ { [ ] } \\ ~ |)\n",g_trkb?"Turkish Q":"US"); return 0; }
+static int c_tls(int ac,char **av){ if(ac>=3&&!strcmp(av[1],"addca")){ int nd=fs_lookup(av[2],cwd); fsnode_t *fn=nd>=0?fs_node(nd):0; if(!fn||fn->dir){ outc(C_ERR,"no such file: %s\n",av[2]); return 1; } int r=tls_addca(fn->data,fn->size); if(r){ outc(C_ERR,"not a usable PEM CA certificate (%d)\n",r); return 1; } out("added CA certificate (session only)\n"); return 0; }
+    out("TLS 1.0-1.2 client (BearSSL), certificate validation ON, %d trusted CAs (Mozilla bundle + added). TLS 1.3, client certificates: not supported.\nUsage: tls addca <pem file> | use https:// URLs with: http get, download, wget, orb.\n",tls_nanchors()); return 0; }
+static int c_audio(int ac,char **av){ (void)ac;(void)av; if(hda_ready()) out("Intel HDA audio: ready (16-bit stereo, 44.1/48 kHz, playback only). Try: play 440 500   or   play file.wav\n"); else out("Intel HDA audio: %s\n",hda_status()); return 0; }
+static int16_t *pcmb; static uint32_t pcmn;
+static int c_play(int ac,char **av){ if(!hda_ready()){ outc(C_ERR,"no audio device (%s)\n",hda_status()); return 1; } if(ac<2){ outc(C_ERR,"usage: play <hz> [ms] | play <file.wav>   (WAV: 16-bit PCM, 44100 or 48000 Hz)\n"); return 1; }
+    int hz=(int)katoi(av[1]);
+    if(hz>0){ int ms=ac>2?(int)katoi(av[2]):500; if(hz<20||hz>12000||ms<10||ms>5000){ outc(C_ERR,"frequency 20..12000 Hz, duration 10..5000 ms\n"); return 1; } uint32_t n=48000u*ms/1000; int16_t *b=kmalloc(n*4); if(!b){ outc(C_ERR,"out of memory\n"); return 1; }
+        uint32_t ph=0,step=(uint32_t)((uint64_t)hz*65536*2/48000); /* 0..131071 = tam dalga */
+        for(uint32_t i=0;i<n;i++){ uint32_t x=ph&65535; int32_t y=(int32_t)((4*(int64_t)x*(65536-x))>>16); /* 0..65536 */ int32_t v=(int32_t)((int64_t)y*9000>>16); if(ph&65536) v=-v; b[2*i]=b[2*i+1]=(int16_t)v; ph+=step; }
+        int r=hda_play(b,n,48000); kfree(b); if(r){ outc(C_ERR,"playback failed (%d)\n",r); return 1; } out("played %d Hz for %d ms\n",hz,ms); return 0; }
+    int nd=fs_lookup(av[1],cwd); fsnode_t *f=nd>=0?fs_node(nd):0; if(!f||f->dir||f->size<44){ outc(C_ERR,"no such WAV file: %s\n",av[1]); return 1; } const uint8_t *w=f->data; size_t sz=f->size;
+    if(memcmp(w,"RIFF",4)||memcmp(w+8,"WAVE",4)){ outc(C_ERR,"not a WAV file\n"); return 1; } uint32_t rate=0; int ch=0,bits=0,fmt=0; const uint8_t *dp=0; uint32_t dl=0; size_t o=12;
+    while(o+8<=sz){ uint32_t cl=w[o+4]|(w[o+5]<<8)|(w[o+6]<<16)|((uint32_t)w[o+7]<<24); const uint8_t *c=w+o+8; if(!memcmp(w+o,"fmt ",4)&&cl>=16){ fmt=c[0]|(c[1]<<8); ch=c[2]|(c[3]<<8); rate=c[4]|(c[5]<<8)|(c[6]<<16)|((uint32_t)c[7]<<24); bits=c[14]|(c[15]<<8); }
+        else if(!memcmp(w+o,"data",4)){ dp=c; dl=cl; if(o+8+dl>sz) dl=(uint32_t)(sz-o-8); break; } o+=8+cl+(cl&1); }
+    if(fmt!=1||bits!=16||(ch!=1&&ch!=2)||(rate!=44100&&rate!=48000)||!dp){ outc(C_ERR,"unsupported WAV (need 16-bit PCM, mono/stereo, 44100 or 48000 Hz)\n"); return 1; }
+    uint32_t fr=dl/(2*ch); if(fr>48000*20){ fr=48000*20; } int16_t *b=kmalloc(fr*4); if(!b){ outc(C_ERR,"out of memory\n"); return 1; } const int16_t *s=(const int16_t*)dp;
+    for(uint32_t i=0;i<fr;i++){ b[2*i]=s[i*ch]; b[2*i+1]=s[i*ch+(ch-1)]; } int r=hda_play(b,fr,rate); kfree(b); if(r){ outc(C_ERR,"playback failed (%d)\n",r); return 1; } out("played %u frames at %u Hz\n",fr,rate); return 0; }
 static int c_beep(int ac,char **av){ uint32_t hz=ac>1?(uint32_t)katoi(av[1]):880, ms=ac>2?(uint32_t)katoi(av[2]):200; if(hz<20||hz>20000){ out("frequency must be 20..20000 Hz\n"); return 1; } spk_beep(hz,ms); out("beep %u Hz %u ms (PC speaker; silent if the host has none)\n",hz,ms); return 0; }
 static int c_uptime(int ac,char **av){ (void)ac;(void)av; char b[32]; fmt_up(b,sizeof b); out("up %s (%lu ticks @ %u Hz)\n",b,timer_ticks(),timer_hz()); return 0; }
 static int c_date(int ac,char **av){ (void)ac;(void)av; int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s);
@@ -83,7 +100,7 @@ static int c_sysstatus(int ac,char **av){ (void)ac;(void)av;
     outc(C_OK,"fs      "); out("ramfs, %d nodes (volatile)\n",fs_count());
     outc(C_WARN,"smp     "); out("not implemented (BSP only)\n");
     if(disk_count()){ outc(C_OK,"storage "); out("%d disk(s) (SATA, NVMe or USB mass storage)\n",disk_count()); } else { outc(C_WARN,"storage "); out("no disk found\n"); }
-    if(net_present()){ outc(C_OK,"network "); out("e1000, ARP/IPv4/ICMP/UDP, DHCP, DNS (no TCP/TLS)\n"); } else { outc(C_WARN,"network "); out("no supported NIC\n"); } return 0; }
+    if(net_present()){ outc(C_OK,"network "); out("e1000, ARP/IPv4/ICMP/UDP, DHCP, DNS, TCP, TLS (https)\n"); } else { outc(C_WARN,"network "); out("no supported NIC\n"); } return 0; }
 static int c_sysupdate(int ac,char **av){ (void)ac;(void)av; not_impl("system update","Needs OPM and a repository (roadmap v0.0.9+)."); return 1; }
 static int c_sysreboot(int ac,char **av){ (void)ac;(void)av; out("Rebooting...\n"); system_reboot(); }
 static int c_sysshutdown(int ac,char **av){ (void)ac;(void)av; out("Shutting down...\n"); system_shutdown(); }
@@ -130,19 +147,23 @@ static int c_meminfo(int ac,char **av){ (void)ac;(void)av;
     out("HHDM offset      : %lx\n",g_boot.hhdm);
     outc(C_DIM,"Paging: bootloader page tables (own VMM not implemented yet)\n"); return 0; }
 static void fat_emit(const char *n,bool dir,uint32_t sz){ if(dir) out("%-40s <DIR>\n",n); else out("%-40s %u bytes\n",n,sz); }
-static int c_fat(int ac,char **av){ if(ac<2){ out("usage: fat mount <disk> | fat ls [path] | fat cat <path> | fat copy <path> [name]   (FAT12/16/32, read-only)\n"); return 1; }
-    if(!strcmp(av[1],"mount")){ int d=ac>2?(int)katoi(av[2]):0; int r=fat_mount(d); if(r<0){ outc(C_ERR,"cannot mount disk %d as FAT (error %d)\n",d,r); return 1; } out("Mounted disk %d as FAT%d (read-only)\n",d,r); return 0; }
+static int c_fat(int ac,char **av){ if(ac<2){ out("usage: fat mount <disk> | fat ls [path] | fat cat <path> | fat copy <path> [name] | fat put <file> <path> | fat mkdir <path> | fat rm <path>   (FAT12/16/32/exFAT)\n"); return 1; }
+    if(!strcmp(av[1],"mount")){ int d=ac>2?(int)katoi(av[2]):0; int r=fat_mount(d); if(r<0){ outc(C_ERR,"cannot mount disk %d as FAT (error %d)\n",d,r); return 1; } out("Mounted disk %d (%s)\n",d,r==4?"exFAT":r==3?"FAT32":r==2?"FAT16":"FAT12"); return 0; }
     if(fat_mounted_disk()<0){ outc(C_ERR,"no FAT disk mounted (use: fat mount <disk>)\n"); return 1; }
     if(!strcmp(av[1],"ls")){ int r=fat_ls(ac>2?av[2]:"/",fat_emit); if(r){ outc(C_ERR,"no such directory\n"); return 1; } return 0; }
     if(!strcmp(av[1],"cat")||!strcmp(av[1],"copy")){ if(ac<3){ outc(C_ERR,"path needed\n"); return 1; } uint8_t *b; uint32_t n; int r=fat_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; files up to 1 MiB)\n",av[2],r); return 1; }
         if(!strcmp(av[1],"cat")){ for(uint32_t i=0;i<n&&i<4000;i++) out("%c",(b[i]>=32&&b[i]<127)||b[i]=='\n'?b[i]:(b[i]=='\r'?' ':'.')); out("\n"); kfree(b); return 0; }
         const char *nm=ac>3?av[3]:av[2]; if(ac<=3){ for(const char *p=av[2];*p;p++) if(*p=='/') nm=p+1; } int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,b,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); kfree(b); return 1; } kprintf("[fat] copied %s -> %s (%u bytes)\n",av[2],nm,n); out("Copied %s (%u bytes)\n",nm,n); kfree(b); return 0; }
+    if(!strcmp(av[1],"put")){ if(ac<4){ outc(C_ERR,"usage: fat put <local file> <fat path>\n"); return 1; } int nd=fs_lookup(av[2],cwd); fsnode_t *fn=nd>=0?fs_node(nd):0; if(!fn||fn->dir){ outc(C_ERR,"no such file: %s\n",av[2]); return 1; }
+        int r=fat_write(av[3],fn->data,(uint32_t)fn->size); if(r){ outc(C_ERR,"cannot write %s (%d)\n",av[3],r); return 1; } kprintf("[fat] wrote %s -> %s (%u bytes)\n",av[2],av[3],(unsigned)fn->size); out("wrote %u bytes to %s\n",(unsigned)fn->size,av[3]); return 0; }
+    if(!strcmp(av[1],"mkdir")){ if(ac<3||fat_mkdir(av[2])){ outc(C_ERR,"cannot create directory\n"); return 1; } return 0; }
+    if(!strcmp(av[1],"rm")){ if(ac<3||fat_rm(av[2])){ outc(C_ERR,"cannot remove (missing, or directory not empty)\n"); return 1; } return 0; }
     outc(C_ERR,"unknown fat command\n"); return 1; }
 static int c_disklist(int ac,char **av){ (void)ac;(void)av;
     if(!disk_count()){ outc(C_WARN,"No disks found. "); out("Supported: SATA (AHCI), NVMe and USB mass storage (BOT, 512-byte sectors, no hubs).\n"); return 1; }
     out("%-5s %-34s %-10s %s\n","DISK","MODEL","SIZE","BUS"); for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i); out("%-5d %-34s %-6lu MiB %s\n",i,d->model,d->sectors>>11,d->port==100?"NVMe":"SATA/AHCI"); } return 0; }
 static int c_diskread(int ac,char **av){ if(ac<4){ outc(C_ERR,"usage: disk read <disk> <lba>\n"); return 1; } bool o1,o2; uint64_t dk=parse_u64(av[2],&o1), lba=parse_u64(av[3],&o2);
-    if(!o1||!o2){ outc(C_ERR,"numbers expected\n"); return 1; } static uint8_t b[512]; int r=disk_read((int)dk,lba,1,b);
+    if(!o1||!o2){ outc(C_ERR,"numbers expected\n"); return 1; } static uint8_t b[512]; int r=odisk_read((int)dk,lba,1,b);
     if(r){ outc(C_ERR,"read failed (%d)\n",r); return 1; } kprintf("[ahci] read lba=%lu ok: %.16s\n",lba,(char*)b);
     for(int i=0;i<128;i+=16){ out("%04x  ",i); for(int j=0;j<16;j++) out("%02x ",b[i+j]); out(" "); for(int j=0;j<16;j++) out("%c",b[i+j]>=32&&b[i+j]<127?b[i+j]:'.'); out("\n"); }
     outc(C_DIM,"(first 128 of 512 bytes; raw sector writes are not exposed; use orbfs)\n"); return 0; }
@@ -196,8 +217,8 @@ static int c_netstatus(int ac,char **av){ (void)ac;(void)av; if(!net_present()){
     uint8_t m[6]; char a[20],g[20]; net_mac(m); ipstr(net_getip(),a); ipstr(net_getgw(),g);
     out("Interface : e1000   link %s\nMAC       : %02x:%02x:%02x:%02x:%02x:%02x\nIPv4      : %s/24  gateway %s\nPackets   : rx %lu  tx %lu\n",
         net_link()?"UP":"DOWN",m[0],m[1],m[2],m[3],m[4],m[5],a,g,net_rxcount(),net_txcount());
-    outc(C_DIM,"Implemented: Ethernet, ARP, IPv4, ICMP, UDP, DHCP, DNS. Not implemented: TCP, TLS, IPv6.\n"); return 0; }
-static int c_netping(int ac,char **av){ uint32_t ip; if(ac<3||!net_parse_ip(av[2],&ip)){ outc(C_ERR,"usage: network ping <a.b.c.d>   (DNS names not implemented)\n"); return 1; }
+    outc(C_DIM,"Implemented: Ethernet, ARP, IPv4, ICMP, UDP, DHCP, DNS. Not implemented: IPv6, Wi-Fi.\n"); return 0; }
+static int c_netping(int ac,char **av){ uint32_t ip; if(ac<3||!net_parse_ip(av[2],&ip)){ outc(C_ERR,"usage: network ping <a.b.c.d>\n"); return 1; }
     int ok=0; for(int i=0;i<4;i++){ int t=0; int r=net_ping(ip,&t);
         if(r==0){ ok++; out("reply from %s: seq=%d time=%s%d ms\n",av[2],i+1,t<=1?"<":"",t<=1?10:t*10); }
         else if(r==-1){ outc(C_ERR,"no ARP reply for next hop (is the cable/gateway up?)\n"); break; } else if(r==-3){ outc(C_ERR,"no network driver\n"); return 1; }
@@ -208,7 +229,7 @@ static int c_netdhcp(int ac,char **av){ (void)ac;(void)av; int r=net_dhcp(); if(
 static int c_netresolve(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: network resolve <name>\n"); return 1; } uint32_t ip; int r=net_resolve(av[2],&ip);
     if(r){ outc(C_ERR,"resolve failed (%d): %s\n",r,r==-2?"DNS server did not answer":(r==-5||r==-6)?"DNS server answered with an error / no A record":"see code"); return 1; } out("%s -> %u.%u.%u.%u\n",av[2],ip>>24,ip>>16&255,ip>>8&255,ip&255); kprintf("[net] resolved %s\n",av[2]); return 0; }
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
-    net_setip(ip,gw); out("IPv4 set (static, /24). DHCP is not implemented.\n"); return 0; }
+    net_setip(ip,gw); out("IPv4 set (static, /24). Use 'network dhcp' for DHCP.\n"); return 0; }
 static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
 extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[],up_guidemo[],up_guidemo_end[];
 static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
@@ -241,12 +262,12 @@ static int c_pkgsearch(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package s
 static int c_pkgremove(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: package remove <name>\n"); return 1; } if(opm_remove(av[2])){ outc(C_ERR,"not installed: %s\n",av[2]); return 1; } out("removed %s\n",av[2]); return 0; }
 /* ---------- ag: download / http ---------- */
 static uint8_t *dl_buf; 
-static int c_download(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: download <http://host[:port]/path> [file]\n"); return 1; }
+static int c_download(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: download <http(s)://host[:port]/path> [file]\n"); return 1; }
     if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; out("Downloading %s ...\n",av[1]); int n=http_get(av[1],dl_buf,1<<20,&st,e,sizeof e);
     if(n<0){ outc(C_ERR,"download failed: %s\n",e); return 1; } if(st!=200){ outc(C_ERR,"server answered HTTP %d (no file saved)\n",st); return 1; }
     const char *nm=ac>2?av[2]:0; if(!nm){ nm=av[1]; for(const char *p=av[1];*p;p++) if(*p=='/') nm=p+1; if(!*nm) nm="index.html"; }
     int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,dl_buf,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); return 1; } out("Saved %s (%d bytes)\n",nm,n); return 0; }
-static int c_httpget(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: http get <http://host[:port]/path>\n"); return 1; }
+static int c_httpget(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: http get <http(s)://host[:port]/path>\n"); return 1; }
     if(!dl_buf) dl_buf=kmalloc(1<<20); if(!dl_buf){ outc(C_ERR,"out of memory\n"); return 1; } int st; char e[96]; int n=http_get(av[2],dl_buf,1<<20,&st,e,sizeof e);
     if(n<0){ outc(C_ERR,"request failed: %s\n",e); return 1; } out("HTTP %d, %d bytes\n",st,n); for(int i=0;i<n&&i<1500;i++) out("%c",dl_buf[i]=='\r'?' ':dl_buf[i]); out("\n"); return 0; }
 
@@ -260,7 +281,7 @@ static bool rent_next(int *pos,rent_t *r){ while(*pos<orb_idx_n){ int e=*pos; wh
         if(!ln[0]||ln[0]=='#') continue; char *f[4]; int k=0; f[k++]=ln; for(char *p=ln;*p&&k<4;p++) if(*p=='|'){ *p=0; f[k++]=p+1; } if(k<4) continue;
         strncpy(r->name,f[0],31); r->name[31]=0; strncpy(r->ver,f[1],15); r->ver[15]=0; strncpy(r->file,f[2],47); r->file[47]=0; strncpy(r->desc,f[3],63); r->desc[63]=0; return true; } return false; }
 static bool rent_find(const char *n,rent_t *r){ int pos=0; while(rent_next(&pos,r)) if(!strcasecmp(r->name,n)) return true; return false; }
-static int c_orbrepo(int ac,char **av){ if(ac>=3){ if(strncmp(av[2],"http://",7)){ outc(C_ERR,"repository URL must start with http:// (no TLS yet)\n"); return 1; } strncpy(orb_base,av[2],95); orb_base[95]=0; int l=strlen(orb_base); while(l>8&&orb_base[l-1]=='/') orb_base[--l]=0; orb_idx_n=0; out("Repository set to %s  (run: orb update)\n",orb_base); return 0; }
+static int c_orbrepo(int ac,char **av){ if(ac>=3){ if(strncmp(av[2],"http://",7)&&strncmp(av[2],"https://",8)){ outc(C_ERR,"repository URL must start with http:// or https://\n"); return 1; } strncpy(orb_base,av[2],95); orb_base[95]=0; int l=strlen(orb_base); while(l>8&&orb_base[l-1]=='/') orb_base[--l]=0; orb_idx_n=0; out("Repository set to %s  (run: orb update)\n",orb_base); return 0; }
     out("Built-in repository: ISO\nRemote repository: %s\n",orb_base[0]?orb_base:"(none - set with: orb repo http://host[:port]/path)"); return 0; }
 static int c_orbinstall(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: orb install <name> [name...]\n"); return 1; } int rc=0;
     for(int a=2;a<ac;a++){ const orb_ent_t *p=orb_find(av[a]);
@@ -286,8 +307,8 @@ static int c_orbupdate(int ac,char **av){ (void)ac;(void)av; int n=0; while(orb_
     if(!orb_base[0]){ outc(C_DIM,"No remote repository set. Use: orb repo http://host[:port]/path\n"); return 0; }
     static uint8_t ib[8192]; int st; char e[96]; out("Fetching %s/index.txt ...\n",orb_base); char url[200]; ksnprintf(url,sizeof url,"%s/index.txt",orb_base); int len=http_get(url,ib,sizeof ib-1,&st,e,sizeof e);
     if(len<0){ outc(C_ERR,"update failed: %s\n",e); return 1; } if(st!=200){ outc(C_ERR,"update failed: HTTP %d\n",st); return 1; } memcpy(orb_idx,ib,len); orb_idx_n=len;
-    int c=0,pos=0; rent_t r; while(rent_next(&pos,&r)) c++; out("Remote repository: %d packages (HTTP, no TLS / no signature check - use only trusted servers)\n",c); return 0; }
-static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package update/upgrade","There are no package repositories (needs TCP/TLS)."); return 1; }
+    int c=0,pos=0; rent_t r; while(rent_next(&pos,&r)) c++; out("Remote repository: %d packages (no signature check - use only trusted servers; https:// is checked by TLS)\n",c); return 0; }
+static int n_pkg(int ac,char **av){ (void)ac;(void)av; not_impl("package update/upgrade","Use 'orb' with a repository URL."); return 1; }
 static int c_image(int ac,char **av){ char e[64]; const char *sub=ac>1?av[1]:"";
     if(!strcmp(sub,"demo")){ if(image_make_demo(ac>2?av[2]:"demo.bmp",cwd)){ outc(C_ERR,"cannot create demo\n"); return 1; } out("wrote %s (256x256 BMP)\n",ac>2?av[2]:"demo.bmp"); return 0; }
     if(!strcmp(sub,"view")&&ac>=3){ if(!image_load(av[2],cwd,e,sizeof e)){ outc(C_ERR,"%s\n",e); return 1; } wm_open(W_IMG); out("opened in Image Viewer\n"); return 0; }
@@ -314,7 +335,10 @@ static const cmd_t cmds[] = {
  {"gui",c_gui,"gui <program> [args]","Run a ring 3 program in the background (it may open a window)"},
  {"clip",c_clip,"clip [set text]","Show or set the clipboard (Ctrl+C/X/V in editor, Ctrl+Y/V in terminal)"},
  {"keymap",c_keymap,"keymap [tr|us]","Keyboard layout: Turkish Q or US (default US)"},
- {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (no sound card driver yet)"},
+ {"tls",c_tls,"tls [addca file]","TLS status / add a CA certificate"},
+ {"audio",c_audio,"audio","Audio device status (Intel HDA)"},
+ {"play",c_play,"play <hz> [ms] | <wav>","Play a tone or WAV file via Intel HDA"},
+ {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (for sound card output use: play)"},
  {"date",c_date,"date","Show RTC date and time"},
  {"theme",c_theme,"theme dark|light","Switch terminal/desktop theme"},
  {"system info",c_sysinfo,"system info","CPU, memory, display, boot info"},
