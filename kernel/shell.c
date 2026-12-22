@@ -82,7 +82,7 @@ static int c_sysstatus(int ac,char **av){ (void)ac;(void)av;
     outc(C_OK,"memory  "); out("heap %lu/%lu KiB used, PMM %lu/%lu frames free\n",heap_used()>>10,heap_size()>>10,pmm_free_pages(),pmm_total_pages());
     outc(C_OK,"fs      "); out("ramfs, %d nodes (volatile)\n",fs_count());
     outc(C_WARN,"smp     "); out("not implemented (BSP only)\n");
-    if(disk_count()){ outc(C_OK,"storage "); out("%d SATA disk(s), read-only (NVMe/USB: not implemented)\n",disk_count()); } else { outc(C_WARN,"storage "); out("no SATA disk (NVMe/USB: not implemented)\n"); }
+    if(disk_count()){ outc(C_OK,"storage "); out("%d disk(s) (SATA, NVMe or USB mass storage)\n",disk_count()); } else { outc(C_WARN,"storage "); out("no disk found\n"); }
     if(net_present()){ outc(C_OK,"network "); out("e1000, ARP/IPv4/ICMP/UDP, DHCP, DNS (no TCP/TLS)\n"); } else { outc(C_WARN,"network "); out("no supported NIC\n"); } return 0; }
 static int c_sysupdate(int ac,char **av){ (void)ac;(void)av; not_impl("system update","Needs OPM and a repository (roadmap v0.0.9+)."); return 1; }
 static int c_sysreboot(int ac,char **av){ (void)ac;(void)av; out("Rebooting...\n"); system_reboot(); }
@@ -139,7 +139,7 @@ static int c_fat(int ac,char **av){ if(ac<2){ out("usage: fat mount <disk> | fat
         const char *nm=ac>3?av[3]:av[2]; if(ac<=3){ for(const char *p=av[2];*p;p++) if(*p=='/') nm=p+1; } int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,b,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); kfree(b); return 1; } kprintf("[fat] copied %s -> %s (%u bytes)\n",av[2],nm,n); out("Copied %s (%u bytes)\n",nm,n); kfree(b); return 0; }
     outc(C_ERR,"unknown fat command\n"); return 1; }
 static int c_disklist(int ac,char **av){ (void)ac;(void)av;
-    if(!disk_count()){ outc(C_WARN,"No disks found. "); out("Supported: SATA (AHCI) and NVMe; USB storage is not implemented.\n"); return 1; }
+    if(!disk_count()){ outc(C_WARN,"No disks found. "); out("Supported: SATA (AHCI), NVMe and USB mass storage (BOT, 512-byte sectors, no hubs).\n"); return 1; }
     out("%-5s %-34s %-10s %s\n","DISK","MODEL","SIZE","BUS"); for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i); out("%-5d %-34s %-6lu MiB %s\n",i,d->model,d->sectors>>11,d->port==100?"NVMe":"SATA/AHCI"); } return 0; }
 static int c_diskread(int ac,char **av){ if(ac<4){ outc(C_ERR,"usage: disk read <disk> <lba>\n"); return 1; } bool o1,o2; uint64_t dk=parse_u64(av[2],&o1), lba=parse_u64(av[3],&o2);
     if(!o1||!o2){ outc(C_ERR,"numbers expected\n"); return 1; } static uint8_t b[512]; int r=disk_read((int)dk,lba,1,b);

@@ -95,3 +95,6 @@
 
 ## Turkish characters and keyboard layout
 - Fonts now include c, g, dotless i, o, s, u (upper and lower case; internal codes 128-139). `keymap tr|us` switches between Turkish Q (with AltGr @ { [ ] } \ ~ |) and US (default). Text is stored with these internal single-byte codes, not UTF-8, so files written in the Editor show Turkish letters only inside ORBIX.
+
+## USB mass storage
+- xHCI Bulk-Only Transport driver (SCSI READ/WRITE(10), 512-byte sectors): USB sticks appear in `disk list` and work with `fat mount`. No hubs (plug the stick directly into a root port), no UAS-only devices, no hot-plug, one stick at a time, not tested on real hardware (tools/usbms_test.py in QEMU only).
