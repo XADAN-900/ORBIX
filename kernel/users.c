@@ -18,6 +18,7 @@ static void load_db(void){
             for(;p<end&&*p!='\n';p++){ if(*p==':'){ if(k<3){ k++; j=0; } } else if(j<71) fld[k][j++]=*p; } p++;
             if(k!=3||!fld[0][0]) continue; usr_t *u=&U[nu++]; strncpy(u->name,fld[0],23); u->name[23]=0; u->uid=0; for(char *q=fld[1];*q>='0'&&*q<='9';q++) u->uid=u->uid*10+*q-'0'; strncpy(u->salt,fld[2],16); u->salt[16]=0; strncpy(u->hash,fld[3],64); u->hash[64]=0; } }
     if(!nu){ memset(&U[0],0,sizeof U[0]); strcpy(U[0].name,"root"); strcpy(U[0].salt,"-"); strcpy(U[0].hash,"-"); nu=1; }
+    for(int i=0;i<nu;i++) if(U[i].uid){ char h[48]; ksnprintf(h,sizeof h,"/home/%s",U[i].name); if(fs_lookup(h,0)<0) fs_create(h,0,true); }   /* yeniden baslatmadan sonra ev dizini */
 }
 static int save_db(void){
     static char b[NU*128]; size_t o=0; for(int i=0;i<nu;i++){ ksnprintf(b+o,sizeof b-o,"%s:%d:%s:%s\n",U[i].name,U[i].uid,U[i].salt,U[i].hash); o+=strlen(b+o); }
