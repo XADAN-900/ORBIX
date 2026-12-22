@@ -55,6 +55,7 @@ static int c_gui(int ac,char **av){ if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"
 static long katoi(const char *s){ long v=0; while(*s>='0'&&*s<='9') v=v*10+(*s++-'0'); return v; }
 static int c_clip(int ac,char **av){ if(ac>=2&&!strcmp(av[1],"set")){ char b[256]; int n=0; for(int i=2;i<ac;i++){ if(i>2&&n<255) b[n++]=' '; for(const char *p=av[i];*p&&n<255;p++) b[n++]=*p; } clip_set(b,n); }
     if(!g_cliplen) out("(clipboard empty)\n"); else out("%s\n",g_clip); return 0; }
+static int c_keymap(int ac,char **av){ if(ac>=2){ if(!strcmp(av[1],"tr")) g_trkb=true; else if(!strcmp(av[1],"us")) g_trkb=false; else { out("usage: keymap tr|us\n"); return 1; } } out("keyboard layout: %s (AltGr: @ { [ ] } \\ ~ |)\n",g_trkb?"Turkish Q":"US"); return 0; }
 static int c_beep(int ac,char **av){ uint32_t hz=ac>1?(uint32_t)katoi(av[1]):880, ms=ac>2?(uint32_t)katoi(av[2]):200; if(hz<20||hz>20000){ out("frequency must be 20..20000 Hz\n"); return 1; } spk_beep(hz,ms); out("beep %u Hz %u ms (PC speaker; silent if the host has none)\n",hz,ms); return 0; }
 static int c_uptime(int ac,char **av){ (void)ac;(void)av; char b[32]; fmt_up(b,sizeof b); out("up %s (%lu ticks @ %u Hz)\n",b,timer_ticks(),timer_hz()); return 0; }
 static int c_date(int ac,char **av){ (void)ac;(void)av; int y,mo,d,h,mi,s; rtc_get(&y,&mo,&d,&h,&mi,&s);
@@ -312,6 +313,7 @@ static const cmd_t cmds[] = {
  {"testprogs",c_testprogs,"testprogs","Install developer self-test programs into /bin"},
  {"gui",c_gui,"gui <program> [args]","Run a ring 3 program in the background (it may open a window)"},
  {"clip",c_clip,"clip [set text]","Show or set the clipboard (Ctrl+C/X/V in editor, Ctrl+Y/V in terminal)"},
+ {"keymap",c_keymap,"keymap [tr|us]","Keyboard layout: Turkish Q or US (default US)"},
  {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (no sound card driver yet)"},
  {"date",c_date,"date","Show RTC date and time"},
  {"theme",c_theme,"theme dark|light","Switch terminal/desktop theme"},
@@ -518,5 +520,5 @@ void shell_key(term_t *t,key_event_t *e){
     if(k==KEY_UP){ if(hn && hi<(hn<16?hn:16)-1){ hi++; set_line(hist[(hn-1-hi)%16]); redraw(); } return; }
     if(k==KEY_DOWN){ if(hi>0){ hi--; set_line(hist[(hn-1-hi)%16]); } else { hi=-1; len=pos=0; line[0]=0; } redraw(); return; }
     if(k=='\t'){ complete(); redraw(); return; }
-    if(k>=32 && k<127 && len<250){ memmove(line+pos+1,line+pos,len-pos+1); line[pos++]=(char)k; len++; line[len]=0; redraw(); }
+    if(((k>=32 && k<127)||(k>=128&&k<140)) && len<250){ memmove(line+pos+1,line+pos,len-pos+1); line[pos++]=(char)k; len++; line[len]=0; redraw(); }
 }

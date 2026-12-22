@@ -66,7 +66,7 @@ void irq_register(int irq, irq_fn fn){ irq_handlers[irq]=fn; pic_unmask(irq); }
 static void raw_text(int x,int y,const char *s,uint32_t c){
     if(!g_boot.fb) return;
     for(;*s;s++,x+=8)
-        for(int r=0;r<16;r++) for(int b=0;b<8;b++) if(orbix_font_a[(uint8_t)*s & 127][r][b] > 100){
+        for(int r=0;r<16;r++) for(int b=0;b<8;b++) if(orbix_font_a[(uint8_t)*s & 255][r][b] > 100){
             uint32_t *p = (uint32_t*)((uint8_t*)g_boot.fb + (size_t)(y+r)*g_boot.fb_pitch) + x+b; *p=c; }
 }
 void panic(const char *fmt,...){

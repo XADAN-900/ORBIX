@@ -93,7 +93,7 @@ void system_shutdown(void) __attribute__((noreturn));
 enum { KEY_NONE=0, KEY_UP=0x100, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_END,
        KEY_DEL, KEY_PGUP, KEY_PGDN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_SUPER };
 typedef struct { int key; bool ctrl, alt, shift; } key_event_t;
-extern char g_clip[2048]; extern int g_cliplen; void clip_set(const char *s,int n);
+extern bool g_trkb; extern char g_clip[2048]; extern int g_cliplen; void clip_set(const char *s,int n);
 bool kbd_poll(key_event_t *e); void kbd_inject(int key,bool ctrl,bool alt,bool shift); void mouse_inject(int dx,int dy,int btn,int wheel); extern bool g_safe; void usb_init(void); void usb_poll(void);
 typedef struct { int x, y; bool l, r, m; int wheel; bool moved, changed; } mouse_state_t;
 bool mouse_poll(mouse_state_t *m);
@@ -120,8 +120,8 @@ uint32_t gfx_mix(uint32_t a,uint32_t b,int t256);
 void gfx_cursor(int x,int y);
 void gfx_wallpaper_build(void);
 void gfx_wallpaper_blit(void); void gfx_scene_save(void); void gfx_scene_restore(int x,int y,int w,int h);
-extern const uint8_t orbix_font_a[128][16][8];
-extern const uint8_t orbix_font_big[128][32][16];
+extern const uint8_t orbix_font_a[256][16][8];
+extern const uint8_t orbix_font_big[256][32][16];
 void gfx_wallpaper_style(int style);
 extern int g_wall;
 

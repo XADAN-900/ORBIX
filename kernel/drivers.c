@@ -29,13 +29,21 @@ static void ps2_drain(void){ while(inb(0x64)&1) inb(0x60); }
 
 #define KQ 64
 static key_event_t kq[KQ]; static volatile int kh, kt;
-static bool k_shift,k_ctrl,k_alt,k_caps,k_e0;
+static bool k_shift,k_ctrl,k_alt,k_caps,k_e0,k_altgr; bool g_trkb;
 static const char sc_lo[128] = {0,27,'1','2','3','4','5','6','7','8','9','0','-','=','\b','\t',
  'q','w','e','r','t','y','u','i','o','p','[',']','\n',0,'a','s','d','f','g','h','j','k','l',';','\'','`',
  0,'\\','z','x','c','v','b','n','m',',','.','/',0,'*',0,' '};
 static const char sc_hi[128] = {0,27,'!','@','#','$','%','^','&','*','(',')','_','+','\b','\t',
  'Q','W','E','R','T','Y','U','I','O','P','{','}','\n',0,'A','S','D','F','G','H','J','K','L',':','"','~',
  0,'|','Z','X','C','V','B','N','M','<','>','?',0,'*',0,' '};
+/* Turkce Q: 128 c, 129 C, 130 g, 131 G, 132 dotless-i, 133 I-dot, 134 o, 135 O, 136 s, 137 S, 138 u, 139 U */
+static const unsigned char tr_lo[128] = {0,27,'1','2','3','4','5','6','7','8','9','0','*','-','\b','\t',
+ 'q','w','e','r','t','y','u',132,'o','p',130,138,'\n',0,'a','s','d','f','g','h','j','k','l',136,'i','"',
+ 0,',','z','x','c','v','b','n','m',134,128,'.',0,'*',0,' ',[0x56]='<'};
+static const unsigned char tr_hi[128] = {0,27,'!','\'','^','+','%','&','/','(',')','=','?','_','\b','\t',
+ 'Q','W','E','R','T','Y','U','I','O','P',131,139,'\n',0,'A','S','D','F','G','H','J','K','L',137,133,'"',
+ 0,';','Z','X','C','V','B','N','M',135,129,':',0,'*',0,' ',[0x56]='>'};
+static char tr_altgr(uint8_t c){ switch(c){ case 0x10:return '@'; case 0x08:return '{'; case 0x09:return '['; case 0x0A:return ']'; case 0x0B:return '}'; case 0x0C:return '\\'; case 0x1B:return '~'; case 0x56:return '|'; case 0x05:return '$'; } return 0; }
 char g_clip[2048]; int g_cliplen;
 void clip_set(const char *s,int n){ if(n>2047) n=2047; memcpy(g_clip,s,n); g_clip[n]=0; g_cliplen=n; }
 static void kq_push(int key){
@@ -49,7 +57,7 @@ static void kbd_irq(void){
     bool rel = sc & 0x80; uint8_t c = sc & 0x7F; bool e0=k_e0; k_e0=false;
     if(c==0x2A||c==0x36){ k_shift=!rel; return; }
     if(c==0x1D){ k_ctrl=!rel; return; }
-    if(c==0x38){ k_alt=!rel; return; }
+    if(c==0x38){ if(e0) k_altgr=!rel; if(!(e0&&g_trkb)) k_alt=!rel; return; }
     if(c==0x3A){ if(!rel) k_caps=!k_caps; return; }
     if(e0 && (c==0x5B||c==0x5C)){ if(!rel) kq_push(KEY_SUPER); return; }
     if(rel) return;
@@ -62,6 +70,10 @@ static void kbd_irq(void){
     }
     if(c>=0x3B && c<=0x3E){ kq_push(KEY_F1 + (c-0x3B)); return; }
     if(c>=sizeof sc_lo) return;
+    if(g_trkb){
+        if(k_altgr){ char a=tr_altgr(c); if(a) kq_push((uint8_t)a); return; }
+        unsigned char lo=tr_lo[c]; bool let=(lo>='a'&&lo<='z')||lo>=128;
+        unsigned char o = (k_shift ^ (k_caps&&let)) ? tr_hi[c] : lo; if(o) kq_push(o); return; }
     char ch = (k_shift ? sc_hi : sc_lo)[c];
     if(k_caps && ch>='a' && ch<='z') ch -= 32; else if(k_caps && k_shift && ch>='A' && ch<='Z') ch += 32;
     if(ch) kq_push((uint8_t)ch);

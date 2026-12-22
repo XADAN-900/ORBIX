@@ -76,7 +76,7 @@ void gfx_circle(int cx,int cy,int r,uint32_t c){ ring_ex(cx,cy,r*16,r*32,c,c,256
 void gfx_ring(int cx,int cy,int r,int thick,uint32_t c1,uint32_t c2){ ring_ex(cx,cy,r*16,thick*16,c1,c2,256,false); }
 
 void gfx_char(int x,int y,char ch,uint32_t fg,int sc){
-    int c = (uint8_t)ch & 127;
+    int c = (uint8_t)ch;
     if(sc>=2){
         for(int r=0;r<32;r++) for(int b=0;b<16;b++){ int a=orbix_font_big[c][r][b]; if(a) pxa(x+b,y+r,fg,a+(a>>7)); }
     } else {

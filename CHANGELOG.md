@@ -92,3 +92,6 @@
 
 ## Clipboard
 - Shared clipboard (2 KiB): Editor Ctrl+C/Ctrl+X (current line) and Ctrl+V; Terminal Ctrl+Y (copy input line) and Ctrl+V; `clip [set text]` command. No mouse text selection yet.
+
+## Turkish characters and keyboard layout
+- Fonts now include c, g, dotless i, o, s, u (upper and lower case; internal codes 128-139). `keymap tr|us` switches between Turkish Q (with AltGr @ { [ ] } \ ~ |) and US (default). Text is stored with these internal single-byte codes, not UTF-8, so files written in the Editor show Turkish letters only inside ORBIX.

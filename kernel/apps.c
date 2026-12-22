@@ -123,7 +123,7 @@ static void editor_key(win_t *w,key_event_t *e){
         int ll=0; while(s+ll<elen&&ebuf[s+ll]!='\n') ll++; if(k==KEY_DOWN && s>elen) return; epos=s+(c<ll?c:ll); }
     else if(k=='\b'){ if(epos>0){ memmove(ebuf+epos-1,ebuf+epos,elen-epos+1); epos--; elen--; emod=true; } }
     else if(k==KEY_DEL){ if(epos<elen){ memmove(ebuf+epos,ebuf+epos+1,elen-epos); elen--; emod=true; } }
-    else if((k=='\n'||(k>=32&&k<127)||k=='\t') && elen<EMAX-1){ char ch=k=='\t'?' ':(char)k; memmove(ebuf+epos+1,ebuf+epos,elen-epos+1); ebuf[epos++]=ch; elen++; emod=true; }
+    else if((k=='\n'||(k>=32&&k<127)||(k>=128&&k<140)||k=='\t') && elen<EMAX-1){ char ch=k=='\t'?' ':(char)k; memmove(ebuf+epos+1,ebuf+epos,elen-epos+1); ebuf[epos++]=ch; elen++; emod=true; }
 }
 
 /* ===================== Calculator ===================== */
@@ -308,7 +308,7 @@ void app_reset(void){ app_qh=app_qt=0; }
 int app_open(const char *title,int w,int h){ if(w<64) w=64; if(h<48) h=48; if(w>APPW) w=APPW; if(h>APPH) h=APPH; app_w=w; app_h=h; strncpy(app_title,title,47); app_title[47]=0;
     for(int i=0;i<APPW*APPH;i++) app_px[i]=0x101828; app_reset(); win_t *g=&g_win[W_APP]; g->title=app_title; g->w=w+20; g->h=h+TH+20; g->x=gfx_w()/2-g->w/2; g->y=gfx_h()/2-g->h/2; app_used=true; wm_open(W_APP); return 0; }
 void app_rect(int x,int y,int w,int h,uint32_t c){ for(int j=y;j<y+h;j++){ if(j<0||j>=app_h) continue; for(int i=x;i<x+w;i++) if(i>=0&&i<app_w) app_px[j*APPW+i]=c; } }
-void app_text(int x,int y,uint32_t c,const char *s){ for(;*s;s++,x+=8){ unsigned ch=(unsigned char)*s&127; for(int r=0;r<16;r++) for(int k=0;k<8;k++){ int al=orbix_font_a[ch][r][k]; if(!al) continue; int px=x+k,py=y+r; if(px<0||px>=app_w||py<0||py>=app_h) continue;
+void app_text(int x,int y,uint32_t c,const char *s){ for(;*s;s++,x+=8){ unsigned ch=(unsigned char)*s&255; for(int r=0;r<16;r++) for(int k=0;k<8;k++){ int al=orbix_font_a[ch][r][k]; if(!al) continue; int px=x+k,py=y+r; if(px<0||px>=app_w||py<0||py>=app_h) continue;
         uint32_t o=app_px[py*APPW+px]; int a2=al+(al>>7); uint32_t rr=(((c>>16)&255)*a2+((o>>16)&255)*(256-a2))>>8, gg=(((c>>8)&255)*a2+((o>>8)&255)*(256-a2))>>8, bb=((c&255)*a2+(o&255)*(256-a2))>>8; app_px[py*APPW+px]=(rr<<16)|(gg<<8)|bb; } } }
 long app_event(void){ if(!g_win[W_APP].open) return -1; if(app_qh==app_qt) return 0; int c=app_q[app_qh]; app_qh=(app_qh+1)&31; return c; }
 /* ===================== Install ORBIX (durum penceresi) ===================== */
