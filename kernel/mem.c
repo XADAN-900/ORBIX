@@ -38,10 +38,11 @@ void pmm_init(void){
     for(uint64_t p=0;p<bmpages;p++){ if(!btst((bm_phys>>12)+p)){ bset((bm_phys>>12)+p); free_frames--; } }
 }
 /* Tek 4 KiB fiziksel sayfa ayir (sifirlanmis). 0 = bellek yok. */
-uint64_t pmm_alloc_page(void){
+static uint64_t pmm_alloc_page_u(void){
     for(uint64_t i=0x100;i<nframes;i++) if(!btst(i)){ bset(i); free_frames--; memset((void*)(g_boot.hhdm+(i<<12)),0,4096); return i<<12; }
     return 0;
 }
+uint64_t pmm_alloc_page(void){ uint64_t fl=irq_save(); uint64_t r=pmm_alloc_page_u(); irq_restore(fl); return r; }
 /* Cihaz belleklerini (MMIO) HHDM adresine, onbellegi kapali olarak esler. Bootloader yalnizca RAM'i eslemis olabilir. */
 #define PG_P 1ull
 #define PG_RW 2ull
@@ -65,18 +66,20 @@ bool vmm_map_mmio(uint64_t phys,uint64_t size){
     }
     return true;
 }
-void pmm_free_page(uint64_t phys){ uint64_t i=phys>>12; if(i<nframes&&btst(i)){ bclr(i); free_frames++; } }
+void pmm_free_page(uint64_t phys){ uint64_t fl=irq_save(); uint64_t i=phys>>12; if(i<nframes&&btst(i)){ bclr(i); free_frames++; } irq_restore(fl); }
 #define PG_US 4ull
 static uint64_t *tbl_u(uint64_t *t,int idx,bool create){ if(t[idx]&PG_P){ if(t[idx]&PG_PS) return 0; t[idx]|=PG_US; return (uint64_t*)(g_boot.hhdm+(t[idx]&0x000FFFFFFFFFF000ull)); }
     if(!create) return 0; uint64_t pg=pmm_alloc_page(); if(!pg) return 0; t[idx]=pg|PG_P|PG_RW|PG_US; return (uint64_t*)(g_boot.hhdm+pg); }
-bool vmm_map_user(uint64_t va,uint64_t phys,bool w){
-    uint64_t cr3; __asm__ volatile("mov %%cr3,%0":"=r"(cr3)); uint64_t *pml4=(uint64_t*)(g_boot.hhdm+(cr3&0x000FFFFFFFFFF000ull));
+/* Surec adres alani: ust yari (cekirdek) paylasilir, alt yari surece ozel. */
+uint64_t vmm_new_space(void){ uint64_t cr3; __asm__ volatile("mov %%cr3,%0":"=r"(cr3)); uint64_t pg=pmm_alloc_page(); if(!pg) return 0;
+    const uint64_t *src=(const uint64_t*)(g_boot.hhdm+(cr3&0x000FFFFFFFFFF000ull)); uint64_t *dst=(uint64_t*)(g_boot.hhdm+pg); for(int i=256;i<512;i++) dst[i]=src[i]; return pg; }
+bool vmm_map_user(uint64_t space,uint64_t va,uint64_t phys,bool w){
+    uint64_t *pml4=(uint64_t*)(g_boot.hhdm+space);
     uint64_t *pdpt=tbl_u(pml4,(va>>39)&511,true); if(!pdpt) return false; uint64_t *pd=tbl_u(pdpt,(va>>30)&511,true); if(!pd) return false;
-    uint64_t *pt=tbl_u(pd,(va>>21)&511,true); if(!pt) return false; pt[(va>>12)&511]=phys|PG_P|PG_US|(w?PG_RW:0); __asm__ volatile("invlpg (%0)"::"r"(va):"memory"); return true; }
-void vmm_unmap_user(uint64_t va){
-    uint64_t cr3; __asm__ volatile("mov %%cr3,%0":"=r"(cr3)); uint64_t *pml4=(uint64_t*)(g_boot.hhdm+(cr3&0x000FFFFFFFFFF000ull));
-    uint64_t *pdpt=tbl_u(pml4,(va>>39)&511,false); if(!pdpt) return; uint64_t *pd=tbl_u(pdpt,(va>>30)&511,false); if(!pd) return; uint64_t *pt=tbl_u(pd,(va>>21)&511,false); if(!pt) return;
-    pt[(va>>12)&511]=0; __asm__ volatile("invlpg (%0)"::"r"(va):"memory"); }
+    uint64_t *pt=tbl_u(pd,(va>>21)&511,true); if(!pt) return false; pt[(va>>12)&511]=phys|PG_P|PG_US|(w?PG_RW:0); return true; }
+static void free_tables(uint64_t phys,int level){ uint64_t *t=(uint64_t*)(g_boot.hhdm+phys); if(level>1) for(int i=0;i<512;i++) if(t[i]&PG_P) free_tables(t[i]&0x000FFFFFFFFFF000ull,level-1); pmm_free_page(phys); }
+/* yalniz sayfa TABLOLARINI birakir; veri sayfalarini surec kendisi birakir */
+void vmm_free_space(uint64_t space){ uint64_t *pml4=(uint64_t*)(g_boot.hhdm+space); for(int i=0;i<256;i++) if(pml4[i]&PG_P) free_tables(pml4[i]&0x000FFFFFFFFFF000ull,3); pmm_free_page(space); }
 uint64_t pmm_total_pages(void){ return total_usable_frames; }
 uint64_t pmm_free_pages(void){ return free_frames; }
 
@@ -102,7 +105,7 @@ void heap_init(void){
     head = (blk_t*)(g_boot.hhdm + start);
     head->size = run - sizeof(blk_t); head->next = 0; head->free = true; hsize = run;
 }
-void *kmalloc(size_t n){
+static void *kmalloc_u(size_t n){
     n = (n + 15) & ~15ull; if(!n) n = 16;
     for(blk_t *b=head;b;b=b->next){
         if(!b->free || b->size < n) continue;
@@ -115,12 +118,14 @@ void *kmalloc(size_t n){
     }
     return 0;
 }
+void *kmalloc(size_t n){ uint64_t fl=irq_save(); void *p=kmalloc_u(n); irq_restore(fl); return p; }
 void *kzalloc(size_t n){ void *p=kmalloc(n); if(p) memset(p,0,n); return p; }
-void kfree(void *p){
+static void kfree_u(void *p){
     if(!p) return; blk_t *b = (blk_t*)p - 1; b->free = true; hused -= b->size;
     for(blk_t *c=head;c;c=c->next)
         while(c->free && c->next && c->next->free){ c->size += sizeof(blk_t)+c->next->size; c->next = c->next->next; }
 }
+void kfree(void *p){ uint64_t fl=irq_save(); kfree_u(p); irq_restore(fl); }
 void *krealloc(void *p,size_t n){
     if(!p) return kmalloc(n); blk_t *b=(blk_t*)p-1; if(b->size>=n) return p;
     void *q=kmalloc(n); if(!q) return 0; memcpy(q,p,b->size); kfree(p); return q;

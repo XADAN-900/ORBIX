@@ -293,7 +293,7 @@ static void help_draw(win_t *w){
      "",
      "Works today: desktop, files, editor, SATA/NVMe/USB disks, FAT,",
      "e1000 network (DHCP, DNS, https), HDA audio, UEFI install.",
-     "Not yet: web browser, multi-process, Wi-Fi, ACPI, Linux apps." };
+     "Not yet: SMP, user accounts, Wi-Fi, Bluetooth, Linux apps." };
     for(int i=0;i<16;i++){ gfx_text(x,y,l[i],(i==4)?p.text:p.dim,1); y+=20; }
 }
 static void img_win_draw(win_t *w){ static bool tried; if(!image_loaded()&&!tried){ tried=true; char e[64]; if(image_make_demo("/home/demo.bmp",0)==0 || fs_lookup("/home/demo.bmp",0)>=0) image_load("/home/demo.bmp",0,e,sizeof e); } image_draw(w->x+10,w->y+TH+10,w->w-20,w->h-TH-20); }
@@ -378,6 +378,7 @@ void apps_place(int W,int H){
     g_win[W_TASK]=(win_t){ W/2-250,150,500,380,"Task Manager",false,task_draw,0,task_click };
     g_win[W_HELP]=(win_t){ W/2-300,100,600,400,"What is ORBIX?",false,help_draw,0,0 };
     g_win[W_IMG]=(win_t){ W/2-300,110,600,460,"Image Viewer",false,img_win_draw,0,0 };
+    g_win[W_WEB]=(win_t){ W/2-(W>940?450:W/2-10),50,W>940?900:W-20,H>760?640:H-120,"ORBIX Web",false,browser_draw,browser_key,browser_click };
     g_win[W_APP]=(win_t){ W/2-170,140,340,260,"App",false,app_draw,app_key,0 };
     g_win[W_INST]=(win_t){ W/2-340,H/2-250,680,440,"Install ORBIX",false,inst_draw,0,inst_click };
 }

@@ -26,7 +26,7 @@ def keys(s):
 time.sleep(15); c("sendkey ret"); time.sleep(12); c("sendkey ctrl-alt-t"); time.sleep(1)
 keys("http get https://10.0.2.2:18443/hello.txt\n"); time.sleep(15); n1=len([x for x in hits if x=="/hello.txt"]); c("screendump /tmp/tls1.ppm")
 keys("download http://10.0.2.2:18080/ca.pem ca.pem\n"); time.sleep(4); keys("tls addca ca.pem\n"); time.sleep(1.5)
-keys("http get https://10.0.2.2:18443/hello.txt\n"); time.sleep(20); n2=len([x for x in hits if x=="/hello.txt"]); c("screendump /tmp/tls2.ppm"); p.terminate(); p.wait()
+keys("http get https://10.0.2.2:18443/hello.txt\n"); time.sleep(20); n2=len([x for x in hits if x=="/hello.txt"]); c("screendump /tmp/tls2.ppm"); keys("browse https://10.0.2.2:18443/hello.txt\n"); time.sleep(20); n3=len([x for x in hits if x=="/hello.txt"]); p.terminate(); p.wait()
 ok=True
-for n,v in (("untrusted server certificate is rejected (no request sent)",n1==0),("after 'tls addca' HTTPS request succeeds over TLS",n2==1)): print(("PASS " if v else "FAIL ")+n); ok&=v
+for n,v in (("untrusted server certificate is rejected (no request sent)",n1==0),("after 'tls addca' HTTPS request succeeds over TLS",n2==1),("web browser loads an https page (background thread)",n3==2 and "[web] loaded https://" in open(log,errors="ignore").read())): print(("PASS " if v else "FAIL ")+n); ok&=v
 sys.exit(0 if ok else 1)

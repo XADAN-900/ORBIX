@@ -48,10 +48,13 @@ static int c_exit(int ac,char **av){ (void)ac;(void)av;
     exit_req=true; return 0; }
 static int c_echo(int ac,char **av){ for(int i=1;i<ac;i++) out("%s%s",av[i],i+1<ac?" ":""); out("\n"); return 0; }
 static void fmt_up(char *b,size_t n){ uint64_t s=timer_ticks()/timer_hz(); ksnprintf(b,n,"%luh %02lum %02lus",s/3600,(s/60)%60,s%60); }
+static void user_write(const char *p,size_t n);
 static int c_gui(int ac,char **av){ if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"gui programs need the desktop (not available in Recovery)\n"); return 1; } if(ac<2){ out("usage: gui <program>\n"); return 1; } const char *nm=av[1]; char pa[64]; const char *q=nm; if(*nm!='/'){ ksnprintf(pa,sizeof pa,"/bin/%s",nm); q=pa; }
     int n=fs_lookup(q,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ ksnprintf(pa,sizeof pa,"/pkg/%s/bin/%s",nm,nm); n=fs_lookup(pa,cwd); f=fs_node(n); } if(!f||f->dir){ outc(C_ERR,"no such program: %s\n",nm); return 1; }
     char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *p2=av[i];*p2&&k<158;p2++) ab[k++]=*p2; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab);
-    int r=user_run_bg(f->data,f->size,nm); if(r==-9){ outc(C_ERR,"another user program is already running\n"); return 1; } if(r){ outc(C_ERR,"cannot start\n"); return 1; } out("started %s in the background\n",nm); return 0; }
+    user_set_output(user_write); int r=user_run_bg(f->data,f->size,nm); if(r==-9){ outc(C_ERR,"too many user programs running (max 8)\n"); return 1; } if(r<0){ outc(C_ERR,"cannot start\n"); return 1; } out("started %s in the background (pid %d)\n",nm,r); return 0; }
+static int c_browse(int ac,char **av){ if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"the web browser needs the desktop (not available in Recovery)\n"); return 1; } browser_open(ac>1?av[1]:0); return 0; }
+static int c_bg(int ac,char **av){ if(ac<2){ out("usage: bg <program> [args]   (runs alongside other programs, own memory)\n"); return 1; } return c_gui(ac,av); }
 static long katoi(const char *s){ long v=0; while(*s>='0'&&*s<='9') v=v*10+(*s++-'0'); return v; }
 static int c_clip(int ac,char **av){ if(ac>=2&&!strcmp(av[1],"set")){ char b[256]; int n=0; for(int i=2;i<ac;i++){ if(i>2&&n<255) b[n++]=' '; for(const char *p=av[i];*p&&n<255;p++) b[n++]=*p; } clip_set(b,n); }
     if(!g_cliplen) out("(clipboard empty)\n"); else out("%s\n",g_clip); return 0; }
@@ -159,6 +162,15 @@ static int c_fat(int ac,char **av){ if(ac<2){ out("usage: fat mount <disk> | fat
     if(!strcmp(av[1],"mkdir")){ if(ac<3||fat_mkdir(av[2])){ outc(C_ERR,"cannot create directory\n"); return 1; } return 0; }
     if(!strcmp(av[1],"rm")){ if(ac<3||fat_rm(av[2])){ outc(C_ERR,"cannot remove (missing, or directory not empty)\n"); return 1; } return 0; }
     outc(C_ERR,"unknown fat command\n"); return 1; }
+static int c_ext4(int ac,char **av){ if(ac<2){ out("usage: ext4 mount <disk> | ext4 ls [path] | ext4 cat <path> | ext4 copy <path> [name]   (ext2/3/4, read-only)\n"); return 1; }
+    if(!strcmp(av[1],"mount")){ int d=ac>2?(int)katoi(av[2]):0; int r=ext4_mount(d); if(r){ outc(C_ERR,"cannot mount disk %d as ext2/3/4 (error %d)\n",d,r); return 1; } out("Mounted disk %d (ext, read-only)\n",d); return 0; }
+    if(!ext4_mounted()){ outc(C_ERR,"no ext disk mounted (use: ext4 mount <disk>)\n"); return 1; }
+    if(!strcmp(av[1],"ls")){ if(ext4_ls(ac>2?av[2]:"/",fat_emit)){ outc(C_ERR,"no such directory\n"); return 1; } return 0; }
+    if((!strcmp(av[1],"cat")||!strcmp(av[1],"copy"))&&ac>2){ uint8_t *b; uint32_t n; int r=ext4_read(av[2],&b,&n); if(r){ outc(C_ERR,"cannot read %s (%d; regular files up to 1 MiB)\n",av[2],r); return 1; }
+        if(!strcmp(av[1],"cat")){ for(uint32_t i=0;i<n&&i<4000;i++) out("%c",(b[i]>=32&&b[i]<127)||b[i]=='\n'?b[i]:'.'); out("\n"); kfree(b); return 0; }
+        const char *nm=ac>3?av[3]:av[2]; if(ac<=3){ for(const char *p=av[2];*p;p++) if(*p=='/') nm=p+1; } int nd=fs_lookup(nm,cwd); if(nd<0) nd=fs_create(nm,cwd,false); if(nd<0||fs_write(nd,b,n,false)<0){ outc(C_ERR,"cannot save %s\n",nm); kfree(b); return 1; }
+        kprintf("[ext4] copied %s -> %s (%u bytes)\n",av[2],nm,(unsigned)n); out("copied %u bytes to %s\n",(unsigned)n,nm); kfree(b); return 0; }
+    outc(C_ERR,"unknown ext4 command\n"); return 1; }
 static int c_disklist(int ac,char **av){ (void)ac;(void)av;
     if(!disk_count()){ outc(C_WARN,"No disks found. "); out("Supported: SATA (AHCI), NVMe and USB mass storage (BOT, 512-byte sectors, no hubs).\n"); return 1; }
     out("%-5s %-34s %-10s %s\n","DISK","MODEL","SIZE","BUS"); for(int i=0;i<disk_count();i++){ const disk_t *d=disk_get(i); out("%-5d %-34s %-6lu MiB %s\n",i,d->model,d->sectors>>11,d->port==100?"NVMe":"SATA/AHCI"); } return 0; }
@@ -231,14 +243,14 @@ static int c_netresolve(int ac,char **av){ if(ac<3){ outc(C_ERR,"usage: network 
 static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av[2],&ip)||!net_parse_ip(av[3],&gw)){ outc(C_ERR,"usage: network configure <ip> <gateway>   e.g. 10.0.2.15 10.0.2.2\n"); return 1; }
     net_setip(ip,gw); out("IPv4 set (static, /24). Use 'network dhcp' for DHCP.\n"); return 0; }
 static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
-extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[],up_guidemo[],up_guidemo_end[];
+extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[],up_guidemo[],up_guidemo_end[],up_isotest[],up_isotest_end[];
 static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
-static void install_progs(int a,int b){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end},{"guidemo",up_guidemo,up_guidemo_end}};
+static void install_progs(int a,int b){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end},{"guidemo",up_guidemo,up_guidemo_end},{"isotest",up_isotest,up_isotest_end}};
     if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true);
     for(int i=a;i<b;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
 /* order: 0 hello 1 sysinfo 2 crash 3 fileio 4 wget 5 libctest 6 guidemo. Only wget is a normal tool; the rest are developer self-test programs (command: testprogs). */
 void shell_install_bin(void){ install_progs(4,5); }
-static int c_testprogs(int ac,char **av){ install_progs(0,4); install_progs(5,7); out("Installed developer test programs in /bin: hello sysinfo crash fileio libctest guidemo\n"); return 0; }
+static int c_testprogs(int ac,char **av){ install_progs(0,4); install_progs(5,8); out("Installed developer test programs in /bin: hello sysinfo crash fileio libctest guidemo isotest\n"); return 0; }
 static const char *resolve_cmd(const char *n,char *buf,int cap){
     if(strchr_(n,'/')) return n; ksnprintf(buf,cap,"/bin/%s",n); if(fs_lookup(buf,0)>0) return buf;
     int pd=fs_lookup("/pkg",0); if(pd>0){ int k[64]; int c=fs_children(pd,k,64); for(int i=0;i<c;i++){ ksnprintf(buf,cap,"/pkg/%s/bin/%s",fs_node(k[i])->name,n); if(fs_lookup(buf,0)>0) return buf; } }
@@ -338,6 +350,9 @@ static const cmd_t cmds[] = {
  {"tls",c_tls,"tls [addca file]","TLS status / add a CA certificate"},
  {"audio",c_audio,"audio","Audio device status (Intel HDA)"},
  {"play",c_play,"play <hz> [ms] | <wav>","Play a tone or WAV file via Intel HDA"},
+ {"ext4",c_ext4,"ext4 mount|ls|cat|copy","Read ext2/3/4 disks (read-only)"},
+ {"browse",c_browse,"browse [url]","Open the text web browser (http/https)"},
+ {"bg",c_bg,"bg <program> [args]","Run a program in the background (own address space)"},
  {"beep",c_beep,"beep [hz] [ms]","PC speaker beep (for sound card output use: play)"},
  {"date",c_date,"date","Show RTC date and time"},
  {"theme",c_theme,"theme dark|light","Switch terminal/desktop theme"},

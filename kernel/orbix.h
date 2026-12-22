@@ -138,6 +138,12 @@ int  fs_create(const char *path, int cwd, bool dir);
 int  fs_remove(int node);
 int  fs_write(int node, const void *d, size_t n, bool append);
 int  fs_root(void);
+static inline uint64_t irq_save(void){ uint64_t f; __asm__ volatile("pushfq; pop %0; cli":"=r"(f)::"memory"); return f; }
+static inline void irq_restore(uint64_t f){ if(f&0x200) __asm__ volatile("sti"::: "memory"); }
+void arch_set_rsp0(uint64_t v); void sched_set_space(uint64_t cr3,uint64_t rsp0,void *proc); void *sched_proc(void); int sched_self(void);
+uint64_t vmm_new_space(void); bool vmm_map_user(uint64_t space,uint64_t va,uint64_t phys,bool w); void vmm_free_space(uint64_t space);
+void user_proc_free(void *p); int user_count(void); void http_unlock(int tid);
+void pmm_free_page(uint64_t phys);
 void user_set_args(const char *a);
 int app_open(const char *title,int w,int h); void app_rect(int x,int y,int w,int h,uint32_t c); void app_text(int x,int y,uint32_t c,const char *s); long app_event(void); void app_reset(void); int user_run_bg(const uint8_t *elf,size_t n,const char *name);
 void spk_beep(uint32_t hz,uint32_t ms);
@@ -180,6 +186,8 @@ int net_ping(uint32_t ip,int *ticks);               /* 0 tamam, -1 ARP yok, -2 z
 int net_dhcp(void); int net_resolve(const char *name,uint32_t *ip); uint32_t net_getdns(void);
 int tcp_connect(uint32_t ip,uint16_t port); int tcp_send(const void *d,int n); int tcp_recv(void *buf,int max,int ticks); void tcp_close(void);
 int tls_connect(uint32_t ip,const char *host,uint16_t port,char *err,int ecap); int tls_send(const void *d,int n); int tls_recv(void *b,int n); void tls_close(void); int tls_addca(const uint8_t *pem,size_t len); int tls_nanchors(void);
+bool url_join(const char *base,const char *href,char *out,int cap); int http_get_follow(const char *url,uint8_t *out,int cap,int *status,char *err,int ecap,char *final,int fcap);
+void browser_open(const char *url); bool browser_poll(void); void browser_wheel(int d); struct win; void browser_draw(struct win *w); void browser_key(struct win *w,key_event_t *e); void browser_click(struct win *w,int rx,int ry);
 int http_get(const char *url,uint8_t *out,int cap,int *status,char *err,int ecap);
 bool net_parse_ip(const char *s,uint32_t *ip);
 
@@ -192,6 +200,7 @@ extern volatile uint64_t g_sched_switches;
 
 /* ---- disk (AHCI/SATA, salt-okunur) ---- */
 typedef struct { char model[41]; uint64_t sectors; int port; } disk_t;
+int ext4_mount(int disk); int ext4_mounted(void); int ext4_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)); int ext4_read(const char *path,uint8_t **buf,uint32_t *size);
 int fat_mount(int disk); int fat_ls(const char *path,void (*emit)(const char *name,bool dir,uint32_t size)); int fat_read(const char *path,uint8_t **buf,uint32_t *size); int fat_mounted_disk(void); int fat_write(const char *path,const void *data,uint32_t n); int fat_mkdir(const char *path); int fat_rm(const char *path);
 void disk_add_usb(const char *m,uint64_t sec); int usb_disk_rw(uint64_t lba,uint32_t cnt,void *buf,bool wr);
 void acpi_init(uint64_t rsdp); bool acpi_poweroff(void); void acpi_reset(void);
@@ -220,7 +229,7 @@ int orbfs_remove(const char *name); const orbfs_ent_t *orbfs_entry(int i); uint6
 typedef struct win { int x,y,w,h; const char *title; bool open;
     void (*draw)(struct win*); void (*key)(struct win*,key_event_t*); void (*click)(struct win*,int,int);
     bool min, max; int sx,sy,sw,sh; } win_t;
-enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, W_IMG, W_APP, NWIN };
+enum { W_TERM, W_FILES, W_EDIT, W_CALC, W_SETS, W_MON, W_HW, W_INST, W_DISK, W_NET, W_TASK, W_HELP, W_IMG, W_WEB, W_APP, NWIN };
 typedef struct { uint32_t bg, panel, title, text, dim, line, accent; } pal_t;
 extern win_t g_win[NWIN];
 extern int g_mx, g_my;

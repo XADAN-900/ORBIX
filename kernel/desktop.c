@@ -2,7 +2,7 @@
 /* ORBIX Desktop: pencere yoneticisi, ust cubuk, dock, kisayollar. Uygulamalar apps.c'de. */
 #define TITLE_H 30
 int g_focus = -1; uint32_t g_fps;
-static int zorder[NWIN] = { W_APP, W_IMG, W_TASK, W_HELP, W_DISK, W_NET, W_INST, W_HW, W_MON, W_SETS, W_CALC, W_EDIT, W_FILES, W_TERM };
+static int zorder[NWIN] = { W_APP, W_WEB, W_IMG, W_TASK, W_HELP, W_DISK, W_NET, W_INST, W_HW, W_MON, W_SETS, W_CALC, W_EDIT, W_FILES, W_TERM };
 static int drag = -1, dgx, dgy; static uint32_t frames, fps_tick;
 
 static void raise_win(int id){
@@ -82,7 +82,7 @@ static const mitem_t mitems[] = {
   {"Accessories",-1,0,0},
   {"Files",W_FILES,RGB(224,150,40),1}, {"Text Editor",W_EDIT,RGB(60,150,220),2}, {"Calculator",W_CALC,RGB(230,90,110),3},
   {"Graphics",-1,0,0}, {"Image Viewer",W_IMG,RGB(220,110,160),10},
-  {"Network",-1,0,0}, {"Network",W_NET,RGB(60,140,200),9},
+  {"Network",-1,0,0}, {"Network",W_NET,RGB(60,140,200),9}, {"Web Browser",W_WEB,RGB(46,140,220),9},
   {"Help",-1,0,0}, {"What is ORBIX? / How to use",W_HELP,RGB(70,140,200),11} };
 #define NMI ((int)(sizeof mitems/sizeof mitems[0]))
 #define MI_H 38
@@ -203,9 +203,10 @@ void desktop_run(void){
     mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke;
     bool full=true, hover=false; uint64_t lastdraw=0; int last_hk=-1; bool scene_ok=false;
     for(;;){
-        net_poll(); usb_poll(); if(inst_poll()) full=true;
+        net_poll(); usb_poll(); if(inst_poll()) full=true; if(browser_poll()) full=true;
         mouse_state_t n; while(mouse_poll(&n)){ bool btn=(n.l!=prev_l); ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); gfx_cursor_move(ms.x,ms.y);
-            if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); full=true; }
+            if(n.wheel && g_win[W_WEB].open && inside(&g_win[W_WEB],ms.x,ms.y)){ browser_wheel(-n.wheel*3); full=true; }
+            else if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); full=true; }
             if(btn) full=true; else { int hk=hover_key(ms.x,ms.y); if(hk!=last_hk){ last_hk=hk; hover=true; } } }
         while(kbd_poll(&ke)){ full=true;
             if(g_pop&&ke.key==27){ g_pop=POP_NONE; continue; }

@@ -103,7 +103,7 @@ try:
         check("ring 3 program fetched a page over TCP/HTTP (syscall 10)", "[user] http_get ok 21 bytes status 200" in L)
         check("PNG and JPEG decoded (stb_image)", "[image] t.png 64x48 (decoded" in L and "[image] t.jpg 64x48 (decoded" in L)
         check("ring 3 program built with libc (musl+printf) ran correctly", "[user] writefile /home/libc.txt 24 bytes" in L)
-        check("ring 3 GUI program opened a window and exited cleanly (gui syscalls)", a.recovery or ("[user] gui guidemo start" in L and "[user] gui guidemo exit r=0 code=0" in L))
+        check("ring 3 GUI program opened a window and exited cleanly (gui syscalls)", a.recovery or ("[user] bg guidemo start" in L and "[user] bg guidemo exit code=0" in L))
         check("ring 3 crash contained, kernel survived", "[user] crash contained" in L and "KERNEL PANIC" not in L)
         check("AHCI disk identified", "[ahci] disk 0:" in L)
         check("disk sector read OK (data verified)", "[ahci] read lba=1 ok: ORBIX-DISK-TEST" in L)

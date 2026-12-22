@@ -9,6 +9,7 @@ static struct tss tss;
 static uint8_t ist1_stack[16384] __attribute__((aligned(16)));
 static uint8_t rsp0_stack[16384] __attribute__((aligned(16)));
 extern void gdt_flush(struct gdtr *);
+void arch_set_rsp0(uint64_t v){ tss.rsp[0]=v?v:(uint64_t)(rsp0_stack+sizeof rsp0_stack); }
 
 static void gdt_set(int i, uint8_t access, uint8_t gran){
     gdt.e[i] = (struct gdt_entry){ 0, 0, 0, access, gran, 0 };

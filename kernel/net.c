@@ -20,13 +20,14 @@ static void arp_put(uint32_t ip,const uint8_t *m){ for(int i=0;i<8;i++) if(arp[i
     arp[arpn&7].ip=ip; memcpy(arp[arpn&7].mac,m,6); arp[arpn&7].ok=true; arpn++; }
 static uint8_t *arp_get(uint32_t ip){ for(int i=0;i<8;i++) if(arp[i].ok&&arp[i].ip==ip) return arp[i].mac; return 0; }
 
-static void send_frame(const void *d,int len){
+static void send_frame_u(const void *d,int len){
     if(!present) return;
     int t=tx_cur; for(int i=0;i<1000000 && tx[t].cmd && !(tx[t].status&1);i++);
     memcpy(txbuf+t*2048,d,len); if(len<60){ memset(txbuf+t*2048+len,0,60-len); len=60; }
     tx[t].addr=phys(txbuf+t*2048); tx[t].len=len; tx[t].cmd=0x0B; tx[t].status=0;   /* EOP|IFCS|RS */
     tx_cur=(t+1)%NTX; W(0x3818,tx_cur); txn++;
 }
+static void send_frame(const void *d,int len){ uint64_t fl=irq_save(); send_frame_u(d,len); irq_restore(fl); }
 static uint16_t csum(const void *d,int n){ uint32_t s=0; const uint8_t *p=d; for(int i=0;i+1<n;i+=2) s+=(p[i]<<8)|p[i+1]; if(n&1) s+=p[n-1]<<8;
     while(s>>16) s=(s&0xFFFF)+(s>>16); return (uint16_t)~s; }
 
@@ -136,10 +137,11 @@ static void handle(const uint8_t *f,int len){
         else if(ic[0]==0 && ((ic[4]<<8)|ic[5])==want_id && ((ic[6]<<8)|ic[7])==want_seq){ got_reply=1; reply_from=src; }
     }
 }
-void net_poll(void){
+static void net_poll_u(void){
     if(!present) return;
     while(rx[rx_cur].status&1){ int len=rx[rx_cur].len; rxn++; handle(rxbuf[rx_cur],len); rx[rx_cur].status=0; W(0x2818,rx_cur); rx_cur=(rx_cur+1)%NRX; }
 }
+void net_poll(void){ uint64_t fl=irq_save(); net_poll_u(); irq_restore(fl); }
 void net_init(void){
     const pci_dev_t *d=pci_find_id(0x8086,0x100E); if(!d) d=pci_find_id(0x8086,0x10D3); if(!d) d=pci_find_id(0x8086,0x100F);
     if(!d){ kprintf("[net] desteklenen ag karti yok (yalnizca Intel e1000/e1000e)\n"); return; }

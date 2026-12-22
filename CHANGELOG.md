@@ -105,3 +105,8 @@
 - **Audio**: Intel HDA driver (immediate-command interface), `audio`, `play <hz> [ms]`, `play file.wav` (16-bit PCM, 44.1/48 kHz). Tested in QEMU by capturing the output to a WAV (440 Hz tone verified). Not tested on real hardware.
 - **ACPI**: RSDP/FADT/_S5 parsing: real power-off via PM1a, FADT reset register for reboot. No AML interpreter (no battery/thermal/sleep).
 - Stale "not implemented" texts for DHCP/DNS/TCP fixed (these existed already).
+
+## Processes, web browser, ext2/3/4
+- **Multi-process**: every user program has its own address space (PML4) and kernel stack; up to 8 run concurrently (`bg <program>`, `gui <program>`), preemptive; syscalls check that user pointers are really mapped. One GUI app window at a time. No fork/exec/pipes, single CPU. tools/mp_test.py.
+- **Web browser** (`browse <url>` or menu > Web Browser): text browser for http/https with links, Back, scrolling, redirects, UTF-8/Turkish letters. No CSS, JavaScript, images, forms or cookies. tools/web_test.py.
+- **ext2/3/4 read-only** (`ext4 mount|ls|cat|copy`): own reader (lwext4 was not used because parts of it are GPL). Journal is not replayed. tools/ext4_test.py.

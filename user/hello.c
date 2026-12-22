@@ -14,6 +14,9 @@ int main(void){
         { long c=0xFFFFFF; sc5(13,12,10,(long)"Ring 3 GUI program (q = quit)",0,c); sc5(13,12,34,(long)"keys pressed:",0,0x9AA4C8); buf[0]=0; int n=keys,i=0; char t[12]; int k=0; if(!n) t[k++]='0'; while(n){ t[k++]='0'+n%10; n/=10; } while(k) buf[i++]=t[--k]; buf[i]=0; sc5(13,120,34,(long)buf,0,0x7DF9FF);
           if(last){ char l[2]={(char)last,0}; sc5(13,12,56,(long)"last key:",0,0x9AA4C8); sc5(13,90,56,(long)l,0,0x7DF9FF); } }
         x+=dx; if(x<4||x>316) dx=-dx; sc(14,0,0,0); sc(8,16,0,0); }
+#elif defined(PROG_ISOTEST)
+    static volatile long mine; mine=sc(3,0,0,0); for(int i=0;i<20;i++){ sc(8,150,0,0); if(mine!=sc(3,0,0,0)){ puts_("isotest: MEMORY CORRUPTED\n"); return 1; } }
+    puts_("isotest: pid "); putnum(mine); puts_(" kept its own memory\n"); return (int)mine;
 #elif defined(PROG_WGET)
     char url[160]; if(sc(9,(long)url,sizeof url,0)<=0){ puts_("usage: run wget <http(s)://host[:port]/path>\n"); return 1; }
     static char body[8192]; long n=sc(10,(long)url,(long)body,sizeof body-1); if(n<0){ puts_("http error\n"); return 2; }
