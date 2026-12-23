@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=orbix-1.0-test
-          cp out/orbix-*.iso out/orbix-1.0-x86_64.iso
+          ISO="$RUNNER_TEMP/orbix-1.0-x86_64.iso"; cp out/orbix-*.iso "$ISO"
           gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --target "$GITHUB_SHA" --prerelease --title "ORBIX 1.0 (test)" \
             --notes "Test surumu: canli USB acilisi sanal makinede denendi; diske kurulum henuz test edilmedi. Rufus: DD mode, Secure Boot kapali."
-          gh release upload $TAG out/orbix-1.0-x86_64.iso --clobber
+          gh release upload $TAG "$ISO" --clobber

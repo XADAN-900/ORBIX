@@ -47,7 +47,7 @@ ln -sf ../orbix-report.service $S/graphical.target.wants/orbix-report.service
 sed -i 's/^iso_name=.*/iso_name="orbix"/; s/^iso_label=.*/iso_label="ORBIX_$(date +%Y%m)"/; s/^iso_publisher=.*/iso_publisher="ORBIX"/; s/^iso_application=.*/iso_application="ORBIX Linux"/' $P/profiledef.sh
 cat >> $P/profiledef.sh <<'EOT'
 airootfs_image_type="squashfs"
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '256K')
 file_permissions+=(["/usr/local/bin/orbix-live"]="0:0:755" ["/usr/local/bin/orbix-finalize"]="0:0:755" ["/usr/local/bin/orbix-update"]="0:0:755"
   ["/usr/local/bin/orbix-wallpaper"]="0:0:755" ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755" ["/usr/local/bin/orbix-brand"]="0:0:755")
 install_dir="orbix"
