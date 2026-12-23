@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Monitor
+Name=Gorev Yoneticisi
 Exec=xfce4-taskmanager
-Icon=orbix-dock-monitor
+Icon=orbix-monitor
 Terminal=false
+NoDisplay=true

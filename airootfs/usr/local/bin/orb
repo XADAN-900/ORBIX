@@ -1,0 +1,33 @@
+#!/bin/sh
+# ORBIX paket yoneticisi: Debian/apt tarzi komutlar
+usage(){ cat <<'T'
+orb - ORBIX paket yoneticisi
+  sudo orb update              guncelleme listesini yenile
+  sudo orb upgrade             sistemi guncelle
+  sudo orb install <paket>     paket kur
+  sudo orb remove <paket>      paket kaldir
+  sudo orb autoremove          gereksiz paketleri temizle
+  orb search <kelime>          paket ara
+  orb show <paket>             paket bilgisi
+  orb list                     kurulu paketler
+  sudo orb clean               indirme onbellegini bosalt
+T
+}
+c=$1; [ $# -gt 0 ] && shift
+case "$c" in
+  update|upgrade|install|remove|purge|autoremove|clean) [ "$(id -u)" = 0 ] || exec sudo "$0" "$c" "$@" ;;
+esac
+synced(){ ls /var/lib/pacman/sync/core.db >/dev/null 2>&1; }
+case "$c" in
+  update) pacman -Sy; new=$(curl -fsSL https://raw.githubusercontent.com/XADAN-900/ORBIX/main/SNAPSHOT 2>/dev/null)
+          [ -n "$new" ] && [ "$new" != "$(cat /etc/orbix-snapshot)" ] && echo "Yeni ORBIX surumu var ($new): sudo orb upgrade" ;;
+  upgrade) exec orbix-update ;;
+  install) synced || pacman -Sy; exec pacman -S --needed "$@" ;;
+  remove|purge) exec pacman -Rns "$@" ;;
+  autoremove) o=$(pacman -Qtdq) && exec pacman -Rns $o; echo "Kaldirilacak paket yok." ;;
+  clean) exec pacman -Sc ;;
+  search) synced || { echo "Once: sudo orb update"; exit 1; }; exec pacman -Ss "$@" ;;
+  show) pacman -Si "$@" 2>/dev/null || exec pacman -Qi "$@" ;;
+  list) exec pacman -Q ;;
+  *) usage ;;
+esac

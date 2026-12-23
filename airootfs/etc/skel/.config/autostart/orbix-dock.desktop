@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=ORBIX dock
+Exec=/usr/local/bin/orbix-dock

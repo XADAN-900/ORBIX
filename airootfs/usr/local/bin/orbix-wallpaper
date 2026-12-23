@@ -1,8 +1,0 @@
-#!/bin/sh
-sleep 2
-for m in $(xrandr --query | awk '/ connected/{print $1}'); do
-  p=/backdrop/screen0/monitor$m/workspace0
-  xfconf-query -c xfce4-desktop -p $p/last-image -n -t string -s /usr/share/backgrounds/orbix/orbix.png
-  xfconf-query -c xfce4-desktop -p $p/image-style -n -t int -s 5
-done
-xfdesktop --reload

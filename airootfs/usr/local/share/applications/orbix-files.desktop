@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Files
+Name=Dosyalar
 Exec=thunar
-Icon=orbix-dock-files
+Icon=orbix-files
 Terminal=false
+NoDisplay=true

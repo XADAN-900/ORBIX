@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Install
+Name=ORBIX'i Kur
 Exec=sudo -E calamares
-Icon=orbix-dock-install
+Icon=orbix-install
 Terminal=false
+NoDisplay=true

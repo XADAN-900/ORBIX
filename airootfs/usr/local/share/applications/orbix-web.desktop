@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Web
+Name=Internet
 Exec=firefox
-Icon=orbix-dock-web
+Icon=orbix-web
 Terminal=false
+NoDisplay=true

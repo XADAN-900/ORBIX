@@ -5,6 +5,7 @@ Type = Package
 Target = filesystem
 Target = grub
 Target = xfdesktop
+Target = bash
 
 [Action]
 Description = ORBIX marka ayarlari

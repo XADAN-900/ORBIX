@@ -2,5 +2,6 @@
 Type=Application
 Name=Terminal
 Exec=xfce4-terminal
-Icon=orbix-dock-terminal
+Icon=orbix-terminal
 Terminal=false
+NoDisplay=true

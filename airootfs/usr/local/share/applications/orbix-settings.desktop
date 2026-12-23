@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Settings
+Name=Ayarlar
 Exec=xfce4-settings-manager
-Icon=orbix-dock-settings
+Icon=orbix-settings
 Terminal=false
+NoDisplay=true

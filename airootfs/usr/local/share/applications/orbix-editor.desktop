@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Editor
+Name=Metin Duzenleyici
 Exec=mousepad
-Icon=orbix-dock-editor
+Icon=orbix-editor
 Terminal=false
+NoDisplay=true

@@ -60,8 +60,10 @@ firefox
 gnome-themes-extra
 papirus-icon-theme
 ttf-dejavu
-noto-fonts
 zram-generator
 timeshift
 gparted
 plymouth
+plank
+bash-completion
+git

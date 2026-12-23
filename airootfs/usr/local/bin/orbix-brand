@@ -7,4 +7,5 @@ printf 'ORBIX Linux \\r (\\l)\n\n' > /etc/issue
 [ -f /etc/default/grub ] && sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ORBIX"/' /etc/default/grub
 # XFCE varsayilan duvar kagidi dosyalarinin yerine ORBIX (ilk karede bile bizimki gorunsun)
 for f in /usr/share/backgrounds/xfce/*; do [ -f "$f" ] && cp /usr/share/backgrounds/orbix/orbix.png "$f"; done
+grep -q orbix.bashrc /etc/skel/.bashrc 2>/dev/null || echo '. /etc/orbix.bashrc' >> /etc/skel/.bashrc
 exit 0
