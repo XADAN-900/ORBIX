@@ -52,10 +52,13 @@ file_permissions+=(["/usr/local/bin/orbix-live"]="0:0:755" ["/usr/local/bin/orbi
   ["/usr/local/bin/orbix-wallpaper"]="0:0:755" ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755" ["/usr/local/bin/orbix-brand"]="0:0:755")
 install_dir="orbix"
 EOT
-# Acilis ekrani ve menu metinleri
-cp "$SRC/boot/splash.png" $P/syslinux/splash.png
-find $P/syslinux $P/efiboot $P/grub -type f \( -name '*.cfg' -o -name '*.conf' \) -exec sed -i 's/Arch Linux/ORBIX/g; s/ORBIX install medium/ORBIX Live/g; s/archlinux\.org/github.com\/XADAN-900\/ORBIX/g' {} +
-# Acilis menusu; copytoram=n: kurulum sihirbazi squashfs'i USB'den okur
-grep -rl 'archisobasedir=' $P/efiboot $P/syslinux $P/grub | xargs sed -i 's/archisobasedir=/copytoram=n archisobasedir=/g'
+# Acilis menusu: releng'in kalabalik menusu yerine yalnizca ORBIX ve guvenli grafik
+rm -rf $P/efiboot/loader/entries/* $P/syslinux/*.cfg
+cp "$SRC"/boot/loader/entries/*.conf $P/efiboot/loader/entries/
+cp "$SRC/boot/loader/loader.conf" $P/efiboot/loader/
+cp "$SRC/boot/syslinux.cfg" "$SRC/boot/splash.png" $P/syslinux/
+# Acilis animasyonu (plymouth) canli initramfs'te
+sed -i 's/\budev\b/udev plymouth/' $A/etc/mkinitcpio.conf.d/archiso.conf
+grep -q 'udev plymouth' $A/etc/mkinitcpio.conf.d/archiso.conf
 
 mkarchiso -v -w $W/work -o "$OUT" $P

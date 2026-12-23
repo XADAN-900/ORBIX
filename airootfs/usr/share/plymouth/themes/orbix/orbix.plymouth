@@ -1,0 +1,7 @@
+[Plymouth Theme]
+Name=ORBIX
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/orbix
+ScriptFile=/usr/share/plymouth/themes/orbix/orbix.script

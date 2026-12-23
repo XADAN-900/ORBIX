@@ -23,15 +23,15 @@ jobs:
           docker run --rm --privileged -v "$PWD:/src" archlinux:latest /src/build.sh 2>&1 | tee build.log
       - name: Boot test
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 python3-pil >/dev/null
-          sudo python3 tools/boot-test.py out/orbix-*.iso ci
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil >/dev/null
+          rc=0; for m in bios uefi; do sudo python3 tools/boot-test.py out/orbix-*.iso ci $m || rc=1; done; exit $rc
       - name: Publish result to ci-results branch
         if: always()
         run: |
           sudo chown -R "$USER" ci 2>/dev/null || true
           mkdir -p ci
           tail -n 300 build.log > ci/build-tail.txt || true
-          for n in boot screen; do [ -f ci/$n.ppm ] && python3 -c "from PIL import Image; Image.open('ci/$n.ppm').save('ci/$n.png')"; done
+          python3 -c "import glob; from PIL import Image; [Image.open(f).save(f[:-4]+'.png') for f in glob.glob('ci/*.ppm')]"
           rm -f ci/*.ppm
           ls -l out > ci/iso.txt 2>/dev/null || true
           echo "commit=$GITHUB_SHA status=${{ job.status }}" > ci/status.txt

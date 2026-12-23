@@ -4,6 +4,7 @@ Operation = Upgrade
 Type = Package
 Target = filesystem
 Target = grub
+Target = xfdesktop
 
 [Action]
 Description = ORBIX marka ayarlari
