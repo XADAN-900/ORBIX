@@ -253,7 +253,7 @@ static int c_netcfg(int ac,char **av){ uint32_t ip,gw; if(ac<4||!net_parse_ip(av
     net_setip(ip,gw); out("IPv4 set (static, /24). Use 'network dhcp' for DHCP.\n"); return 0; }
 static fsnode_t *need_file(const char *p){ int n=fs_lookup(p,cwd); fsnode_t *f=fs_node(n); if(!f||f->dir){ outc(C_ERR,"no such file: %s\n",p); return 0; } return f; }
 extern const uint8_t up_hello[],up_hello_end[],up_sysinfo[],up_sysinfo_end[],up_crash[],up_crash_end[],up_fileio[],up_fileio_end[],up_wget[],up_wget_end[],up_libctest[],up_libctest_end[],up_guidemo[],up_guidemo_end[],up_isotest[],up_isotest_end[];
-static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } }
+static void user_write(const char *b,size_t n){ char t[257]; while(n){ size_t c=n>256?256:n; memcpy(t,b,c); t[c]=0; out("%s",t); b+=c; n-=c; } if(T){ const char *rp=term_reply(T); if(rp) user_tty_input(rp,strlen(rp)); } }
 static void install_progs(int a,int b){ struct { const char *n; const uint8_t *s,*e; } p[]={{"hello",up_hello,up_hello_end},{"sysinfo",up_sysinfo,up_sysinfo_end},{"crash",up_crash,up_crash_end},{"fileio",up_fileio,up_fileio_end},{"wget",up_wget,up_wget_end},{"libctest",up_libctest,up_libctest_end},{"guidemo",up_guidemo,up_guidemo_end},{"isotest",up_isotest,up_isotest_end}};
     if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true); if(fs_lookup("/tmp",0)<0) fs_create("/tmp",0,true);
     for(int i=a;i<b;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
@@ -375,13 +375,13 @@ static int tty_start(const char *prog,const char *args){
     user_set_output(user_write); user_set_cwd(cwd); user_set_name(prog[0]=='/'?prog:f->name);
     char full[160]; fs_path(nd,full,sizeof full); user_set_name(full);
     int r=user_run_tty(f->data,f->size,f->name,args); if(r<0){ outc(C_ERR,"cannot start %s (%s)\n",prog,r==-4?"its dynamic loader is missing":r==-9?"a program is already attached":"bad or too large program"); return 1; }
-    tty_on=true; len=pos=0; line[0]=0; return 0; }
+    tty_on=true; len=pos=0; line[0]=0; user_tty_size(term_cols(T),term_rows(T)); return 0; }
 static int c_linux(int ac,char **av){ if(ac<2){ out("usage: linux <program> [args]   (keyboard goes to the program; Ctrl+D end of input, Ctrl+C stop)\n"); return 1; }
     char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *q=av[i];*q&&k<158;q++) ab[k++]=*q; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; return tty_start(av[1],ab); }
 static int c_sh(int ac,char **av){ (void)ac; (void)av; const char *w[]={"busybox","/busybox","/home/busybox","/bin/busybox"};
     for(int i=0;i<4;i++){ int n=fs_lookup(w[i],cwd); if(n>=0) return tty_start(w[i],"sh -i"); }
     outc(C_ERR,"sh needs a static busybox binary. Copy one here (e.g. 'fat copy busybox') and run sh again.\n"); return 1; }
-void shell_poll(void){ if(tty_on&&!user_tty_active()){ tty_on=false; len=pos=0; line[0]=0; term_putc(T,'\n'); prompt(); } }
+void shell_poll(void){ if(tty_on&&!user_tty_active()){ tty_on=false; len=pos=0; line[0]=0; term_reset_modes(T); term_putc(T,'\n'); prompt(); } }
 
 static const cmd_t cmds[] = {
  {"linux",c_linux,"linux <program> [args]","Run a Linux program attached to the keyboard"},
@@ -600,10 +600,19 @@ bool shell_exit_requested(void){ bool r=exit_req; exit_req=false; return r; }
 void shell_key(term_t *t,key_event_t *e){
     T=t; int k=e->key;
     if(tty_on&&user_tty_active()){
+        int m=user_tty_mode();
+        if(m&1){ /* ham mod: tuslar oldugu gibi programa */
+            char q[8]; const char *out_=q; q[1]=0;
+            if(e->ctrl&&k>='a'&&k<='z'){ if(k=='c'&&!(m&4)){ term_puts(T,"^C\n"); user_tty_kill(); return; } q[0]=(char)(k&31); }
+            else if(k=='\n') q[0]=(m&8)?'\n':'\r'; else if(k=='\b') q[0]=127;
+            else if(k==KEY_UP) out_="\033[A"; else if(k==KEY_DOWN) out_="\033[B"; else if(k==KEY_RIGHT) out_="\033[C"; else if(k==KEY_LEFT) out_="\033[D";
+            else if(k==KEY_HOME) out_="\033[H"; else if(k==KEY_END) out_="\033[F"; else if(k==KEY_DEL) out_="\033[3~"; else if(k==KEY_PGUP) out_="\033[5~"; else if(k==KEY_PGDN) out_="\033[6~";
+            else if(k>0&&k<127) q[0]=(char)k; else return;
+            user_tty_input(out_,strlen(out_)); return; }
         if(e->ctrl){ if(k=='c'){ term_puts(T,"^C\n"); user_tty_kill(); } else if(k=='d') user_tty_eof(); return; }
         if(k=='\n'){ term_putc(T,'\n'); line[len]='\n'; user_tty_input(line,len+1); len=pos=0; line[0]=0; }
-        else if(k=='\b'){ if(len){ len--; pos=len; term_puts(T,"\b \b"); } }
-        else if(k>=32&&k<127&&len<250){ line[len++]=(char)k; pos=len; term_putc(T,(char)k); }
+        else if(k=='\b'){ if(len){ len--; pos=len; if(!(m&2)) term_puts(T,"\b \b"); } }
+        else if(k>=32&&k<127&&len<250){ line[len++]=(char)k; pos=len; if(!(m&2)) term_putc(T,(char)k); }
         return; }
     if(pw_act){ if(e->ctrl&&k=='c'){ pw_act=0; term_puts(T,"^C\n"); prompt(); } else if(k=='\n') pw_done(); else if(k=='\b'){ if(pw_len) pw_len--; } else if(!e->ctrl&&k>=32&&k<127&&pw_len<63) pw_buf[pw_len++]=(char)k; return; }
     if(e->ctrl){

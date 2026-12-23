@@ -14,6 +14,9 @@ bool url_join(const char *base,const char *href,char *out,int cap){
             b[n]=0; ksnprintf(out,cap,"%s%s",b,href); } }
     for(char *c=out;*c;c++) if(*c=='#'){ *c=0; break; } return true; }
 void http_unlock(int tid){ if(owner==tid) owner=-1; }
+/* Linux soketleri tek TCP baglantisini http ile paylasir */
+bool net_claim(void){ uint64_t fl=irq_save(); bool ok=owner<0; if(ok) owner=1000; irq_restore(fl); return ok; }
+void net_release(void){ if(owner==1000) owner=-1; }
 static int http_get1(const char *url,uint8_t *out,int cap,int *status,char *err,int ecap){
     *status=0; bool tls=!strncmp(url,"https://",8);
     if(!tls&&strncmp(url,"http://",7)){ ksnprintf(err,ecap,"URL must start with http:// or https://"); return -1; }

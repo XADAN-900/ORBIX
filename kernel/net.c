@@ -50,7 +50,9 @@ static void send_udp(uint32_t sip,uint32_t dip,const uint8_t *dmac,uint16_t sp,u
     static uint8_t f[700]; if(n>600) return; memset(f,0,14+28); memcpy(f,dmac,6); memcpy(f+6,mac,6); f[12]=8; f[13]=0;
     uint8_t *ip=f+14; int tl=28+n; ip[0]=0x45; ip[2]=tl>>8; ip[3]=tl; ip[8]=64; ip[9]=17; uint32_t s=be32(sip),d=be32(dip); memcpy(ip+12,&s,4); memcpy(ip+16,&d,4);
     uint16_t c=csum(ip,20); ip[10]=c>>8; ip[11]=c; uint8_t *u=ip+20; u[0]=sp>>8; u[1]=sp; u[2]=dp>>8; u[3]=dp; u[4]=(8+n)>>8; u[5]=8+n; memcpy(u+8,pl,n); send_frame(f,14+tl); }
+static struct { uint32_t ip; uint16_t sp,dp,len; bool used; uint8_t d[600]; } uq[4];   /* soket UDP kuyrugu (yerel port 40100-40199) */
 static void handle_udp(const uint8_t *ip,int ihl,int tot,uint32_t src,uint32_t dst){
+    if(dst==my_ip&&tot-ihl>=8){ const uint8_t *h=ip+ihl; uint16_t d=(h[2]<<8)|h[3]; int l=((h[4]<<8)|h[5])-8; if(d>=40100&&d<40200){ if(l>=0&&l<=600&&ihl+8+l<=tot) for(int i=0;i<4;i++) if(!uq[i].used){ uq[i].used=true; uq[i].ip=src; uq[i].sp=(h[0]<<8)|h[1]; uq[i].dp=d; uq[i].len=l; memcpy(uq[i].d,h+8,l); break; } return; } }
     if(!(dst==my_ip||dst==0xFFFFFFFFu||my_ip==0)) return; const uint8_t *u=ip+ihl; if(tot-ihl<8) return; uint16_t dp=(u[2]<<8)|u[3]; int len=((u[4]<<8)|u[5])-8;
     if(dp!=udp_want||len<0||len>600||ihl+8+len>tot) return; memcpy(udp_buf,u+8,len); udp_len=len; udp_src=src; udp_got=1; }
 static bool wait_udp(int ticks){ uint64_t t0=timer_ticks(); while(timer_ticks()-t0<(uint64_t)ticks && !udp_got){ net_poll(); hlt(); } return udp_got; }
@@ -76,6 +78,9 @@ int net_dhcp(void){
         kprintf("[net] dhcp lease %u.%u.%u.%u gw %u.%u.%u.%u dns %u.%u.%u.%u\n",yi>>24,yi>>16&255,yi>>8&255,yi&255,gw_ip>>24,gw_ip>>16&255,gw_ip>>8&255,gw_ip&255,dns_ip>>24,dns_ip>>16&255,dns_ip>>8&255,dns_ip&255); udp_want=0; return 0; }
     my_ip=old; udp_want=0; return -2; }
 uint32_t net_getdns(void){ return dns_ip; }
+int net_udp_send(uint32_t ip,uint16_t sport,uint16_t dport,const void *d,int n){ if(!present) return -3; if(n>600) return -4; uint8_t *m=get_mac(ip); if(!m) return -1; uint8_t mm[6]; memcpy(mm,m,6); send_udp(my_ip,ip,mm,sport,dport,d,n); return n; }
+int net_udp_recv(uint16_t port,void *buf,int max,uint32_t *ip,uint16_t *sp){ net_poll(); for(int i=0;i<4;i++) if(uq[i].used&&uq[i].dp==port){ if(!buf) return 1; int n=uq[i].len<max?uq[i].len:max; memcpy(buf,uq[i].d,n); if(ip) *ip=uq[i].ip; if(sp) *sp=uq[i].sp; uq[i].used=false; return n; } return -1; }
+void net_udp_drop(uint16_t port){ for(int i=0;i<4;i++) if(uq[i].dp==port) uq[i].used=false; }
 int net_resolve(const char *name,uint32_t *out){
     if(!present) return -3; uint8_t *mc=get_mac(dns_ip); if(!mc) return -1; uint8_t mm[6]; memcpy(mm,mc,6);
     uint8_t q[300]; memset(q,0,12); q[0]=0x4F; q[1]=0x52; q[2]=1; q[5]=1; int k=12; const char *p=name;
@@ -109,6 +114,7 @@ static void handle_tcp(const uint8_t *ip,int ihl,int tot,uint32_t src,uint32_t d
     int plen=tot-ihl-doff; const uint8_t *pl=t+doff;
     if(plen>0){ if(seq==rcv_nxt&&(uint32_t)plen<=TCPBUF-(t_head-t_tail)){ for(int i=0;i<plen;i++) tbuf[(t_head+i)%TCPBUF]=pl[i]; t_head+=plen; rcv_nxt+=plen; } tcp_seg(0x10,snd_nxt,0,0); }
     if((fl&1)&&seq+(plen>0?plen:0)==rcv_nxt){ rcv_nxt++; ts=TS_FIN; tcp_seg(0x10,snd_nxt,0,0); } }
+int tcp_ready(void){ net_poll(); return t_head!=t_tail||ts!=TS_EST; }
 int tcp_connect(uint32_t ip,uint16_t port){
     if(!present) return -3; if(!tbuf){ tbuf=kmalloc(TCPBUF); if(!tbuf) return -4; } uint8_t *m=get_mac(ip); if(!m) return -1; memcpy(t_mac,m,6);
     t_dip=ip; t_dp=port; t_sp=49152+(timer_ticks()&0x3FFF); t_head=t_tail=0; snd_una=(uint32_t)timer_ticks()*64000u+1234u; snd_nxt=snd_una+1; rcv_nxt=0; ts=TS_SYN;
@@ -122,7 +128,7 @@ int tcp_send(const void *data,int n){
 int tcp_recv(void *buf,int max,int ticks){
     uint64_t t0=timer_ticks(); for(;;){ net_poll(); if(t_head!=t_tail){ int n=0; uint8_t *o=buf; while(n<max&&t_head!=t_tail){ o[n++]=tbuf[t_tail%TCPBUF]; t_tail++; } return n; }
         if(ts==TS_FIN||ts==TS_CLOSED) return 0; if(ts==TS_RST) return -3; if(timer_ticks()-t0>=(uint64_t)ticks) return -1; hlt(); } }
-void tcp_close(void){ if(ts==TS_EST||ts==TS_FIN){ tcp_seg(0x11,snd_nxt,0,0); uint64_t t0=timer_ticks(); while(timer_ticks()-t0<timer_hz()/5){ net_poll(); hlt(); } } ts=TS_CLOSED; }
+void tcp_close(void){ if(ts==TS_EST||ts==TS_FIN){ tcp_seg(0x11,snd_nxt,0,0); uint64_t fl; __asm__ volatile("pushfq; pop %0":"=r"(fl)); uint64_t t0=timer_ticks(); while((fl&0x200)&&timer_ticks()-t0<timer_hz()/5){ net_poll(); hlt(); } } ts=TS_CLOSED; }
 static volatile int got_reply; static uint16_t want_id, want_seq; static uint32_t reply_from;
 static void handle(const uint8_t *f,int len){
     if(len<14) return; uint16_t et=(f[12]<<8)|f[13];
