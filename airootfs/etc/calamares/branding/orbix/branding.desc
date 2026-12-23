@@ -1,5 +1,7 @@
 ---
 componentName: orbix
+windowExpanding: normal
+windowSize: 1000px,550px
 strings:
   productName: ORBIX Linux
   shortProductName: ORBIX

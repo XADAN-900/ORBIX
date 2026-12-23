@@ -6,7 +6,9 @@ os.makedirs(out, exist_ok=True)
 serial = f"{out}/{mode}-serial.log"
 kvm = ["-enable-kvm", "-cpu", "host"] if os.path.exists("/dev/kvm") else []
 fw = ["-bios", "/usr/share/ovmf/OVMF.fd"] if mode == "uefi" else []
-p = subprocess.Popen(["qemu-system-x86_64", *kvm, *fw, "-m", "1024", "-smp", "2", "-cdrom", iso, "-boot", "d", "-display", "none", "-vga", "none", "-device", "virtio-vga,xres=1024,yres=600",
+disk = f"/tmp/disk-{mode}.img"
+with open(disk, "wb") as d: d.truncate(20 << 30)
+p = subprocess.Popen(["qemu-system-x86_64", *kvm, *fw, "-m", "1024", "-smp", "2", "-cdrom", iso, "-boot", "d", "-drive", f"file={disk},format=raw,if=virtio", "-display", "none", "-vga", "none", "-device", "virtio-vga,xres=1024,yres=600",
     "-serial", f"file:{serial}", "-qmp", f"unix:/tmp/qmp-{mode},server,nowait", "-usb", "-device", "usb-tablet",
     "-fw_cfg", "name=opt/orbix-ci,string=1", "-nic", "user,model=virtio-net-pci"])
 time.sleep(1)
