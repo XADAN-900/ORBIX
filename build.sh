@@ -7,6 +7,9 @@ MIRROR="Server=https://archive.archlinux.org/repos/$DATE/\$repo/os/\$arch"
 echo "$MIRROR" > /etc/pacman.d/mirrorlist
 pacman -Syyuu --noconfirm
 pacman -S --noconfirm --needed archiso base-devel git sudo
+# Eksik paket adlarini derlemeden once topluca bildir
+missing=$(comm -23 <(sort "$SRC/packages.orbix") <( (pacman -Slq; pacman -Sgq) | sort -u))
+[ -z "$missing" ] || { echo "EKSIK PAKETLER: $missing"; exit 1; }
 
 # Calamares (kurulum sihirbazi) resmi depoda yok: AUR'dan derlenip yerel depoya konur
 id builder >/dev/null 2>&1 || useradd -m builder
