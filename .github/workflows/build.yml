@@ -31,8 +31,8 @@ jobs:
           sudo chown -R "$USER" ci 2>/dev/null || true
           mkdir -p ci
           tail -n 300 build.log > ci/build-tail.txt || true
-          [ -f ci/screen.ppm ] && python3 -c "from PIL import Image; Image.open('ci/screen.ppm').save('ci/screen.png')"
-          rm -f ci/screen.ppm
+          for n in boot screen; do [ -f ci/$n.ppm ] && python3 -c "from PIL import Image; Image.open('ci/$n.ppm').save('ci/$n.png')"; done
+          rm -f ci/*.ppm
           ls -l out > ci/iso.txt 2>/dev/null || true
           echo "commit=$GITHUB_SHA status=${{ job.status }}" > ci/status.txt
           cd ci && git init -q -b ci-results && git config user.name ci && git config user.email ci@users.noreply.github.com
@@ -42,3 +42,12 @@ jobs:
           name: orbix-iso
           path: out/*.iso
           compression-level: 0
+      - name: Publish public release (plain .iso)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=orbix-1.0-test
+          cp out/orbix-*.iso out/orbix-1.0-x86_64.iso
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --target "$GITHUB_SHA" --prerelease --title "ORBIX 1.0 (test)" \
+            --notes "Test surumu: canli USB acilisi sanal makinede denendi; diske kurulum henuz test edilmedi. Rufus: DD mode, Secure Boot kapali."
+          gh release upload $TAG out/orbix-1.0-x86_64.iso --clobber

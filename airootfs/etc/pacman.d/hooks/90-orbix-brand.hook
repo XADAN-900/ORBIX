@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = grub
+
+[Action]
+Description = ORBIX marka ayarlari
+When = PostTransaction
+Exec = /bin/sh /usr/local/bin/orbix-brand

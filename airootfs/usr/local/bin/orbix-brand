@@ -1,0 +1,8 @@
+#!/bin/sh
+# Gorunen dagitim adi her yerde ORBIX olsun (kurulumda ve paket guncellemesinden sonra calisir)
+rm -f /etc/os-release
+printf 'NAME="ORBIX"\nPRETTY_NAME="ORBIX Linux"\nID=orbix\nID_LIKE=arch\nLOGO=orbix-logo\nHOME_URL="https://github.com/XADAN-900/ORBIX"\n' > /etc/os-release
+cp /etc/os-release /usr/lib/os-release
+printf 'ORBIX Linux \\r (\\l)\n\n' > /etc/issue
+[ -f /etc/default/grub ] && sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ORBIX"/' /etc/default/grub
+exit 0

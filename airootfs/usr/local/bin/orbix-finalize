@@ -1,8 +1,7 @@
 #!/bin/sh
 # --common: marka ve ayna. Parametresiz: Calamares hedef sistemde calistirir, canli ortam ayarlarini temizler.
 set -e
-rm -f /etc/os-release
-printf 'NAME="ORBIX"\nPRETTY_NAME="ORBIX Linux"\nID=orbix\nID_LIKE=arch\nLOGO=orbix-logo\n' > /etc/os-release
+/bin/sh /usr/local/bin/orbix-brand
 printf 'Server=https://archive.archlinux.org/repos/%s/$repo/os/$arch\n' "$(cat /etc/orbix-snapshot)" > /etc/pacman.d/mirrorlist
 [ "$1" = --common ] && exit 0
 cp /usr/lib/modules/*/vmlinuz /boot/vmlinuz-linux

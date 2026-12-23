@@ -8,6 +8,9 @@ kvm = ["-enable-kvm", "-cpu", "host"] if os.path.exists("/dev/kvm") else []
 p = subprocess.Popen(["qemu-system-x86_64", *kvm, "-m", "3072", "-smp", "2", "-cdrom", iso, "-boot", "d", "-display", "none", "-vga", "virtio",
     "-serial", f"file:{serial}", "-monitor", "unix:/tmp/mon,server,nowait", "-fw_cfg", "name=opt/orbix-ci,string=1", "-nic", "user,model=virtio-net-pci"])
 ok, t0 = False, time.time()
+def shot(name):
+    s = socket.socket(socket.AF_UNIX); s.connect("/tmp/mon"); s.sendall(f"screendump {out}/{name}.ppm\n".encode()); time.sleep(2); s.close()
+time.sleep(6); shot("boot")
 while time.time() - t0 < (420 if kvm else 1200) and p.poll() is None:
     time.sleep(10)
     if os.path.exists(serial) and b"ORBIX-REPORT-END" in open(serial, "rb").read():

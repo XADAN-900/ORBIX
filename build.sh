@@ -49,10 +49,13 @@ cat >> $P/profiledef.sh <<'EOT'
 airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
 file_permissions+=(["/usr/local/bin/orbix-live"]="0:0:755" ["/usr/local/bin/orbix-finalize"]="0:0:755" ["/usr/local/bin/orbix-update"]="0:0:755"
-  ["/usr/local/bin/orbix-wallpaper"]="0:0:755" ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755")
+  ["/usr/local/bin/orbix-wallpaper"]="0:0:755" ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755" ["/usr/local/bin/orbix-brand"]="0:0:755")
+install_dir="orbix"
 EOT
+# Acilis ekrani ve menu metinleri
+cp "$SRC/boot/splash.png" $P/syslinux/splash.png
+find $P/syslinux $P/efiboot $P/grub -type f \( -name '*.cfg' -o -name '*.conf' \) -exec sed -i 's/Arch Linux/ORBIX/g; s/ORBIX install medium/ORBIX Live/g; s/archlinux\.org/github.com\/XADAN-900\/ORBIX/g' {} +
 # Acilis menusu; copytoram=n: kurulum sihirbazi squashfs'i USB'den okur
-grep -rl 'Arch Linux' $P/efiboot $P/syslinux $P/grub | xargs sed -i 's/Arch Linux/ORBIX/g'
 grep -rl 'archisobasedir=' $P/efiboot $P/syslinux $P/grub | xargs sed -i 's/archisobasedir=/copytoram=n archisobasedir=/g'
 
 mkarchiso -v -w $W/work -o "$OUT" $P
