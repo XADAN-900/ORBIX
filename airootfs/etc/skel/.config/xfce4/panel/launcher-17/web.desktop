@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Web
+Exec=firefox
+Icon=orbix-dock-web
+Terminal=false

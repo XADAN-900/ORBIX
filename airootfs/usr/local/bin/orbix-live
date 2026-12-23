@@ -1,0 +1,9 @@
+#!/bin/sh
+# Yalnizca canli USB/ISO'da: 'live' kullanicisini olustur, otomatik giris yap
+id live >/dev/null 2>&1 || useradd -m -G wheel,video,audio,storage,network -s /bin/bash live
+passwd -d live
+groupadd -rf autologin; gpasswd -a live autologin
+echo 'live ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/orbix-live
+mkdir -p /etc/lightdm/lightdm.conf.d
+printf '[Seat:*]\nautologin-user=live\nautologin-session=xfce\n' > /etc/lightdm/lightdm.conf.d/50-orbix-live.conf
+/usr/local/bin/orbix-finalize --common

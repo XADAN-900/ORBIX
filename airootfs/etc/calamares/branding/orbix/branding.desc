@@ -1,0 +1,20 @@
+---
+componentName: orbix
+strings:
+  productName: ORBIX Linux
+  shortProductName: ORBIX
+  version: "1.0"
+  shortVersion: "1.0"
+  versionedName: ORBIX Linux 1.0
+  shortVersionedName: ORBIX 1.0
+  bootloaderEntryName: ORBIX
+images:
+  productLogo: logo.png
+  productIcon: logo.png
+slideshow: show.qml
+slideshowAPI: 2
+style:
+  SidebarBackground: "#090b15"
+  SidebarText: "#d8dbe8"
+  SidebarTextCurrent: "#ffffff"
+  SidebarBackgroundCurrent: "#6c5ce7"

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fc295"/><stop offset="1" stop-color="#2fac7a"/></linearGradient><rect x="13" y="0" width="54" height="54" rx="11.88" fill="url(#g)"/><g transform="translate(24.34,11.34) scale(1.305)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 18h.01" />
+  <path d="M12 2v8" />
+  <path d="m15 7-3 3-3-3" />
+  <path d="M6 18h.01" />
+  <rect x="2" y="14" width="20" height="8" rx="2" />
+</g><text x="40" y="74" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="12" fill="#c9cde0">Install</text></svg>

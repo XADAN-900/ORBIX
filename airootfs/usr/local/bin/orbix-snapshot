@@ -1,0 +1,5 @@
+#!/bin/sh
+# Her paket isleminden once Btrfs anlik goruntusu (yalnizca kurulu sistemde)
+[ -d /run/archiso ] && exit 0
+[ "$(findmnt -no FSTYPE /)" = btrfs ] || exit 0
+timeshift --create --btrfs --scripted --comments "pacman oncesi" || echo "Uyari: anlik goruntu alinamadi"

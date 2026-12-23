@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Install
+Exec=sudo -E calamares
+Icon=orbix-dock-install
+Terminal=false

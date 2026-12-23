@@ -1,0 +1,9 @@
+[Unit]
+Description=ORBIX CI boot report
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/orbix-report
+
+[Install]
+WantedBy=graphical.target

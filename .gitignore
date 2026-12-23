@@ -1,6 +1,5 @@
+out/
+ci/
 build/
-*.o
-*.d
 *.iso
-*.elf
 __pycache__/

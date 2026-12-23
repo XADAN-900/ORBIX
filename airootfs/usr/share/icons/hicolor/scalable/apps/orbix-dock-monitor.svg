@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ab4d0"/><stop offset="1" stop-color="#2a9fc4"/></linearGradient><rect x="13" y="0" width="54" height="54" rx="11.88" fill="url(#g)"/><g transform="translate(24.34,11.34) scale(1.305)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+  <path d="M18 17V9" />
+  <path d="M13 17V5" />
+  <path d="M8 17v-3" />
+</g><text x="40" y="74" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="12" fill="#c9cde0">Monitor</text></svg>

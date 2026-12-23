@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# ORBIX ISO derleyici. Ayricalikli bir Arch Linux kapsayicisinda root olarak calisir.
+set -euxo pipefail
+SRC=$(cd "$(dirname "$0")" && pwd); W=/tmp/orbix; OUT=$SRC/out
+DATE=$(cat "$SRC/SNAPSHOT")
+MIRROR="Server=https://archive.archlinux.org/repos/$DATE/\$repo/os/\$arch"
+echo "$MIRROR" > /etc/pacman.d/mirrorlist
+pacman -Syyuu --noconfirm
+pacman -S --noconfirm --needed archiso base-devel git sudo
+
+# Calamares (kurulum sihirbazi) resmi depoda yok: AUR'dan derlenip yerel depoya konur
+id builder >/dev/null 2>&1 || useradd -m builder
+echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+mkdir -p $W/repo
+for pkg in ckbcomp calamares; do
+  sudo -u builder git clone --depth 1 https://aur.archlinux.org/$pkg.git /home/builder/$pkg
+  (cd /home/builder/$pkg && sudo -u builder makepkg -si --noconfirm --skippgpcheck)
+  cp /home/builder/$pkg/*.pkg.tar.zst $W/repo/
+done
+rm -f $W/repo/*-debug-*
+repo-add $W/repo/orbixlocal.db.tar.gz $W/repo/*.pkg.tar.zst
+
+# Profil: archiso'nun resmi 'releng' profili + ORBIX katmani
+cp -r /usr/share/archiso/configs/releng $W/profile
+P=$W/profile; A=$P/airootfs
+rm -rf $A/etc/systemd/system/*.wants/{reflector,sshd,cloud-init,cloud-final,cloud-config,hv_,vmtoolsd,vmware,vboxservice,brltty,espeakup,livecd-,iwd,systemd-networkd,ModemManager,choose-mirror,systemd-resolved}* \
+  $A/etc/systemd/system/{choose-mirror,livecd-alsa-unmuter,livecd-talk}.service $A/etc/systemd/system/reflector.service.d \
+  $A/etc/systemd/system/getty@tty1.service.d $A/etc/systemd/network $A/etc/systemd/system/systemd-networkd* \
+  $A/etc/resolv.conf $A/etc/motd $A/root/.zlogin $A/root/.automated_script.sh
+cp -a "$SRC/airootfs/." $A/
+cp "$SRC/packages.orbix" $P/packages.x86_64
+printf 'calamares\nckbcomp\n' >> $P/packages.x86_64
+sed -i "s|^\[core\]|[orbixlocal]\nSigLevel = Optional TrustAll\nServer = file://$W/repo\n\n[core]|" $P/pacman.conf
+sed -i "s|^Include = /etc/pacman.d/mirrorlist|$MIRROR|" $P/pacman.conf
+
+# Canli sistemde ve kurulu sistemde servisler
+S=$A/etc/systemd/system
+ln -sf /usr/lib/systemd/system/graphical.target $S/default.target
+ln -sf /usr/lib/systemd/system/lightdm.service $S/display-manager.service
+for u in NetworkManager bluetooth; do ln -sf /usr/lib/systemd/system/$u.service $S/multi-user.target.wants/$u.service; done
+ln -sf ../orbix-live.service $S/multi-user.target.wants/orbix-live.service
+ln -sf ../orbix-report.service $S/graphical.target.wants/orbix-report.service
+
+sed -i 's/^iso_name=.*/iso_name="orbix"/; s/^iso_label=.*/iso_label="ORBIX_$(date +%Y%m)"/; s/^iso_publisher=.*/iso_publisher="ORBIX"/; s/^iso_application=.*/iso_application="ORBIX Linux"/' $P/profiledef.sh
+cat >> $P/profiledef.sh <<'EOT'
+airootfs_image_type="squashfs"
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
+file_permissions+=(["/usr/local/bin/orbix-live"]="0:0:755" ["/usr/local/bin/orbix-finalize"]="0:0:755" ["/usr/local/bin/orbix-update"]="0:0:755"
+  ["/usr/local/bin/orbix-wallpaper"]="0:0:755" ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755")
+EOT
+# Acilis menusu; copytoram=n: kurulum sihirbazi squashfs'i USB'den okur
+grep -rl 'Arch Linux' $P/efiboot $P/syslinux $P/grub | xargs sed -i 's/Arch Linux/ORBIX/g'
+grep -rl 'archisobasedir=' $P/efiboot $P/syslinux $P/grub | xargs sed -i 's/archisobasedir=/copytoram=n archisobasedir=/g'
+
+mkarchiso -v -w $W/work -o "$OUT" $P

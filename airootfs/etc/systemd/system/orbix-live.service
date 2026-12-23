@@ -1,0 +1,11 @@
+[Unit]
+Description=ORBIX live session setup
+ConditionPathExists=/run/archiso
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/orbix-live
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Editor
+Exec=mousepad
+Icon=orbix-dock-editor
+Terminal=false

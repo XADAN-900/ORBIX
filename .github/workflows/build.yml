@@ -1,54 +1,44 @@
 name: build
 on:
-  push: { branches: [main] }
-  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: true
 jobs:
   iso:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Bağımlılıkları yükle
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - name: Build ISO
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential xorriso qemu-system-x86 ovmf mtools python3-pil
-      - name: Limine (bootloader) hazırla
-        run: git clone --depth=1 --branch=v8.x-binary https://github.com/limine-bootloader/limine.git "$RUNNER_TEMP/limine" && make -C "$RUNNER_TEMP/limine"
-      - name: Kernel ve ISO derle
-        run: make iso LIMINE="$RUNNER_TEMP/limine" 2>&1 | tee build/build.log
-      - name: ISO bütünlük kontrolü
+          set -o pipefail
+          mkdir -p ci
+          docker run --rm --privileged -v "$PWD:/src" archlinux:latest /src/build.sh 2>&1 | tee build.log
+      - name: Boot test
         run: |
-          test -s build/orbix-x86_64.iso
-          xorriso -indev build/orbix-x86_64.iso -find / -name orbix.elf -exec lsdir 2>&1 | tail -3 || true
-          xorriso -indev build/orbix-x86_64.iso -ls /boot/limine /EFI/BOOT | grep -E "limine.conf|limine-bios.sys|BOOTX64.EFI"
-          sha256sum build/orbix-x86_64.iso | tee build/SHA256SUMS.txt
-      - name: QEMU boot testi (BIOS, Live)
-        run: python3 tools/qemu_test.py build/orbix-x86_64.iso
-      - name: QEMU boot testi (UEFI, Live)
-        run: python3 tools/qemu_test.py build/orbix-x86_64.iso --uefi
-      - name: QEMU boot testi (BIOS, Recovery)
-        run: python3 tools/qemu_test.py build/orbix-x86_64.iso --recovery
-      - name: QEMU boot testi (UEFI, Recovery)
-        run: python3 tools/qemu_test.py build/orbix-x86_64.iso --uefi --recovery
-      - name: Installer testi (UEFI, diske kur ve ISO'suz aç)
-        run: python3 tools/install_test.py build/orbix-x86_64.iso
-      - name: Kalıcılık testi (yeniden başlatma)
-        run: python3 tools/persist_test.py build/orbix-x86_64.iso
-      - name: ISO yükle (yalnızca başarılı derlemede)
-        uses: actions/upload-artifact@v4
-        with:
-          name: ORBIX-x86_64-ISO
-          path: |
-            build/orbix-x86_64.iso
-            build/SHA256SUMS.txt
-          if-no-files-found: error
-      - name: Günlükleri ve ekran görüntülerini sakla
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 python3-pil >/dev/null
+          sudo python3 tools/boot-test.py out/orbix-*.iso ci
+      - name: Publish result to ci-results branch
         if: always()
-        uses: actions/upload-artifact@v4
+        run: |
+          sudo chown -R "$USER" ci 2>/dev/null || true
+          mkdir -p ci
+          tail -n 300 build.log > ci/build-tail.txt || true
+          [ -f ci/screen.ppm ] && python3 -c "from PIL import Image; Image.open('ci/screen.ppm').save('ci/screen.png')"
+          rm -f ci/screen.ppm
+          ls -l out > ci/iso.txt 2>/dev/null || true
+          echo "commit=$GITHUB_SHA status=${{ job.status }}" > ci/status.txt
+          cd ci && git init -q -b ci-results && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add -A && git commit -qm result && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci-results
+      - uses: actions/upload-artifact@v4
         with:
-          name: ORBIX-build-logs
-          path: |
-            build/build.log
-            build/serial-*.log
-            build/shots/*.png
-          if-no-files-found: ignore
+          name: orbix-iso
+          path: out/*.iso
+          compression-level: 0

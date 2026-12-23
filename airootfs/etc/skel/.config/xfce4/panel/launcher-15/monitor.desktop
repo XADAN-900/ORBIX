@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Monitor
+Exec=xfce4-taskmanager
+Icon=orbix-dock-monitor
+Terminal=false

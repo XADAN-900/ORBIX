@@ -1,0 +1,25 @@
+#!/bin/sh
+# --common: marka ve ayna. Parametresiz: Calamares hedef sistemde calistirir, canli ortam ayarlarini temizler.
+set -e
+rm -f /etc/os-release
+printf 'NAME="ORBIX"\nPRETTY_NAME="ORBIX Linux"\nID=orbix\nID_LIKE=arch\nLOGO=orbix-logo\n' > /etc/os-release
+printf 'Server=https://archive.archlinux.org/repos/%s/$repo/os/$arch\n' "$(cat /etc/orbix-snapshot)" > /etc/pacman.d/mirrorlist
+[ "$1" = --common ] && exit 0
+cp /usr/lib/modules/*/vmlinuz /boot/vmlinuz-linux
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+cat > /etc/mkinitcpio.d/linux.preset <<'EOT'
+ALL_kver="/boot/vmlinuz-linux"
+PRESETS=('default' 'fallback')
+default_image="/boot/initramfs-linux.img"
+fallback_image="/boot/initramfs-linux-fallback.img"
+fallback_options="-S autodetect"
+EOT
+rm -f /etc/sudoers.d/orbix-live /etc/lightdm/lightdm.conf.d/50-orbix-live.conf
+rm -f /etc/systemd/system/multi-user.target.wants/orbix-live.service /etc/systemd/system/graphical.target.wants/orbix-report.service
+rm -f /etc/systemd/journald.conf.d/volatile-storage.conf /etc/systemd/logind.conf.d/do-not-suspend.conf
+rm -f /etc/systemd/system/multi-user.target.wants/pacman-init.service /etc/systemd/system/pacman-init.service /etc/systemd/system/etc-pacman.d-gnupg.mount
+pacman-key --init && pacman-key --populate archlinux
+printf '%%wheel ALL=(ALL:ALL) ALL\n' > /etc/sudoers.d/10-wheel
+# Kurulu sistemde "Install" simgesi olmasin
+rm -rf /etc/skel/.config/xfce4/panel/launcher-16
+sed -i '/<value type="int" value="16"\/>/d' /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml

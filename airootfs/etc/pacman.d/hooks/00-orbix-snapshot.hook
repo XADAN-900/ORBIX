@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = ORBIX: guncellemeden once anlik goruntu
+When = PreTransaction
+Exec = /usr/local/bin/orbix-snapshot
