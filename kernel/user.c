@@ -198,7 +198,8 @@ static int fd_new(proc_t *p,int from){ for(int i=from;i<NFD;i++) if(p->fd[i]<0) 
 static ofile_t *fd_get(proc_t *p,uint64_t n){ return n<NFD&&p->fd[n]>=0?&OF[p->fd[n]]:0; }
 static long fd_put(proc_t *p,int type,int node,int flags,pipe_t *pp){ int i=fd_new(p,0); if(i<0) return -24; int o=of_new(type,node,flags,pp); if(o<0) return -23; p->fd[i]=o; p->cloexec&=~(1u<<i); if(flags&02000000) p->cloexec|=1u<<i; return i; }
 static long fd_dup(proc_t *p,uint64_t a,int to,bool cloexec){ if(!fd_get(p,a)||to<0||to>=NFD) return -9; int o=p->fd[a]; if((int)a!=to){ OF[o].ref++; if(p->fd[to]>=0) of_drop(p->fd[to]); p->fd[to]=o; } p->cloexec&=~(1u<<to); if(cloexec) p->cloexec|=1u<<to; return to; }
-static long lx_open(proc_t *p,uint64_t upath,int flags){ char path[96]; if(ucopystr(path,sizeof path,upath)) return -14;
+static void proc_touch(proc_t *p,const char *path){ int pn=fs_lookup("/proc",0); if(!strncmp(path,"/proc",5)||(pn>=0&&(p->cwd==pn||(fs_node(p->cwd)&&fs_node(p->cwd)->parent==pn)))) procfs_update(); }
+static long lx_open(proc_t *p,uint64_t upath,int flags){ char path[96]; if(ucopystr(path,sizeof path,upath)) return -14; proc_touch(p,path);
     if(!strcmp(path,"/dev/null")) return fd_put(p,6,-1,flags,0); if(!strcmp(path,"/dev/tty")) return -6;
     int nd=fs_lookup(path,p->cwd);
     if(nd<0){ if(!(flags&0100)) return -2; nd=fs_create(path,p->cwd,false); if(nd<0) return -13; }
@@ -297,9 +298,9 @@ long linux_syscall(sysregs_t *r){
     case 111: return p->pid;
     case 157: case 267: case 302: case 334: return -38;
     case 269: case 439: { if(ucopystr(path,sizeof path,b)) return -14; return fs_lookup(path,p->cwd)<0?-2:0; }
-    case 4: case 6: { if(ucopystr(path,sizeof path,a)) return -14; int nd=fs_lookup(path,p->cwd); if(nd<0) return -2; if(!ubuf(b,sizeof(lstat_t))) return -14; fill_stat((lstat_t*)b,nd); return 0; }
+    case 4: case 6: { if(ucopystr(path,sizeof path,a)) return -14; proc_touch(p,path); int nd=fs_lookup(path,p->cwd); if(nd<0) return -2; if(!ubuf(b,sizeof(lstat_t))) return -14; fill_stat((lstat_t*)b,nd); return 0; }
     case 5: { ofile_t *x=fd_get(p,a); if(!x) return -9; if(!ubuf(b,sizeof(lstat_t))) return -14; fill_stat((lstat_t*)b,x->type==3?x->node:-1); if(x->type==4||x->type==5) ((lstat_t*)b)->mode=0010600; return 0; }
-    case 262: { if(ucopystr(path,sizeof path,b)) return -14; int nd; if(!path[0]&&(d&0x1000)){ ofile_t *x=fd_get(p,a); if(!x) return -9; nd=x->type==3?x->node:-1; } else { nd=fs_lookup(path,p->cwd); if(nd<0) return -2; } if(!ubuf(c,sizeof(lstat_t))) return -14; fill_stat((lstat_t*)c,nd); return 0; }
+    case 262: { if(ucopystr(path,sizeof path,b)) return -14; proc_touch(p,path); int nd; if(!path[0]&&(d&0x1000)){ ofile_t *x=fd_get(p,a); if(!x) return -9; nd=x->type==3?x->node:-1; } else { nd=fs_lookup(path,p->cwd); if(nd<0) return -2; } if(!ubuf(c,sizeof(lstat_t))) return -14; fill_stat((lstat_t*)c,nd); return 0; }
     case 7: return lx_poll(p,a,b,(long)(int)c);
     case 8: { ofile_t *x=fd_get(p,a); if(!x) return -9; if(x->type!=3) return -29; fsnode_t *n=fs_node(x->node); int64_t o=(int64_t)b+(c==1?(int64_t)x->off:c==2?(int64_t)n->size:0); if(o<0||o>(int64_t)FS_MAXFILE) return -22; x->off=(size_t)o; return o; }
     case 9: return lx_mmap(p,a,b,(int)d,e,f);
@@ -345,7 +346,7 @@ long linux_syscall(sysregs_t *r){
     case 63: { if(!ubuf(a,390)) return -14; char *u=(char*)a; memset(u,0,390); strcpy(u,"Linux"); strcpy(u+65,"orbix"); strcpy(u+130,"5.15.0-orbix-compat"); strcpy(u+195,"ORBIX " ORBIX_VERSION); strcpy(u+260,"x86_64"); return 0; }
     case 72: { ofile_t *x=fd_get(p,a); if(!x) return -9; if(b==0||b==1030){ int i=fd_new(p,(int)c<NFD?(int)c:0); return i<0?-24:fd_dup(p,a,i,b==1030); } if(b==1) return p->cloexec>>a&1; if(b==2){ if(c&1) p->cloexec|=1u<<a; else p->cloexec&=~(1u<<a); return 0; } return b==3?x->flags:0; }
     case 79: { char t[96]; fs_path(p->cwd,t,sizeof t); size_t n=strlen(t)+1; if(n>b) return -34; if(!ubuf(a,n)) return -14; memcpy((void*)a,t,n); return (long)n; }
-    case 80: { if(ucopystr(path,sizeof path,a)) return -14; int nd=fs_lookup(path,p->cwd); if(nd<0) return -2; if(!fs_node(nd)->dir) return -20; p->cwd=nd; return 0; }
+    case 80: { if(ucopystr(path,sizeof path,a)) return -14; proc_touch(p,path); int nd=fs_lookup(path,p->cwd); if(nd<0) return -2; if(!fs_node(nd)->dir) return -20; p->cwd=nd; return 0; }
     case 83: case 258: { if(ucopystr(path,sizeof path,r->rax==83?a:b)) return -14; if(fs_lookup(path,p->cwd)>=0) return -17; return fs_create(path,p->cwd,true)<0?-13:0; }
     case 84: case 87: case 263: { if(ucopystr(path,sizeof path,r->rax==263?b:a)) return -14; int nd=fs_lookup(path,p->cwd); if(nd<0) return -2; return fs_remove(nd)?-13:0; }
     case 96: { if(!ubuf(a,16)) return -14; ((uint64_t*)a)[0]=timer_ticks()/timer_hz(); ((uint64_t*)a)[1]=0; return 0; }

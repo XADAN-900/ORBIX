@@ -98,6 +98,7 @@ static const char *exc_names[32] = {
  "Page Fault","Reserved","x87 FP","Alignment Check","Machine Check","SIMD FP","Virtualization",
  "Control Protection","R","R","R","R","R","R","R","R","R","R" };
 
+volatile uint64_t g_idle_ticks;
 void isr_handler(frame_t *f){
     if(f->vec < 32){
         uint64_t cr2; __asm__ volatile("mov %%cr2,%0":"=r"(cr2));
@@ -109,7 +110,7 @@ void isr_handler(frame_t *f){
     if(irq_handlers[irq]) irq_handlers[irq]();
     if(irq >= 8) outb(0xA0,0x20);
     outb(0x20,0x20);
-    if(irq==0) sched_tick();
+    if(irq==0){ if((f->cs&3)==0&&f->rip>0xffffffff80000000ull&&*(const uint8_t*)(f->rip-1)==0xF4) g_idle_ticks++; sched_tick(); }
 }
 
 void cpu_vendor(char *out){

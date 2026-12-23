@@ -196,7 +196,7 @@ bool net_parse_ip(const char *s,uint32_t *ip);
 
 /* ---- scheduler (kernel threads, preemptive round-robin) ---- */
 typedef struct { int pid; char name[16]; int state; uint64_t ticks; uint64_t counter; } thread_info_t;
-void sched_init(void); void sched_tick(void); void sched_exit(void);
+extern volatile uint64_t g_idle_ticks; void procfs_update(void); void sched_init(void); void sched_tick(void); void sched_exit(void);
 int sched_spawn(const char *name,void (*fn)(void*),void *arg);   /* pid veya -1 */
 int sched_kill(int pid); int sched_count(void); bool sched_info(int idx,thread_info_t *out);
 extern volatile uint64_t g_sched_switches;

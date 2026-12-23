@@ -1,4 +1,10 @@
 # Changelog
+## Thread, soket, tam ekran terminal, /proc
+- Linux programlarinda thread (clone, futex); pthread + mutex ile denendi.
+- TCP/UDP istemci soketleri ve DNS (busybox wget ile denendi). Ayni anda tek TCP baglantisi; sunucu (listen/accept) yok.
+- Terminal ANSI/VT dizileri ve ham klavye modu: busybox `vi` ve `top` calisir. /proc kucuk bir alt kumedir (surec basina bellek degeri 0 gorunur).
+- YOK: sinyal yakalama, is denetimi, SMP (cok cekirdek), NTFS/ext4 yazma.
+
 ## Dinamik Linux programlari ve kabuk
 - Dinamik musl programlari calisir; yukleyici musl'in kendisi (MIT, third_party/musl) ve /lib'e kurulur. glibc dinamik programlari icin kutuphaneleri yok.
 - fork/vfork, execve, wait, borular, dup/fcntl, yeniden adlandirma; klavye girdisi: `linux <program>` ve `sh` (statik busybox ikilisi kullanicidan).

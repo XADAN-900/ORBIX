@@ -30,7 +30,7 @@ keys("clear\n"); keys("cd /\n"); keys("fat copy lxdyn lxdyn\n",2); keys("run lxd
 keys("clear\n"); keys("sh\n",3); keys("echo a b c | wc -w\n",3); keys("ls /bin | head -n 2\n",3); keys("exit 4\n",3); keys("whoami\n"); c("screendump /tmp/lx4.ppm"); time.sleep(1)
 keys("clear\n"); keys("fat copy lxthr lxthr\n",2); keys("run lxthr\n",8); keys("fat copy big.sha big.sha\n",2)
 keys("linux /busybox wget -q -O big.dl http://10.0.2.2:8765/big.bin\n",12); keys("run /busybox sha256sum -c big.sha\n",4); c("screendump /tmp/lx5.ppm"); time.sleep(1)
-keys("linux /busybox vi v.txt\n",4); keys("i",1); keys("hello-vi",2); c("screendump /tmp/lx6.ppm"); c("sendkey esc"); time.sleep(1); keys(":wq\n",3); keys("run /busybox grep -q hello-vi v.txt\n",3); c("screendump /tmp/lx7.ppm"); time.sleep(1)
+keys("linux /busybox vi v.txt\n",4); keys("i",1); keys("hello-vi",2); c("screendump /tmp/lx6.ppm"); c("sendkey esc"); time.sleep(1); keys(":wq\n",3); keys("run /busybox grep -q hello-vi v.txt\n",3); keys("clear\n",1); keys("linux /busybox top\n",7); c("screendump /tmp/lxtop.ppm"); keys("q",2); keys("run /busybox cat /proc/meminfo\n",3); c("screendump /tmp/lxproc.ppm"); c("screendump /tmp/lx7.ppm"); time.sleep(1)
 p.terminate(); p.wait(); srv.terminate(); L=open(log,errors="ignore").read(); ok=True
 codes=re.findall(r"\[user\] exit code (-?\d+)",L)
 for n,v in (("musl program runs and returns its exit code (3)",codes[:1]==["3"]),

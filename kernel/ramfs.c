@@ -76,3 +76,31 @@ void fs_path(int n,char *out,size_t cap){
 int fs_children(int dir,int *out,int max){
     int c=0; for(int i=1;i<MAXN && c<max;i++) if(nodes[i].used && nodes[i].parent==dir) out[c++]=i; return c;
 }
+
+/* /proc: busybox top/ps icin bellekte uretilen kucuk alt kume. Izin denetimi yok (sistem yazar). */
+static int proc_node(int parent,const char *name,bool dir){
+    int i=find_child(parent,name,(int)strlen(name)); if(i>=0) return i;
+    for(i=1;i<MAXN;i++) if(!nodes[i].used){ memset(&nodes[i],0,sizeof nodes[i]); nodes[i].used=true; nodes[i].dir=dir; nodes[i].parent=parent; strncpy(nodes[i].name,name,FS_NAME-1); nodes[i].mtime=timer_ticks(); return i; }
+    return -1; }
+static void proc_file(int parent,const char *name,const char *text){
+    int i=proc_node(parent,name,false); if(i<0||nodes[i].dir) return; size_t n=strlen(text); fsnode_t *f=&nodes[i];
+    if(n+1>f->cap){ size_t nc=(n+256)&~255ull; uint8_t *nd=krealloc(f->data,nc); if(!nd) return; f->data=nd; f->cap=nc; }
+    memcpy(f->data,text,n+1); f->size=n; }
+void procfs_update(void){
+    static uint64_t last; uint64_t now=timer_ticks(); int root=proc_node(0,"proc",true); if(root<0) return;
+    if(last&&now-last<timer_hz()/4) return; last=now;
+    char b[512]; uint64_t idle=g_idle_ticks, busy=now>idle?now-idle:0, tot=pmm_total_pages()*4, fre=pmm_free_pages()*4;
+    ksnprintf(b,sizeof b,"cpu  0 0 %lu %lu 0 0 0 0\ncpu0 0 0 %lu %lu 0 0 0 0\n",busy,idle,busy,idle); proc_file(root,"stat",b);
+    ksnprintf(b,sizeof b,"MemTotal: %lu kB\nMemFree: %lu kB\nMemAvailable: %lu kB\nBuffers: 0 kB\nCached: 0 kB\n",tot,fre,fre); proc_file(root,"meminfo",b);
+    ksnprintf(b,sizeof b,"%lu.00 0.00\n",now/timer_hz()); proc_file(root,"uptime",b);
+    proc_file(root,"loadavg","0.00 0.00 0.00 1/1 1\n");
+    bool alive[128]; memset(alive,0,sizeof alive); thread_info_t t;
+    for(int k=0;sched_info(k,&t);k++){ int pid=100+t.pid; char nm[12]; ksnprintf(nm,sizeof nm,"%d",pid); int d=proc_node(root,nm,true); if(d<0) continue; if(pid-100<128) alive[pid-100]=true;
+        uint64_t ut=t.pid==0?busy:t.ticks;
+        ksnprintf(b,sizeof b,"%d (%s) %c 0 %d %d 0 -1 0 0 0 0 0 0 %lu 0 0 20 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n",pid,t.name,t.pid==sched_self()?'R':'S',pid,pid,ut); proc_file(d,"stat",b);
+        ksnprintf(b,sizeof b,"%s\n",t.name); proc_file(d,"cmdline",t.name); proc_file(d,"comm",b); }
+    for(int d=1;d<MAXN;d++){ if(!nodes[d].used||nodes[d].parent!=root||!nodes[d].dir) continue; int pid=0; for(const char *c=nodes[d].name;*c;c++) pid=pid*10+(*c-'0');
+        if(pid>=100&&pid-100<128&&alive[pid-100]) continue;
+        for(int i=1;i<MAXN;i++) if(nodes[i].used&&nodes[i].parent==d){ if(nodes[i].data) kfree(nodes[i].data); memset(&nodes[i],0,sizeof nodes[i]); }
+        memset(&nodes[d],0,sizeof nodes[d]); }
+}
