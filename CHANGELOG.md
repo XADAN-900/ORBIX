@@ -1,4 +1,10 @@
 # Changelog
+## Dinamik Linux programlari ve kabuk
+- Dinamik musl programlari calisir; yukleyici musl'in kendisi (MIT, third_party/musl) ve /lib'e kurulur. glibc dinamik programlari icin kutuphaneleri yok.
+- fork/vfork, execve, wait, borular, dup/fcntl, yeniden adlandirma; klavye girdisi: `linux <program>` ve `sh` (statik busybox ikilisi kullanicidan).
+- YOK: thread, sinyal yakalama, soket, is denetimi, tam ekran (vi, top) programlar.
+- /home altindaki bir duzey klasorler de `sync` ile kalici (toplam ad en cok 31 karakter).
+
 ## Linux uyumlulugu, kullanicilar, NTFS
 - Statik Linux x86-64 programlari calisir (`run <dosya>`): temel dosya/bellek/zaman cagrilari, SSE; busybox ile denendi. YOK: dinamik baglanti, fork/exec (busybox sh calismaz), thread, sinyal, soket, klavyeden girdi.
 - Kullanici hesaplari: `useradd`, `userdel`, `passwd`, `su`, `whoami`, `users`. Root disindakiler yalnizca kendi /home dizinine ve /tmp'ye yazar. Okuma kisitlamasi yok. Parolalar tuzlu, tekrarli SHA-256.

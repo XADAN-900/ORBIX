@@ -53,7 +53,7 @@ build/orbrepo.S: tools/mkrepo.py $(RPROGS) | build
 	python3 tools/mkrepo.py build/user build/repo $@
 build/orbrepo.o: build/orbrepo.S
 	$(CC) $(CFLAGS) -c $< -o $@
-build/userprogs.o: kernel/userprogs.S $(UPROGS) | build
+build/userprogs.o: kernel/userprogs.S third_party/musl/ld-musl-x86_64.so.1 $(UPROGS) | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/orbix.elf: $(OBJ)
 	$(LD) $(LDFLAGS) $(OBJ) -o $@

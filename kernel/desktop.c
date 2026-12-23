@@ -203,7 +203,7 @@ void desktop_run(void){
     mouse_state_t ms={0}; g_mx=ms.x=gfx_w()/2; g_my=ms.y=gfx_h()/2; bool prev_l=false; uint64_t last=~0ull; key_event_t ke;
     bool full=true, hover=false; uint64_t lastdraw=0; int last_hk=-1; bool scene_ok=false;
     for(;;){
-        net_poll(); usb_poll(); if(inst_poll()) full=true; if(browser_poll()) full=true;
+        net_poll(); usb_poll(); if(inst_poll()) full=true; if(browser_poll()) full=true; shell_poll();
         mouse_state_t n; while(mouse_poll(&n)){ bool btn=(n.l!=prev_l); ms=n; g_mx=ms.x; g_my=ms.y; on_mouse(&ms,&prev_l); gfx_cursor_move(ms.x,ms.y);
             if(n.wheel && g_win[W_WEB].open && inside(&g_win[W_WEB],ms.x,ms.y)){ browser_wheel(-n.wheel*3); full=true; }
             else if(n.wheel && g_win[W_TERM].open && inside(&g_win[W_TERM],ms.x,ms.y)){ term_wheel(-n.wheel*3); full=true; }

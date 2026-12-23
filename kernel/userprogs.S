@@ -17,4 +17,7 @@ up_guidemo_end:
 .balign 16
 up_isotest: .incbin "build/user/isotest.elf"
 up_isotest_end:
+.global up_ldmusl, up_ldmusl_end
+up_ldmusl: .incbin "third_party/musl/ld-musl-x86_64.so.1"
+up_ldmusl_end:
 .section .note.GNU-stack,"",@progbits

@@ -258,14 +258,15 @@ static void install_progs(int a,int b){ struct { const char *n; const uint8_t *s
     if(fs_lookup("/bin",0)<0) fs_create("/bin",0,true); if(fs_lookup("/home",0)<0) fs_create("/home",0,true); if(fs_lookup("/tmp",0)<0) fs_create("/tmp",0,true);
     for(int i=a;i<b;i++){ char path[32]; ksnprintf(path,sizeof path,"/bin/%s",p[i].n); int n=fs_create(path,0,false); if(n>=0) fs_write(n,p[i].s,p[i].e-p[i].s,false); } }
 /* order: 0 hello 1 sysinfo 2 crash 3 fileio 4 wget 5 libctest 6 guidemo. Only wget is a normal tool; the rest are developer self-test programs (command: testprogs). */
-void shell_install_bin(void){ install_progs(4,5); }
+extern const uint8_t up_ldmusl[], up_ldmusl_end[];
+void shell_install_bin(void){ install_progs(4,5); if(fs_lookup("/lib",0)<0) fs_create("/lib",0,true); int n=fs_create("/lib/ld-musl-x86_64.so.1",0,false); if(n>=0) fs_write(n,up_ldmusl,up_ldmusl_end-up_ldmusl,false); }
 static int c_testprogs(int ac,char **av){ install_progs(0,4); install_progs(5,8); out("Installed developer test programs in /bin: hello sysinfo crash fileio libctest guidemo isotest\n"); return 0; }
 static const char *resolve_cmd(const char *n,char *buf,int cap){
     if(strchr_(n,'/')) return n; ksnprintf(buf,cap,"/bin/%s",n); if(fs_lookup(buf,0)>0) return buf;
     int pd=fs_lookup("/pkg",0); if(pd>0){ int k[64]; int c=fs_children(pd,k,64); for(int i=0;i<c;i++){ ksnprintf(buf,cap,"/pkg/%s/bin/%s",fs_node(k[i])->name,n); if(fs_lookup(buf,0)>0) return buf; } }
     return n; }
 static int c_run(int ac,char **av){ if(ac<2){ outc(C_ERR,"usage: run <program>   e.g. run hello   or   run /bin/hello\n"); return 1; } char rb[160]; av[1]=(char*)resolve_cmd(av[1],rb,sizeof rb); fsnode_t *f=need_file(av[1]); if(!f) return 1; user_set_output(user_write); int code=0;
-    { char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *q=av[i];*q&&k<158;q++) ab[k++]=*q; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab); } user_set_cwd(cwd); user_set_name(av[1]); kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":r==-4?"dynamically linked Linux binaries are not supported (need a static one)":"cannot load (too large or bad segments)"); return 1; }
+    { char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *q=av[i];*q&&k<158;q++) ab[k++]=*q; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; user_set_args(ab); } user_set_cwd(cwd); user_set_name(av[1]); kprintf("[user] run %s\n",av[1]); int r=user_run(f->data,f->size,&code); if(r){ outc(C_ERR,"cannot run: %s\n",r==-1?"not an ELF64 file":r==-2?"not an x86-64 executable":r==-4?"its dynamic loader is not in /lib (only musl's is included)":"cannot load (too large or bad segments)"); return 1; }
     if(code<=-1000){ outc(C_ERR,"[process crashed: exception #%d - the kernel survived]\n",-1000-code); kprintf("[user] crash contained\n"); return 1; } out("[process exited with code %d]\n",code); kprintf("[user] exit code %d\n",code); return 0; }
 static int c_sync(int ac,char **av){ (void)ac;(void)av; int sv=0; int r=orbfs_sync_home(&sv); if(r<0){ outc(C_ERR,"ORBFS not mounted (orbfs format <disk> --yes or orbfs mount <disk>)\n"); return 1; } out("synced /home: %d files, %d written\n",r,sv); return 0; }
 static int ar_print(const char *n,size_t sz,bool dir,const uint8_t *d,void *u){ (void)d;(void)u; out("%s %8lu  %s\n",dir?"d":"-",(unsigned long)sz,n); return 0; }
@@ -365,7 +366,26 @@ static int c_su(int ac,char **av){ const char *n=ac>1?av[1]:"root"; if(!users_ex
     if(users_current()&&users_has_pw(n)){ pw_ask(3,n,"Password: "); return 0; }
     users_switch(n); char h[48]; ksnprintf(h,sizeof h,"/home/%s",n); int d=fs_lookup(h,0); if(d>=0) cwd=d; kprintf("[users] su %s ok\n",n); return 0; }
 
+/* terminale bagli Linux programi */
+static bool tty_on;
+static int tty_start(const char *prog,const char *args){
+    if(g_boot.mode==MODE_RECOVERY){ outc(C_ERR,"not available in Recovery\n"); return 1; }
+    int nd=fs_lookup(prog,cwd); if(nd<0){ char p[96]; ksnprintf(p,sizeof p,"/bin/%s",prog); nd=fs_lookup(p,0); }
+    fsnode_t *f=nd>=0?fs_node(nd):0; if(!f||f->dir){ outc(C_ERR,"%s: not found\n",prog); return 1; }
+    user_set_output(user_write); user_set_cwd(cwd); user_set_name(prog[0]=='/'?prog:f->name);
+    char full[160]; fs_path(nd,full,sizeof full); user_set_name(full);
+    int r=user_run_tty(f->data,f->size,f->name,args); if(r<0){ outc(C_ERR,"cannot start %s (%s)\n",prog,r==-4?"its dynamic loader is missing":r==-9?"a program is already attached":"bad or too large program"); return 1; }
+    tty_on=true; len=pos=0; line[0]=0; return 0; }
+static int c_linux(int ac,char **av){ if(ac<2){ out("usage: linux <program> [args]   (keyboard goes to the program; Ctrl+D end of input, Ctrl+C stop)\n"); return 1; }
+    char ab[160]=""; size_t k=0; for(int i=2;i<ac;i++){ for(const char *q=av[i];*q&&k<158;q++) ab[k++]=*q; if(i+1<ac&&k<158) ab[k++]=' '; } ab[k]=0; return tty_start(av[1],ab); }
+static int c_sh(int ac,char **av){ (void)ac; (void)av; const char *w[]={"busybox","/busybox","/home/busybox","/bin/busybox"};
+    for(int i=0;i<4;i++){ int n=fs_lookup(w[i],cwd); if(n>=0) return tty_start(w[i],"sh -i"); }
+    outc(C_ERR,"sh needs a static busybox binary. Copy one here (e.g. 'fat copy busybox') and run sh again.\n"); return 1; }
+void shell_poll(void){ if(tty_on&&!user_tty_active()){ tty_on=false; len=pos=0; line[0]=0; term_putc(T,'\n'); prompt(); } }
+
 static const cmd_t cmds[] = {
+ {"linux",c_linux,"linux <program> [args]","Run a Linux program attached to the keyboard"},
+ {"sh",c_sh,"sh","BusyBox shell (needs a busybox binary)"},
  {"whoami",c_whoami,"whoami","Show current user"},
  {"users",c_users,"users","List user accounts"},
  {"useradd",c_useradd,"useradd <name>","Create a user (root)"},
@@ -569,7 +589,7 @@ static void complete(void){
 }
 
 void shell_init(term_t *t){
-    T=t; cwd=0; pw_act=0; exit_req=false; len=pos=0; line[0]=0;
+    T=t; cwd=0; pw_act=0; exit_req=false; user_tty_kill(); tty_on=false; len=pos=0; line[0]=0;
     term_color(T,C_ACC); term_puts(T,"ORBIX Terminal"); term_color(T,C_DIM);
     term_printf(T,"  v%s \"%s\"  -  %s\n",ORBIX_VERSION,ORBIX_CODENAME,mode_name()); term_color(T,0);
     term_puts(T,"Type 'help' for commands.\n\n");
@@ -579,6 +599,12 @@ bool shell_exit_requested(void){ bool r=exit_req; exit_req=false; return r; }
 
 void shell_key(term_t *t,key_event_t *e){
     T=t; int k=e->key;
+    if(tty_on&&user_tty_active()){
+        if(e->ctrl){ if(k=='c'){ term_puts(T,"^C\n"); user_tty_kill(); } else if(k=='d') user_tty_eof(); return; }
+        if(k=='\n'){ term_putc(T,'\n'); line[len]='\n'; user_tty_input(line,len+1); len=pos=0; line[0]=0; }
+        else if(k=='\b'){ if(len){ len--; pos=len; term_puts(T,"\b \b"); } }
+        else if(k>=32&&k<127&&len<250){ line[len++]=(char)k; pos=len; term_putc(T,(char)k); }
+        return; }
     if(pw_act){ if(e->ctrl&&k=='c'){ pw_act=0; term_puts(T,"^C\n"); prompt(); } else if(k=='\n') pw_done(); else if(k=='\b'){ if(pw_len) pw_len--; } else if(!e->ctrl&&k>=32&&k<127&&pw_len<63) pw_buf[pw_len++]=(char)k; return; }
     if(e->ctrl){
         if(k=='l'){ term_clear(T); sx=0; sy=0; int x,y; term_get_cursor(T,&x,&y,&sc_seen); prompt(); redraw(); }
@@ -592,7 +618,7 @@ void shell_key(term_t *t,key_event_t *e){
         pos=len; redraw(); term_putc(T,'\n'); line[len]=0;
         if(len){ if(!hn || strcmp(hist[(hn-1)%16],line)) { ksnprintf(hist[hn%16],256,"%s",line); hn++; } }
         hi=-1; char buf[256]; ksnprintf(buf,sizeof buf,"%s",line); len=pos=0; line[0]=0;
-        execute(buf); if(!pw_act) prompt(); return; }
+        execute(buf); if(!pw_act&&!tty_on) prompt(); return; }
     if(k=='\b'){ if(pos>0){ memmove(line+pos-1,line+pos,len-pos+1); pos--; len--; redraw(); } return; }
     if(k==KEY_DEL){ if(pos<len){ memmove(line+pos,line+pos+1,len-pos); len--; redraw(); } return; }
     if(k==KEY_LEFT){ if(pos>0) pos--; redraw(); return; } if(k==KEY_RIGHT){ if(pos<len) pos++; redraw(); return; }

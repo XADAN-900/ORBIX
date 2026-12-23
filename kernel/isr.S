@@ -255,3 +255,35 @@ syscall_entry:
     pop %rax
     iretq
 .section .note.GNU-stack,"",@progbits
+
+/* fork cocugu: rdi=sysregs_t* rsi=&kctx. Tum yazmaclari yukleyip ring 3'e doner; user_return ile geri gelinir. */
+.section .text
+.global user_resume
+user_resume:
+    cli
+    pushfq
+    push %rbx
+    push %rbp
+    push %r12
+    push %r13
+    push %r14
+    push %r15
+    mov %rsp, (%rsi)
+    mov %rdi, %rsp
+    pop %r15
+    pop %r14
+    pop %r13
+    pop %r12
+    pop %r11
+    pop %r10
+    pop %r9
+    pop %r8
+    pop %rbp
+    pop %rdi
+    pop %rsi
+    pop %rdx
+    pop %rcx
+    pop %rbx
+    pop %rax
+    iretq
+.section .note.GNU-stack,"",@progbits

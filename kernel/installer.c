@@ -4,7 +4,7 @@
 extern const void *boot_kernel_image(size_t *n); extern const void *boot_efi_image(size_t *n);
 #define PART0 2048u
 #define RESV 32u
-static uint32_t pstart, ptotal, fatsz, dstart, nextc; static int D; static uint32_t fat[8192];
+static uint32_t pstart, ptotal, fatsz, dstart, nextc; static int D; static uint32_t fat[65536];   /* 32 MiB'a kadar ESP icerigi */
 static int wr(uint32_t lba,const void *b,uint32_t n){ return odisk_write(D,lba,n,b); }
 static int zero_range(uint32_t lba,uint32_t n){ static uint8_t z[128*512]; memset(z,0,sizeof z); while(n){ uint32_t c=n>128?128:n; if(wr(lba,z,c)) return -1; lba+=c; n-=c; } return 0; }
 static uint32_t alloc(uint32_t n){ uint32_t f=nextc; for(uint32_t i=0;i<n;i++){ fat[f+i]=(i+1==n)?0x0FFFFFFFu:f+i+1; } nextc+=n; return f; }
@@ -32,6 +32,7 @@ int install_to_disk(int d){
     if(zero_range(pstart,RESV)||zero_range(pstart+RESV,2*fatsz)) return -5;
     /* dosyalar */
     uint32_t c_efi,c_efib,c_boot,c_k,c_e,c_conf; uint32_t cl_efi=alloc(1), cl_efib=alloc(1), cl_boot=alloc(1);
+    if(ksz+esz>30u<<20) return -6;
     if(put_file("BOOTX64.EFI",efi,esz,&c_e)) return -6; if(put_file("KERNEL.ELF",kern,ksz,&c_k)) return -6; if(put_file("limine.conf",CONF,sizeof CONF-1,&c_conf)) return -6;
     (void)c_efi;(void)c_efib;(void)c_boot;
     uint8_t e[8*32]; int n;
@@ -45,7 +46,7 @@ int install_to_disk(int d){
     uint8_t *s=r+32*n++; sname(s,"LIMINE~1.CON",0x20,c_conf,sizeof CONF-1); uint8_t sum=0; for(int i=0;i<11;i++) sum=((sum&1)?0x80:0)+(sum>>1)+s[i]; l[13]=sum;
     if(put_dir(2,r,n)) return -6;
     /* FAT tablolari */
-    for(uint32_t o=0;o<8192;o+=128*128){ uint32_t cnt=(8192-o)/128; if(nextc/128+1<cnt) cnt=nextc/128+1; if(wr(pstart+RESV+o/128,&fat[o],cnt)||wr(pstart+RESV+fatsz+o/128,&fat[o],cnt)) return -7; break; }
+    for(uint32_t o=0,tot=nextc/128+1;o<tot;o+=128){ uint32_t cnt=tot-o>128?128:tot-o; if(wr(pstart+RESV+o,&fat[o*128],cnt)||wr(pstart+RESV+fatsz+o,&fat[o*128],cnt)) return -7; }
     /* boot sektoru + FSInfo */
     uint8_t b[512]; memset(b,0,512); b[0]=0xEB;b[1]=0x58;b[2]=0x90; memcpy(b+3,"ORBIX   ",8); b[11]=0; b[12]=2; b[13]=1; b[14]=RESV; b[16]=2; b[21]=0xF8; b[24]=63; b[26]=255;
     memcpy(b+28,&pstart,4); memcpy(b+32,&ptotal,4); memcpy(b+36,&fatsz,4); b[44]=2; b[48]=1; b[50]=6; b[64]=0x80; b[66]=0x29; b[67]=0x4F;b[68]=0x52;b[69]=0x42;b[70]=0x49;

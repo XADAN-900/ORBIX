@@ -60,6 +60,13 @@ int fs_write(int n,const void *d,size_t len,bool append){
     if(need+1 > f->cap){ size_t nc = (need+1+255)&~255ull; uint8_t *nd = krealloc(f->data,nc); if(!nd) return -3; f->data=nd; f->cap=nc; }
     memcpy(f->data+start,d,len); f->size=need; f->data[need]=0; f->mtime=timer_ticks(); return 0;
 }
+/* yeniden adlandir/tasi; hedef dosya varsa uzerine yazar */
+int fs_rename(int n,const char *to,int cwd){
+    if(n<=0||!fs_node(n)||!users_can_write(n)) return -1; int old=fs_lookup(to,cwd); if(old==n) return 0;
+    if(old>=0){ if(nodes[old].dir||nodes[n].dir||fs_remove(old)) return -1; }
+    char dir[128]; size_t l=strlen(to); if(!l||l>=128) return -1; memcpy(dir,to,l+1); char *s=0; for(char *q=dir;*q;q++) if(*q=='/') s=q; const char *name=s?s+1:to; int par=cwd; if(s){ *s=0; par=fs_lookup(dir[0]?dir:"/",cwd); }
+    if(par<0||!nodes[par].dir||!users_can_write(par)||!name[0]||strlen(name)>=FS_NAME) return -1; for(int a=par;a;a=nodes[a].parent) if(a==n) return -1;
+    nodes[n].parent=par; strcpy(nodes[n].name,name); return 0; }
 void fs_path(int n,char *out,size_t cap){
     int chain[16],c=0; while(n>0 && c<16){ chain[c++]=n; n=nodes[n].parent; }
     size_t o=0; if(!c){ strcpy(out,"/"); return; }
