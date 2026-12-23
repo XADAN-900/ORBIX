@@ -34,7 +34,7 @@ sed -i "s|^\[core\]|[orbixlocal]\nSigLevel = Optional TrustAll\nServer = file://
 sed -i "s|^Include = /etc/pacman.d/mirrorlist|$MIRROR|" $P/pacman.conf
 
 # Canli sistemde ve kurulu sistemde servisler
-S=$A/etc/systemd/system
+S=$A/etc/systemd/system; mkdir -p $S/multi-user.target.wants $S/graphical.target.wants
 ln -sf /usr/lib/systemd/system/graphical.target $S/default.target
 ln -sf /usr/lib/systemd/system/lightdm.service $S/display-manager.service
 for u in NetworkManager bluetooth; do ln -sf /usr/lib/systemd/system/$u.service $S/multi-user.target.wants/$u.service; done
