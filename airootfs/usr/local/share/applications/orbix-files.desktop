@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Dosyalar
+Name=Files
 Exec=thunar
 Icon=orbix-files
 Terminal=false
 NoDisplay=true
+StartupWMClass=Thunar

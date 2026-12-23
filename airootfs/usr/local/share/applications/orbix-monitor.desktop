@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Gorev Yoneticisi
+Name=Monitor
 Exec=xfce4-taskmanager
 Icon=orbix-monitor
 Terminal=false
 NoDisplay=true
+StartupWMClass=Xfce4-taskmanager

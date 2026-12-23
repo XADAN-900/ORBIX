@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Ayarlar
+Name=Settings
 Exec=xfce4-settings-manager
 Icon=orbix-settings
 Terminal=false
 NoDisplay=true
+StartupWMClass=Xfce4-settings-manager

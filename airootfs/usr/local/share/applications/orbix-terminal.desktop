@@ -5,3 +5,4 @@ Exec=xfce4-terminal
 Icon=orbix-terminal
 Terminal=false
 NoDisplay=true
+StartupWMClass=Xfce4-terminal

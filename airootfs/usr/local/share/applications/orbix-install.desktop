@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=ORBIX'i Kur
+Name=Install ORBIX
 Exec=sudo -E calamares
 Icon=orbix-install
 Terminal=false
 NoDisplay=true
+StartupWMClass=calamares
