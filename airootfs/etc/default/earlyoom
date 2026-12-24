@@ -1,0 +1,1 @@
+EARLYOOM_ARGS="-r 3600 -m 6 -s 15 --prefer '^(firefox|Isolated Web Co|Web Content)$' --avoid '^(Xorg|lightdm|xfce4-session|xfwm4|xfce4-panel|xfdesktop|plank|systemd)$'"

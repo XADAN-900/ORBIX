@@ -1,2 +1,3 @@
-{"policies":{"DisableTelemetry":true,"DisableFirefoxStudies":true,"DisablePocket":true,"DontCheckDefaultBrowser":true,"NoDefaultBookmarks":true,
+{"policies":{"Preferences":{"dom.ipc.processCount":{"Value":2,"Status":"default"},"browser.tabs.unloadOnLowMemory":{"Value":true,"Status":"default"}},
+"DisableTelemetry":true,"DisableFirefoxStudies":true,"DisablePocket":true,"DontCheckDefaultBrowser":true,"NoDefaultBookmarks":true,
 "OverrideFirstRunPage":"","OverridePostUpdatePage":"","UserMessaging":{"ExtensionRecommendations":false,"FeatureRecommendations":false,"SkipOnboarding":true,"WhatsNew":false}}}

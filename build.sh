@@ -40,7 +40,7 @@ sed -i "s|^Include = /etc/pacman.d/mirrorlist|$MIRROR|" $P/pacman.conf
 S=$A/etc/systemd/system; mkdir -p $S/multi-user.target.wants $S/graphical.target.wants
 ln -sf /usr/lib/systemd/system/graphical.target $S/default.target
 ln -sf /usr/lib/systemd/system/lightdm.service $S/display-manager.service
-for u in NetworkManager bluetooth; do ln -sf /usr/lib/systemd/system/$u.service $S/multi-user.target.wants/$u.service; done
+for u in NetworkManager bluetooth earlyoom; do ln -sf /usr/lib/systemd/system/$u.service $S/multi-user.target.wants/$u.service; done
 ln -sf ../orbix-live.service $S/multi-user.target.wants/orbix-live.service
 ln -sf ../orbix-report.service $S/graphical.target.wants/orbix-report.service
 

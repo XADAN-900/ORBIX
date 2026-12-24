@@ -9,5 +9,5 @@ sleep 45
   echo FFICON: $(readlink -e /usr/share/icons/ORBIX/scalable/apps/firefox.png)
   systemctl --failed --no-legend; systemd-analyze; echo "ORBIX-REPORT-END"; } > /dev/ttyS0 2>&1
 # CI: testin geri kalani boyunca bellek ve cokme kayitlari
-journalctl -f -n0 | grep --line-buffered -i -E 'oom|out of memory|killed|segfault|dumped core|session (opened|closed)|firefox' > /dev/ttyS0 &
+journalctl -f -n0 | grep --line-buffered -i -E 'oom|out of memory|killed|segfault|dumped core|SIG[A-Z]+|cannot allocate|failed to allocate|I/O error|squashfs|earlyoom|session (opened|closed)|firefox' > /dev/ttyS0 &
 while sleep 10; do echo "MON avail=$(free -m | awk '/^Mem/{print $7}') swap=$(free -m | awk '/^Swap/{print $3}') root=$(df -m / | awk 'NR==2{print $3}') xorg=$(pgrep -x Xorg) firefox=$(pgrep -c -f /usr/lib/firefox)" > /dev/ttyS0; done
