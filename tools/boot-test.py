@@ -48,6 +48,10 @@ def key(q, shift=False):
     k = ([{"type": "qcode", "data": "shift"}] if shift else []) + [{"type": "qcode", "data": q}]; cmd("send-key", keys=k); time.sleep(0.15)
 colors = {"terminal": (112, 98, 232), "files": (228, 156, 56), "install": (62, 184, 134)}
 pos = {n: find(c, 0.82, 1.0, "find") for n, c in colors.items()}
+# once Firefox tek basina (taze acilista), sonra kapat
+if pos["install"]:
+    click(pos["install"][0] - 62, pos["install"][1], pos["install"][2], pos["install"][3]); time.sleep(60); shot("firefox-alone")
+    cmd("send-key", keys=[{"type": "qcode", "data": "ctrl"}, {"type": "qcode", "data": "q"}]); time.sleep(8)
 if pos["terminal"]:
     move(*pos["terminal"]); time.sleep(3); shot("hover-dock")
     click(*pos["terminal"]); time.sleep(5); shot("open-terminal-5s"); time.sleep(10)
