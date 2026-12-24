@@ -5,5 +5,5 @@ modprobe qemu_fw_cfg 2>/dev/null
 sleep 45
 { echo "ORBIX-REPORT-BEGIN"; free -m; for p in lightdm xfwm4 xfce4-panel xfdesktop plank NetworkManager; do pgrep -x $p >/dev/null && echo "$p: running" || echo "$p: NOT RUNNING"; done
   grep PRETTY /etc/os-release; cat /etc/hostname /etc/issue
-  echo MENU: $(cd /usr/share/applications && for f in *.desktop; do grep -q '^NoDisplay=true' $f || [ -e /usr/local/share/applications/$f ] || echo ${f%.desktop}; done)
+  echo MENU: $(for f in $(ls /usr/share/applications /usr/local/share/applications | grep desktop$ | sort -u); do p=/usr/local/share/applications/$f; [ -f $p ] || p=/usr/share/applications/$f; grep -q '^NoDisplay=true' $p || echo "[$(grep -m1 '^Name=' $p | cut -d= -f2)]"; done)
   systemctl --failed --no-legend; systemd-analyze; echo "ORBIX-REPORT-END"; } > /dev/ttyS0 2>&1

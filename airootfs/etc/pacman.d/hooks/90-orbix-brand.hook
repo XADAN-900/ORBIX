@@ -6,6 +6,14 @@ Target = filesystem
 Target = grub
 Target = xfdesktop
 Target = bash
+Target = firefox
+Target = thunar
+Target = exo
+Target = xfce4-terminal
+Target = mousepad
+Target = xfce4-settings
+Target = xfce4-taskmanager
+Target = calamares
 
 [Action]
 Description = ORBIX marka ayarlari

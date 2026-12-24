@@ -63,6 +63,7 @@ for n in ("files", "install"):
     if pos[n]: click(*pos[n]); time.sleep(20); shot(f"open-{n}")
 w, h = size()
 click(35, 13, w, h); time.sleep(6); shot("menu")
+click(380, 199, w, h); time.sleep(4); shot("menu-all")
 if os.path.exists(f"{out}/{mode}-find.ppm"): os.remove(f"{out}/{mode}-find.ppm")
 missing = [n for n, v in pos.items() if not v]
 if missing: open(f"{out}/{mode}-missing.txt", "w").write(" ".join(missing))

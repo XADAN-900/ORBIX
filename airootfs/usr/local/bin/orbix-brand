@@ -9,4 +9,9 @@ printf 'ORBIX Linux \\r (\\l)\n\n' > /etc/issue
 for f in /usr/share/backgrounds/xfce/*; do [ -f "$f" ] && cp /usr/share/backgrounds/orbix/orbix.png "$f"; done
 grep -q orbix.bashrc /etc/skel/.bashrc 2>/dev/null || echo '. /etc/orbix.bashrc' >> /etc/skel/.bashrc
 grep -q NO_AT_BRIDGE /etc/environment 2>/dev/null || echo NO_AT_BRIDGE=1 >> /etc/environment
+# Her program menude tek dursun: asil kayitlar gizlenir, yerine ORBIX kayitlari gorunur
+mkdir -p /usr/local/share/applications
+for a in firefox xfce4-web-browser thunar xfce4-file-manager xfce4-terminal xfce4-terminal-emulator org.xfce.mousepad xfce4-settings-manager xfce4-taskmanager calamares; do
+  [ -f /usr/share/applications/$a.desktop ] && sed -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' /usr/share/applications/$a.desktop > /usr/local/share/applications/$a.desktop
+done
 exit 0

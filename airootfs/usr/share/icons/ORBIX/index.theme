@@ -1,0 +1,11 @@
+[Icon Theme]
+Name=ORBIX
+Inherits=Papirus-Dark,Adwaita,hicolor
+Directories=scalable/apps
+
+[scalable/apps]
+Size=48
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Applications
