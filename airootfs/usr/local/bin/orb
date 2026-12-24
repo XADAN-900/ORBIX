@@ -2,7 +2,7 @@
 # ORBIX paket yoneticisi: apt tarzi komutlar ve sade ciktilar
 LOG=/var/log/orb.log
 usage(){ cat <<'T'
-Usage: sudo apt <command>      (or: sudo orb <command>)
+Usage: sudo orb <command>
 
   update            check for new packages
   upgrade           update the system
@@ -34,7 +34,7 @@ show_list(){ echo "$1"; echo "$2" | tr '\n' ' ' | fold -s -w 70 | sed 's/^/  /';
 case "$c" in
   update) refresh
     new=$(curl -fsSL https://raw.githubusercontent.com/XADAN-900/ORBIX/main/SNAPSHOT 2>/dev/null)
-    if [ -n "$new" ] && [ "$new" != "$(cat /etc/orbix-snapshot)" ]; then echo "A new ORBIX update is available. Run: sudo apt upgrade"
+    if [ -n "$new" ] && [ "$new" != "$(cat /etc/orbix-snapshot)" ]; then echo "A new ORBIX update is available. Run: sudo orb upgrade"
     else n=$(pacman -Qu 2>/dev/null | wc -l); [ "$n" = 0 ] && echo "All packages are up to date." || echo "$n packages can be upgraded."; fi ;;
   upgrade)
     new=$(curl -fsSL https://raw.githubusercontent.com/XADAN-900/ORBIX/main/SNAPSHOT) || { echo "E: Cannot reach the ORBIX server."; exit 1; }
@@ -55,7 +55,7 @@ case "$c" in
     show_list "The following packages will be REMOVED:" "$l"; ask; run -Rns $args ;;
   autoremove) o=$(pacman -Qtdq) || { echo "Nothing to remove."; exit 0; }; show_list "The following packages will be REMOVED:" "$o"; ask; run -Rns $o ;;
   clean) pacman -Sc --noconfirm >>$LOG 2>&1 && echo "Done." ;;
-  search) synced || { echo "Run first: sudo apt update"; exit 1; }; pacman -Ss $args | awk '/^[^ ]/{split($1,a,"/"); n=a[2]; next}{sub(/^ +/,""); print n " - " $0}' ;;
+  search) synced || { echo "Run first: sudo orb update"; exit 1; }; pacman -Ss $args | awk '/^[^ ]/{split($1,a,"/"); n=a[2]; next}{sub(/^ +/,""); print n " - " $0}' ;;
   show) pacman -Si $args 2>/dev/null || pacman -Qi $args ;;
   list) pacman -Q ;;
   *) usage ;;
