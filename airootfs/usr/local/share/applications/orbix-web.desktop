@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Web
+Name=Firefox
 Exec=firefox
-Icon=orbix-web
+Icon=firefox
 Terminal=false
 StartupWMClass=firefox
 Categories=Network;WebBrowser;

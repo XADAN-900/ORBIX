@@ -6,4 +6,5 @@ sleep 45
 { echo "ORBIX-REPORT-BEGIN"; free -m; for p in lightdm xfwm4 xfce4-panel xfdesktop plank NetworkManager; do pgrep -x $p >/dev/null && echo "$p: running" || echo "$p: NOT RUNNING"; done
   grep PRETTY /etc/os-release; cat /etc/hostname /etc/issue
   echo MENU: $(for f in $(ls /usr/share/applications /usr/local/share/applications | grep desktop$ | sort -u); do p=/usr/local/share/applications/$f; [ -f $p ] || p=/usr/share/applications/$f; grep -q '^NoDisplay=true' $p || echo "[$(grep -m1 '^Name=' $p | cut -d= -f2)]"; done)
+  echo FFICON: $(readlink -e /usr/share/icons/ORBIX/scalable/apps/firefox.png)
   systemctl --failed --no-legend; systemd-analyze; echo "ORBIX-REPORT-END"; } > /dev/ttyS0 2>&1
