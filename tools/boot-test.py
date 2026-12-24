@@ -53,6 +53,10 @@ if pos["terminal"]:
     click(*pos["terminal"]); time.sleep(5); shot("open-terminal-5s"); time.sleep(10)
     for ch in "orb help": key({" ": "spc"}.get(ch, ch))
     key("ret"); time.sleep(4); shot("orb")
+    for ch in "clear": key(ch)
+    key("ret"); time.sleep(1)
+    for ch in "sudo apt install -y htop": key({" ": "spc", "-": "minus"}.get(ch, ch))
+    key("ret"); time.sleep(120); shot("apt")
     b = find((226, 92, 68), 0.0, 0.5, "find")
     if b: move(b[0], b[1], b[2], b[3]); time.sleep(2); shot("hover-close")
 for n in ("files", "install"):

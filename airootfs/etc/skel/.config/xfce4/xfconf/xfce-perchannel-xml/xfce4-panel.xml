@@ -33,6 +33,14 @@
 <property name="button-title" type="string" value="ORBIX"/>
 <property name="show-button-title" type="bool" value="true"/>
 <property name="button-icon" type="string" value="orbix-logo"/>
+<property name="favorites" type="array">
+<value type="string" value="firefox.desktop"/>
+<value type="string" value="thunar.desktop"/>
+<value type="string" value="xfce4-terminal.desktop"/>
+<value type="string" value="org.xfce.mousepad.desktop"/>
+<value type="string" value="xfce4-settings-manager.desktop"/>
+<value type="string" value="galculator.desktop"/>
+</property>
 </property>
 <property name="plugin-2" type="string" value="separator">
 <property name="expand" type="bool" value="true"/>

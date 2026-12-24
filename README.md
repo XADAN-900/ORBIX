@@ -12,5 +12,5 @@ Hafif, hizli, XFCE masaustulu bir Linux isletim sistemi.
 GitHub Actions `build` is akisi ISO'yu derler, sanal makinede acar ve yayimlar.
 
 ORBIX'e ozel dosyalar BSD-2-Clause'dur; ISO'daki paketler kendi lisanslarini tasir.
-## Terminal
-`sudo orb install <paket>`, `sudo orb update`, `sudo orb upgrade`; tum komutlar: `orb help`.
+## Terminal (apt tarzi)
+`sudo apt install <paket>`, `sudo apt update`, `sudo apt upgrade` (`orb` ayni komuttur); tumu: `apt help`.
