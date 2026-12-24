@@ -4,5 +4,5 @@ Name=Web
 Exec=firefox
 Icon=orbix-web
 Terminal=false
-NoDisplay=true
 StartupWMClass=firefox
+Categories=Network;WebBrowser;

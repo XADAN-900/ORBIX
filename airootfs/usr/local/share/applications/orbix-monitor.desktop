@@ -4,5 +4,5 @@ Name=Monitor
 Exec=xfce4-taskmanager
 Icon=orbix-monitor
 Terminal=false
-NoDisplay=true
 StartupWMClass=Xfce4-taskmanager
+Categories=System;Monitor;

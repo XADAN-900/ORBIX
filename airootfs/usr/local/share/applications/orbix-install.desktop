@@ -4,5 +4,5 @@ Name=Install ORBIX
 Exec=sudo -E calamares
 Icon=orbix-install
 Terminal=false
-NoDisplay=true
 StartupWMClass=calamares
+Categories=System;

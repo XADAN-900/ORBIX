@@ -4,5 +4,5 @@ Name=Editor
 Exec=mousepad
 Icon=orbix-editor
 Terminal=false
-NoDisplay=true
 StartupWMClass=Mousepad
+Categories=Utility;TextEditor;
