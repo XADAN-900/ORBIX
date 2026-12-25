@@ -1,0 +1,300 @@
+    xorg-xhost: authorization from wayland
+installing plymouth...
+warning: /tmp/orbix/work/x86_64/airootfs/etc/plymouth/plymouthd.conf installed as /tmp/orbix/work/x86_64/airootfs/etc/plymouth/plymouthd.conf.pacnew
+Optional dependencies for plymouth
+    gtk3: x11 renderer [installed]
+installing bamf...
+installing gnome-menus...
+installing plank...
+installing bash-completion...
+installing perl-error...
+installing perl-timedate...
+installing perl-mailtools...
+installing zlib-ng...
+installing git...
+Optional dependencies for git
+    git-zsh-completion: upstream zsh completion
+    tk: gitk and git gui
+    openssh: ssh transport and crypto [installed]
+    man: show help with `git command --help`
+    perl-libwww: git svn
+    perl-term-readkey: git svn and interactive.singlekey setting
+    perl-io-socket-ssl: git send-email TLS support
+    perl-authen-sasl: git send-email TLS support
+    perl-cgi: gitweb (web interface) support
+    python: git svn & git p4 [installed]
+    subversion: git svn
+    org.freedesktop.secrets: keyring credential helper
+    libsecret: libsecret credential helper [installed]
+    less: the default pager for git
+installing earlyoom...
+warning: /tmp/orbix/work/x86_64/airootfs/etc/default/earlyoom installed as /tmp/orbix/work/x86_64/airootfs/etc/default/earlyoom.pacnew
+Optional dependencies for earlyoom
+    systembus-notify: desktop notifications
+installing double-conversion...
+installing libb2...
+installing md4c...
+installing tslib...
+installing xcb-util-renderutil...
+installing xcb-util-image...
+installing xcb-util-cursor...
+installing xcb-util-keysyms...
+installing xcb-util-wm...
+installing xdg-utils...
+Optional dependencies for xdg-utils
+    kde-cli-tools: for KDE Plasma5 support in xdg-open
+    exo: for Xfce support in xdg-open [installed]
+    pcmanfm: for LXDE support in xdg-open
+    perl-file-mimeinfo: for generic support in xdg-open
+    perl-net-dbus: Perl extension to dbus used in xdg-screensaver
+    perl-x11-protocol: Perl X11 protocol used in xdg-screensaver
+    xorg-xset: for X11 support in xdg-screensaver
+    xorg-xprop: for X11 support in xdg-screensaver [installed]
+installing qt6-translations...
+installing qt6-base...
+Optional dependencies for qt6-base
+    gdk-pixbuf2: GTK platform plugin [installed]
+    gtk3: GTK platform plugin [installed]
+    libfbclient: Firebird/iBase driver
+    mariadb-libs: MariaDB driver
+    pango: GTK platform plugin [installed]
+    perl: for syncqt [installed]
+    postgresql-libs: PostgreSQL driver
+    unixodbc: ODBC driver
+installing kcoreaddons...
+Optional dependencies for kcoreaddons
+    pyside6: Python bindings
+    qt6-declarative: QML bindings [pending]
+installing ki18n...
+Optional dependencies for ki18n
+    python: to compile .ts files [installed]
+    qt6-declarative: ktranscript plugin and QML bindings [pending]
+installing kwidgetsaddons...
+Optional dependencies for kwidgetsaddons
+    pyside6: Python bindings
+installing polkit-qt6...
+installing smartmontools...
+Optional dependencies for smartmontools
+    s-nail: to get mail alerts to work
+installing kpmcore...
+Optional dependencies for kpmcore
+    bcachefs-tools: BCacheFS support
+    dosfstools: FAT32 support [installed]
+    e2fsprogs: ext2/3/4 support [installed]
+    exfat-utils: exFAT support [installed]
+    exfatprogs: exFAT support (alternative to exfat-utils) [installed]
+    f2fs-tools: F2FS support
+    fatresize: FAT resize support
+    jfsutils: JFS support
+    nilfs-utils: nilfs support
+    ntfsprogs: NTFS support
+    udftools: UDF support
+    xfsprogs: XFS support
+installing cracklib...
+installing libpwquality...
+Optional dependencies for libpwquality
+    python: Python bindings [installed]
+installing qt6-declarative...
+Optional dependencies for qt6-declarative
+    qt6-svg: for QtQuickVectorImage and svgtoqml [pending]
+installing qt6-svg...
+installing yaml-cpp...
+installing calamares...
+installing ckbcomp...
+:: Running post-transaction hooks...
+( 1/31) Generating the configured locale...
+Generating locales...
+Generation complete.
+( 2/31) Configuring dynamic linker run-time bindings...
+( 3/31) Creating iconv module configuration cache...
+( 4/31) Creating system user accounts...
+Creating group 'polkitd' with GID 102.
+Creating group 'alpm' with GID 970.
+Creating user 'alpm' (Arch Linux Package Management) with UID 970 and GID 970.
+Creating group 'avahi' with GID 969.
+Creating user 'avahi' (Avahi mDNS/DNS-SD daemon) with UID 969 and GID 969.
+Creating group 'colord' with GID 968.
+Creating user 'colord' (colord colour management daemon) with UID 968 and GID 968.
+Creating group 'git' with GID 967.
+Creating user 'git' (git daemon user) with UID 967 and GID 967.
+Creating group 'lightdm' with GID 966.
+Creating user 'lightdm' (Light Display Manager) with UID 966 and GID 966.
+Creating group 'pcscd' with GID 965.
+Creating user 'pcscd' (PC/SC Smart Card Daemon) with UID 965 and GID 965.
+Creating user 'polkitd' (User for polkitd) with UID 102 and GID 102.
+( 5/31) Creating temporary files...
+( 6/31) Updating journal message catalog...
+( 7/31) Updating udev hardware database...
+( 8/31) Applying kernel sysctl settings...
+  Skipped: Running in chroot.
+( 9/31) Reloading system manager configuration...
+  Skipped: Running in chroot.
+(10/31) Reloading user manager configuration...
+  Skipped: Running in chroot.
+(11/31) Updating the MIME type database...
+(12/31) Reloading device manager configuration...
+  Skipped: Running in chroot.
+(13/31) Arming ConditionNeedsUpdate...
+(14/31) Loading new kernel modules...
+Running in chroot, ignoring command 'restart'
+(15/31) Updating fontconfig configuration...
+(16/31) Rebuilding certificate stores...
+(17/31) Updating module dependencies...
+(18/31) Updating linux initcpios...
+==> Building image from preset: /etc/mkinitcpio.d/linux.preset: 'default'
+==> Using default configuration file: '/etc/mkinitcpio.conf'
+  -> -k /boot/vmlinuz-linux -g /boot/initramfs-linux.img
+==> Using drop-in configuration file: 'archiso.conf'
+==> Starting build: '7.3.8-arch1-1'
+  -> Running build hook: [base]
+  -> Running build hook: [udev]
+  -> Running build hook: [plymouth]
+  -> Running build hook: [microcode]
+  -> Running build hook: [modconf]
+  -> Running build hook: [memdisk]
+  -> Running build hook: [archiso]
+==> WARNING: pv not found; falling back to cp for copy to RAM
+  -> Running build hook: [archiso_loop_mnt]
+  -> Running build hook: [archiso_pxe_common]
+==> WARNING: Possibly missing firmware for module: 'mlxsw_spectrum'
+==> WARNING: Possibly missing firmware for module: 'bna'
+==> WARNING: Possibly missing firmware for module: 'qed'
+==> WARNING: Possibly missing firmware for module: 'cassini'
+==> WARNING: Possibly missing firmware for module: 'nfp'
+==> WARNING: Possibly missing firmware for module: 'liquidio'
+==> WARNING: Possibly missing firmware for module: 'softing_cs'
+==> WARNING: Possibly missing firmware for module: 'adf7242'
+==> ERROR: file not found: '/usr/lib/initcpio/ipconfig'
+  -> Running build hook: [archiso_pxe_nbd]
+==> ERROR: binary not found: 'nbd-client'
+  -> Running build hook: [archiso_pxe_http]
+  -> Running build hook: [archiso_pxe_nfs]
+==> ERROR: file not found: '/usr/lib/initcpio/nfsmount'
+  -> Running build hook: [block]
+==> WARNING: Possibly missing firmware for module: 'aic94xx'
+==> WARNING: Possibly missing firmware for module: 'qla2xxx'
+==> WARNING: Possibly missing firmware for module: 'wd719x'
+==> WARNING: Possibly missing firmware for module: 'bfa'
+==> WARNING: Possibly missing firmware for module: 'qla1280'
+==> WARNING: Possibly missing firmware for module: 'xhci_pci_renesas'
+  -> Running build hook: [filesystems]
+  -> Running build hook: [keyboard]
+==> Generating module dependencies
+==> Creating xz-compressed initcpio image: '/boot/initramfs-linux.img'
+==> WARNING: errors were encountered during the build. The image may not be complete.
+(19/31) ORBIX marka ayarlari
+error: command failed to execute correctly
+(20/31) Restarting accounts-daemon...
+  Skipped: Running in chroot.
+(21/31) Reloading system bus configuration...
+  Skipped: Running in chroot.
+(22/31) Checking for old perl modules...
+(23/31) Updating fontconfig cache...
+(24/31) Updating GIO module cache...
+(25/31) Compiling GSettings XML schema files...
+(26/31) Updating GTK 3 input method module cache...
+(27/31) Updating icon theme caches...
+(28/31) Reloading GVFS config...
+(29/31) Uncommenting HTTPS mirrors in /etc/pacman.d/mirrorlist...
+(30/31) Updating the desktop file MIME type cache...
+(31/31) Work around FS#49347 by removing custom pacman hooks that are only required during ISO build...
+[mkarchiso] INFO: Done! Packages installed successfully.
+[mkarchiso] INFO: Creating version files...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Copying /etc/skel/* to user homes...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Copying /boot out of the airootfs...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Creating a list of installed packages on live-enviroment...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Preparing kernel and initramfs for the ISO 9660 file system...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Setting up SYSLINUX for BIOS booting...
+[mkarchiso] INFO: Done! SYSLINUX set up for BIOS booting successfully.
+[mkarchiso] INFO: Setting up systemd-boot for UEFI booting...
+[mkarchiso] INFO: Setting up systemd-boot for mixed mode booting...
+[mkarchiso] INFO: Creating FAT image of size: 109 MiB...
+mkfs.fat 4.2 (2021-01-31)
+[mkarchiso] INFO: Preparing kernel and initramfs for the FAT file system...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Done! systemd-boot set up for UEFI booting successfully.
+[mkarchiso] INFO: Cleaning up in pacstrap location...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Creating SquashFS image, this may take some time...
+Parallel mksquashfs: Using 4 processors
+Creating 4.0 filesystem on /tmp/orbix/work/iso/orbix/x86_64/airootfs.sfs, block size 131072.
+[/                                                           ]     0/50942   0%Unrecognised xattr prefix system.posix_acl_default
+Unrecognised xattr prefix system.posix_acl_access
+Unrecognised xattr prefix system.posix_acl_default
+
+[=========================================================\] 177703/177703 100%
+
+Exportable Squashfs 4.0 filesystem, zstd compressed, data block size 131072
+	compressed data, compressed metadata, compressed fragments,
+	compressed xattrs, compressed ids
+	duplicates are removed
+Filesystem size 1435208.48 Kbytes (1401.57 Mbytes)
+	42.11% of uncompressed filesystem size (3408323.55 Kbytes)
+Inode table size 1951910 bytes (1906.16 Kbytes)
+	23.61% of uncompressed inode table size (8266796 bytes)
+Directory table size 2398465 bytes (2342.25 Kbytes)
+	36.79% of uncompressed directory table size (6518915 bytes)
+Xattr table size 50 bytes (0.05 Kbytes)
+	41.67% of uncompressed xattr table size (120 bytes)
+Number of duplicate files found 8152
+Number of inodes 227409
+Number of files 151196
+Number of fragments 8512
+Number of symbolic links 67671
+Number of device nodes 0
+Number of fifo nodes 0
+Number of socket nodes 0
+Number of directories 8542
+Number of hard-links 1837
+Number of ids (unique uids + gids) 13
+Number of uids 6
+	root (0)
+	unknown (966)
+	avahi (968)
+	tss (971)
+	systemd-imds (977)
+	systemd-timesync (972)
+Number of gids 13
+	root (0)
+	polkitd (102)
+	ftp (11)
+	tty (5)
+	dbus (81)
+	utmp (996)
+	unknown (966)
+	games (50)
+	avahi (968)
+	tss (971)
+	systemd-imds (977)
+	systemd-timesync (972)
+	systemd-journal (981)
+[mkarchiso] INFO: Creating checksum file for self-test...
+[mkarchiso] INFO: Done!
+[mkarchiso] INFO: Creating ISO image...
+xorriso 1.5.8.pl02 : RockRidge filesystem manipulator, libburnia project.
+
+xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1798208960
+Drive current: -outdev 'stdio:/src/out/orbix-2026.12.25-x86_64.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 94.2g free
+Added to ISO image: directory '/'='/tmp/orbix/work/iso'
+xorriso : UPDATE :      95 files added in 1 seconds
+xorriso : UPDATE :      95 files added in 1 seconds
+xorriso : NOTE : Copying to System Area: 432 bytes from file '/tmp/orbix/work/iso/boot/syslinux/isohdpfx.bin'
+libisofs: NOTE : Automatically adjusted MBR geometry to 1024/94/32
+libisofs: NOTE : Aligned image size to cylinder size by 4 blocks
+xorriso : UPDATE :  8.30% done
+xorriso : UPDATE :  81.72% done
+xorriso : UPDATE :  94.68% done
+ISO image produced: 825872 sectors
+Written to medium : 825872 sectors at LBA 0
+Writing to 'stdio:/src/out/orbix-2026.12.25-x86_64.iso' completed successfully.
+
+[mkarchiso] INFO: Done!
+1.6G	/src/out/orbix-2026.12.25-x86_64.iso

@@ -1,0 +1,79 @@
+ORBIX-REPORT-BEGIN
+               total        used        free      shared  buff/cache   available
+Mem:             951         504          60          21         541         446
+Swap:           1426           0        1426
+lightdm: running
+xfwm4: running
+xfce4-panel: running
+xfdesktop: running
+plank: running
+NetworkManager: running
+PRETTY_NAME="ORBIX Linux"
+orbix
+ORBIX Linux \r (\l)
+
+MENU: [Bluetooth Manager] [Galculator] [GParted] [Advanced Network Configuration] [Editor] [Files] [Install ORBIX] [Monitor] [Settings] [Terminal] [ORBIX Update] [Firefox] [File Roller] [Volume Control] [Ristretto Image Viewer] [Panel] [Plank] [Bulk Rename] [Thunar Preferences] [Removable Drives and Media] [Timeshift] [Desktop] [Display] [Keyboard] [Mouse and Touchpad] [Session and Startup] [Appearance] [Window Manager] [Window Manager Tweaks] [Workspaces] [About Xfce] [Accessibility] [Color Profiles] [Default Applications] [Notifications] [Power Manager] [Screenshot] [Log Out] [Settings Editor]
+FFICON: /usr/share/icons/hicolor/128x128/apps/firefox.png
+Startup finished in 2.564s (kernel) + 14.563s (userspace) = 17.128s 
+graphical.target reached after 14.562s in userspace.
+7.181s pacman-init.service
+4.317s dev-sr0.device
+4.175s dev-loop0.device
+3.793s systemd-tmpfiles-setup-dev-early.service
+3.648s systemd-nsresourced.service
+1.607s ldconfig.service
+  RSS COMMAND
+106156 Xorg
+61188 xfce4-session
+53396 nm-applet
+44028 wrapper-2.0
+43796 wrapper-2.0
+42476 plank
+42180 xfce4-notifyd
+42136 xfwm4
+41424 wrapper-2.0
+41004 xfdesktop
+38860 xfce4-panel
+35732 bamfdaemon
+30536 xfsettingsd
+ORBIX-REPORT-END
+MON avail=450 swap=0 root=5 xorg=689 firefox=0
+MON avail=164 swap=249 root=33 xorg=689 firefox=10
+MON avail=275 swap=296 root=60 xorg=689 firefox=10
+MON avail=110 swap=509 root=127 xorg=689 firefox=10
+MON avail=247 swap=490 root=114 xorg=689 firefox=10
+MON avail=262 swap=485 root=122 xorg=689 firefox=10
+MON avail=261 swap=485 root=122 xorg=689 firefox=10
+MON avail=286 swap=481 root=122 xorg=689 firefox=10
+MON avail=248 swap=458 root=122 xorg=689 firefox=10
+MON avail=240 swap=449 root=122 xorg=689 firefox=10
+MON avail=241 swap=449 root=122 xorg=689 firefox=10
+Dec 25 14:42:34 orbix sudo[2373]: pam_unix(sudo:session): session opened for user root(uid=0) by live(uid=1000)
+Dec 25 14:42:39 orbix sudo[2373]: pam_unix(sudo:session): session closed for user root
+MON avail=177 swap=460 root=132 xorg=689 firefox=10
+MON avail=196 swap=460 root=132 xorg=689 firefox=10
+MON avail=216 swap=443 root=133 xorg=689 firefox=10
+MON avail=216 swap=443 root=133 xorg=689 firefox=10
+MON avail=216 swap=443 root=133 xorg=689 firefox=10
+MON avail=215 swap=443 root=133 xorg=689 firefox=10
+MON avail=211 swap=443 root=133 xorg=689 firefox=10
+MON avail=212 swap=442 root=133 xorg=689 firefox=10
+MON avail=212 swap=442 root=133 xorg=689 firefox=10
+MON avail=213 swap=442 root=133 xorg=689 firefox=10
+MON avail=214 swap=442 root=133 xorg=689 firefox=10
+MON avail=214 swap=442 root=133 xorg=689 firefox=10
+MON avail=216 swap=437 root=133 xorg=689 firefox=10
+MON avail=228 swap=473 root=133 xorg=689 firefox=10
+MON avail=270 swap=531 root=133 xorg=689 firefox=10
+Dec 25 14:45:02 orbix sudo[2859]: pam_unix(sudo:session): session opened for user root(uid=0) by live(uid=1000)
+Dec 25 14:45:04 orbix kernel: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 2
+MON avail=227 swap=638 root=133 xorg=689 firefox=10
+MON avail=226 swap=637 root=133 xorg=689 firefox=10
+MON avail=212 swap=631 root=133 xorg=689 firefox=10
+MON avail=220 swap=630 root=133 xorg=689 firefox=10
+MON avail=204 swap=612 root=133 xorg=689 firefox=10
+MON avail=238 swap=669 root=133 xorg=689 firefox=10
+MON avail=217 swap=645 root=133 xorg=689 firefox=10
+MON avail=218 swap=637 root=133 xorg=689 firefox=10
+MON avail=217 swap=637 root=133 xorg=689 firefox=10
+MON avail=217 swap=636 root=133 xorg=689 firefox=10

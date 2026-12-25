@@ -1,0 +1,81 @@
+[2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;056;240t[2J[001;001H[2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;042;160t[2J[001;001HBdsDxe: loading Boot0002 "UEFI QEMU DVD-ROM QM00003 " from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Secondary,Master,0x0)
+BdsDxe: starting Boot0002 "UEFI QEMU DVD-ROM QM00003 " from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Secondary,Master,0x0)
+ [1m[37m[40m[0m[37m[40m[2J[001;001H[021;067H[1m[30m[47m[0m[30m[47m           ORBIX            [022;067H[1m[37m[40m[0m[37m[40m   ORBIX (guvenli grafik)   [024;001H[1m[37m[40m[0m[37m[40m                                                                          Boot in 3s.                                                                          [023;064H[1m[37m[40m[0m[37m[40m──────────────────────────────────[024;001H[1m[37m[40m[0m[37m[40m                                                                          Boot in 2s.                                                                          [023;064H[1m[37m[40m[0m[37m[40m──────────────────────────────────[024;001H[1m[37m[40m[0m[37m[40m                                                                          Boot in 1s.                                                                          [023;064H[1m[37m[40m[0m[37m[40m──────────────────────────────────[1m[37m[40m[0m[37m[40m[2J[001;001HORBIX-REPORT-BEGIN
+               total        used        free      shared  buff/cache   available
+Mem:             945         532          60          29         515         413
+Swap:           1417           0        1417
+lightdm: running
+xfwm4: running
+xfce4-panel: running
+xfdesktop: running
+plank: running
+NetworkManager: running
+PRETTY_NAME="ORBIX Linux"
+orbix
+ORBIX Linux \r (\l)
+
+MENU: [Bluetooth Manager] [Galculator] [GParted] [Advanced Network Configuration] [Editor] [Files] [Install ORBIX] [Monitor] [Settings] [Terminal] [ORBIX Update] [Firefox] [File Roller] [Volume Control] [Ristretto Image Viewer] [Panel] [Plank] [Bulk Rename] [Thunar Preferences] [Removable Drives and Media] [Timeshift] [Desktop] [Display] [Keyboard] [Mouse and Touchpad] [Session and Startup] [Appearance] [Window Manager] [Window Manager Tweaks] [Workspaces] [About Xfce] [Accessibility] [Color Profiles] [Default Applications] [Notifications] [Power Manager] [Screenshot] [Log Out] [Settings Editor]
+FFICON: /usr/share/icons/hicolor/128x128/apps/firefox.png
+● systemd-loop@sys-devices-pc… loaded failed failed Attach File /sys/devices/pc…
+Startup finished in 2.521s (kernel) + 13.289s (userspace) = 15.811s 
+graphical.target reached after 13.284s in userspace.
+5.842s pacman-init.service
+4.413s dev-sr0.device
+4.208s dev-loop0.device
+3.837s systemd-tmpfiles-setup-dev-early.service
+3.668s systemd-nsresourced.service
+1.603s ldconfig.service
+  RSS COMMAND
+118992 Xorg
+61068 xfce4-session
+53524 xfdesktop
+53280 nm-applet
+43824 wrapper-2.0
+43596 wrapper-2.0
+42320 xfce4-notifyd
+42116 plank
+41624 xfwm4
+41612 wrapper-2.0
+38708 xfce4-panel
+35288 bamfdaemon
+30304 wrapper-2.0
+ORBIX-REPORT-END
+MON avail=266 swap=125 root=9 xorg=698 firefox=6
+MON avail=217 swap=366 root=69 xorg=698 firefox=10
+MON avail=66 swap=447 root=136 xorg=698 firefox=10
+MON avail=238 swap=572 root=122 xorg=698 firefox=10
+MON avail=257 swap=570 root=122 xorg=698 firefox=10
+MON avail=258 swap=569 root=122 xorg=698 firefox=10
+MON avail=261 swap=573 root=122 xorg=698 firefox=10
+MON avail=203 swap=546 root=122 xorg=698 firefox=10
+MON avail=184 swap=544 root=122 xorg=698 firefox=10
+MON avail=171 swap=531 root=122 xorg=698 firefox=10
+Dec 25 14:49:42 orbix sudo[2386]: pam_unix(sudo:session): session opened for user root(uid=0) by live(uid=1000)
+MON avail=141 swap=538 root=131 xorg=698 firefox=10
+Dec 25 14:49:47 orbix sudo[2386]: pam_unix(sudo:session): session closed for user root
+MON avail=152 swap=539 root=132 xorg=698 firefox=10
+MON avail=170 swap=518 root=133 xorg=698 firefox=10
+MON avail=170 swap=518 root=133 xorg=698 firefox=10
+MON avail=170 swap=518 root=133 xorg=698 firefox=10
+MON avail=170 swap=518 root=133 xorg=698 firefox=10
+MON avail=170 swap=518 root=133 xorg=698 firefox=10
+MON avail=169 swap=518 root=133 xorg=698 firefox=10
+MON avail=171 swap=518 root=133 xorg=698 firefox=10
+MON avail=172 swap=518 root=133 xorg=698 firefox=10
+MON avail=171 swap=517 root=133 xorg=698 firefox=10
+MON avail=171 swap=517 root=133 xorg=698 firefox=10
+MON avail=171 swap=518 root=133 xorg=698 firefox=10
+MON avail=239 swap=597 root=133 xorg=698 firefox=10
+MON avail=227 swap=581 root=133 xorg=698 firefox=10
+Dec 25 14:52:10 orbix sudo[2871]: pam_unix(sudo:session): session opened for user root(uid=0) by live(uid=1000)
+Dec 25 14:52:12 orbix kernel: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 2
+MON avail=226 swap=721 root=133 xorg=698 firefox=10
+MON avail=198 swap=713 root=133 xorg=698 firefox=10
+MON avail=192 swap=708 root=133 xorg=698 firefox=10
+MON avail=192 swap=705 root=133 xorg=698 firefox=10
+MON avail=161 swap=683 root=133 xorg=698 firefox=10
+MON avail=173 swap=679 root=133 xorg=698 firefox=10
+MON avail=187 swap=704 root=133 xorg=698 firefox=10
+MON avail=181 swap=685 root=133 xorg=698 firefox=10
+MON avail=180 swap=683 root=133 xorg=698 firefox=10
+MON avail=178 swap=683 root=133 xorg=698 firefox=10
