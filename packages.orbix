@@ -64,7 +64,6 @@ zram-generator
 timeshift
 gparted
 plymouth
-plank
 bash-completion
 git
 earlyoom

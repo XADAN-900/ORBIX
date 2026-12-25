@@ -20,5 +20,5 @@ rm -f /etc/systemd/system/multi-user.target.wants/pacman-init.service /etc/syste
 pacman-key --init && pacman-key --populate archlinux
 printf '%%wheel ALL=(ALL:ALL) ALL\nDefaults lecture=never\n' > /etc/sudoers.d/10-wheel
 # Kurulu sistemde "Kur" simgesi olmasin
-rm -f /etc/skel/.config/plank/dock1/launchers/orbix-install.dockitem /usr/local/share/applications/orbix-install.desktop
-sed -i "s/,'orbix-install.dockitem'//" /usr/local/bin/orbix-dock
+rm -f /usr/local/share/applications/orbix-install.desktop
+sed -i '/<value type="int" value="16"\/>/d' /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml

@@ -3,11 +3,11 @@
 modprobe qemu_fw_cfg 2>/dev/null
 [ -e /sys/firmware/qemu_fw_cfg/by_name/opt/orbix-ci ] || exit 0
 sleep 45
-{ echo "ORBIX-REPORT-BEGIN"; free -m; for p in lightdm xfwm4 xfce4-panel xfdesktop plank NetworkManager; do pgrep -x $p >/dev/null && echo "$p: running" || echo "$p: NOT RUNNING"; done
+{ echo "ORBIX-REPORT-BEGIN"; free -m; for p in lightdm xfwm4 xfce4-panel xfdesktop NetworkManager; do pgrep -x $p >/dev/null && echo "$p: running" || echo "$p: NOT RUNNING"; done
   grep PRETTY /etc/os-release; cat /etc/hostname /etc/issue
   echo MENU: $(for f in $(ls /usr/share/applications /usr/local/share/applications | grep desktop$ | sort -u); do p=/usr/local/share/applications/$f; [ -f $p ] || p=/usr/share/applications/$f; grep -q '^NoDisplay=true' $p || echo "[$(grep -m1 '^Name=' $p | cut -d= -f2)]"; done)
   echo FFICON: $(readlink -e /usr/share/icons/ORBIX/scalable/apps/firefox.png)
-  systemctl --failed --no-legend; systemd-analyze; echo "ORBIX-REPORT-END"; } > /dev/ttyS0 2>&1
+  systemctl --failed --no-legend; systemd-analyze; systemd-analyze blame | head -n 6; ps -eo rss,comm --sort=-rss | head -n 14; echo "ORBIX-REPORT-END"; } > /dev/ttyS0 2>&1
 # CI: testin geri kalani boyunca bellek ve cokme kayitlari
 journalctl -f -n0 | grep --line-buffered -i -E 'oom|out of memory|killed|segfault|dumped core|SIG[A-Z]+|cannot allocate|failed to allocate|I/O error|squashfs|earlyoom|session (opened|closed)|firefox' > /dev/ttyS0 &
 while sleep 10; do echo "MON avail=$(free -m | awk '/^Mem/{print $7}') swap=$(free -m | awk '/^Swap/{print $3}') root=$(df -m / | awk 'NR==2{print $3}') xorg=$(pgrep -x Xorg) firefox=$(pgrep -c -f /usr/lib/firefox)" > /dev/ttyS0; done

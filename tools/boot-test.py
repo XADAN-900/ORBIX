@@ -48,9 +48,10 @@ def key(q, shift=False):
     k = ([{"type": "qcode", "data": "shift"}] if shift else []) + [{"type": "qcode", "data": q}]; cmd("send-key", keys=k); time.sleep(0.15)
 colors = {"terminal": (112, 98, 232), "files": (228, 156, 56), "install": (62, 184, 134)}
 pos = {n: find(c, 0.82, 1.0, "find") for n, c in colors.items()}
+STEP = (pos["files"][0] - pos["terminal"][0]) if pos["files"] and pos["terminal"] else 56  # Firefox en sagda
 # once Firefox tek basina (taze acilista), sonra kapat
 if pos["install"]:
-    click(pos["install"][0] - 62, pos["install"][1], pos["install"][2], pos["install"][3]); time.sleep(60); shot("firefox-alone")
+    click(pos["install"][0] + STEP, pos["install"][1], pos["install"][2], pos["install"][3]); time.sleep(60); shot("firefox-alone")
     cmd("send-key", keys=[{"type": "qcode", "data": "ctrl"}, {"type": "qcode", "data": "q"}]); time.sleep(8)
 if pos["terminal"]:
     move(*pos["terminal"]); time.sleep(3); shot("hover-dock")
@@ -69,7 +70,7 @@ w, h = size()
 click(35, 13, w, h); time.sleep(6); shot("menu")
 click(380, 199, w, h); time.sleep(4); shot("menu-all")
 key("esc"); time.sleep(2)
-if pos["install"]: click(pos["install"][0] - 62, pos["install"][1], w, h); time.sleep(60); shot("open-web")
+if pos["install"]: click(pos["install"][0] + STEP, pos["install"][1], w, h); time.sleep(60); shot("open-web")
 if os.path.exists(f"{out}/{mode}-find.ppm"): os.remove(f"{out}/{mode}-find.ppm")
 missing = [n for n, v in pos.items() if not v]
 if missing: open(f"{out}/{mode}-missing.txt", "w").write(" ".join(missing))
