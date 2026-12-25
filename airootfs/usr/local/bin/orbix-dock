@@ -1,0 +1,16 @@
+#!/bin/sh
+# Once arka plan gelsin, sonra dock
+i=0; while [ $i -lt 40 ] && ! pgrep -x xfdesktop >/dev/null; do sleep 0.25; i=$((i+1)); done
+sleep 1
+s=net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/
+if [ ! -e "$HOME/.config/orbix-dock-set" ]; then
+  gsettings set $s theme ORBIX
+  gsettings set $s icon-size 48
+  gsettings set $s zoom-enabled true
+  gsettings set $s zoom-percent 140
+  gsettings set $s hide-mode none
+  gsettings set $s pinned-only true
+  gsettings set $s dock-items "['orbix-terminal.dockitem','orbix-files.dockitem','orbix-editor.dockitem','orbix-settings.dockitem','orbix-monitor.dockitem','orbix-install.dockitem','orbix-web.dockitem']"
+  : > "$HOME/.config/orbix-dock-set"
+fi
+exec plank

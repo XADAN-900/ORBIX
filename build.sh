@@ -50,6 +50,7 @@ sed -i 's/^iso_name=.*/iso_name="orbix"/; s/^iso_label=.*/iso_label="ORBIX_$(dat
 cat >> $P/profiledef.sh <<'EOT'
 airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '128K')
+file_permissions+=(["/usr/local/bin/orbix-dock"]="0:0:755")
 file_permissions+=(["/usr/local/bin/orbix-live"]="0:0:755" ["/usr/local/bin/orbix-finalize"]="0:0:755" ["/usr/local/bin/orbix-update"]="0:0:755"
   ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755" ["/usr/local/bin/orbix-brand"]="0:0:755" ["/usr/local/bin/orb"]="0:0:755")
 install_dir="orbix"
