@@ -52,7 +52,6 @@ airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '128K')
 file_permissions+=(["/usr/local/bin/orbix-live"]="0:0:755" ["/usr/local/bin/orbix-finalize"]="0:0:755" ["/usr/local/bin/orbix-update"]="0:0:755"
   ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755" ["/usr/local/bin/orbix-brand"]="0:0:755" ["/usr/local/bin/orb"]="0:0:755")
-file_permissions+=(["/usr/local/bin/orbix-dock"]="0:0:755")
 install_dir="orbix"
 EOT
 # Acilis menusu: releng'in kalabalik menusu yerine yalnizca ORBIX ve guvenli grafik
@@ -63,5 +62,6 @@ cp "$SRC/boot/syslinux.cfg" "$SRC/boot/splash.png" $P/syslinux/
 # Acilis animasyonu (plymouth) canli initramfs'te
 sed -i 's/\budev\b/udev plymouth/' $A/etc/mkinitcpio.conf.d/archiso.conf
 grep -q 'udev plymouth' $A/etc/mkinitcpio.conf.d/archiso.conf
+echo 'MODULES+=(i915 gma500_gfx vmwgfx vboxvideo virtio_gpu)' >> $A/etc/mkinitcpio.conf.d/archiso.conf
 
 mkarchiso -v -w $W/work -o "$OUT" $P
