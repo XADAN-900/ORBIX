@@ -10,6 +10,7 @@
 <property name="show_popup_shadows" type="bool" value="false"/>
 <property name="show_dock_shadow" type="bool" value="false"/>
 <property name="vblank_mode" type="string" value="off"/>
+<property name="margin_bottom" type="int" value="62"/>
 <property name="box_move" type="bool" value="false"/>
 </property>
 </channel>

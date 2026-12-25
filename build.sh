@@ -42,6 +42,7 @@ ln -sf /usr/lib/systemd/system/graphical.target $S/default.target
 ln -sf /usr/lib/systemd/system/lightdm.service $S/display-manager.service
 for u in NetworkManager bluetooth earlyoom; do ln -sf /usr/lib/systemd/system/$u.service $S/multi-user.target.wants/$u.service; done
 ln -sf /dev/null $S/NetworkManager-wait-online.service
+rm -f $S/sysinit.target.wants/systemd-time-wait-sync.service; ln -sf /dev/null $S/systemd-time-wait-sync.service
 ln -sf ../orbix-live.service $S/multi-user.target.wants/orbix-live.service
 ln -sf ../orbix-report.service $S/graphical.target.wants/orbix-report.service
 
@@ -51,6 +52,7 @@ airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '128K')
 file_permissions+=(["/usr/local/bin/orbix-live"]="0:0:755" ["/usr/local/bin/orbix-finalize"]="0:0:755" ["/usr/local/bin/orbix-update"]="0:0:755"
   ["/usr/local/bin/orbix-report"]="0:0:755" ["/usr/local/bin/orbix-snapshot"]="0:0:755" ["/usr/local/bin/orbix-brand"]="0:0:755" ["/usr/local/bin/orb"]="0:0:755")
+file_permissions+=(["/usr/local/bin/orbix-dock"]="0:0:755")
 install_dir="orbix"
 EOT
 # Acilis menusu: releng'in kalabalik menusu yerine yalnizca ORBIX ve guvenli grafik

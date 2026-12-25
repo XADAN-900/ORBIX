@@ -1,0 +1,5 @@
+#!/bin/sh
+# Alt cubugu ekranin alt kenarindan 14 piksel yukarida ortala
+i=0; while [ $i -lt 40 ] && ! pgrep -x xfce4-panel >/dev/null; do sleep 0.25; i=$((i+1)); done
+set -- $(xrandr --current | sed -n 's/.*current \([0-9]*\) x \([0-9]*\).*/\1 \2/p')
+[ -n "$2" ] && xfconf-query -c xfce4-panel -p /panels/panel-2/position -s "p=0;x=$(($1/2));y=$(($2-38))"
