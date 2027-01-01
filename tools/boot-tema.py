@@ -133,3 +133,9 @@ L = os.path.join(T, '..', '..', '..', 'system', 'usr', 'share', 'plymouth', 'the
 o.resize((180, 180), Image.LANCZOS).save(L + '/orb.png'); w.resize((250, 39), Image.LANCZOS).save(L + '/word.png')
 for name, ww, c in (('track.png', 170, (255, 255, 255, 30)), ('glow.png', 56, (110, 150, 255, 255))):
     k = Image.new('RGBA', (ww * S, 3 * S)); ImageDraw.Draw(k).rounded_rectangle([0, 0, ww*S - 1, 3*S - 1], 1.5 * S, fill=c); k.resize((ww, 3), Image.LANCZOS).save(f'{L}/{name}')
+
+# --- menüden sonra, çekirdek yüklenirken görünen kare (her çözünürlük için ayrı: esneme olmasın); plymouth ile aynı yerleşim
+for m in ('1920x1080', '1600x900', '1440x900', '1366x768', '1280x800', '1280x720', '1024x768'):
+    ww, hh = map(int, m.split('x')); k = Image.new('RGBA', (ww, hh), (5, 6, 10, 255))
+    k.alpha_composite(o.resize((180, 180), Image.LANCZOS), (ww // 2 - 90, hh // 2 - 130)); k.alpha_composite(w.resize((250, 39), Image.LANCZOS), (ww // 2 - 125, hh // 2 + 62))
+    k.convert('RGB').save(f'{T}/yukle-{m}.png', optimize=True)
