@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Firefox
-Exec=firefox
-Icon=firefox
-Terminal=false
-StartupWMClass=firefox
-Categories=Network;WebBrowser;

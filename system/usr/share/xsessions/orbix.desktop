@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=ORBIX
+Comment=ORBIX OS masaüstü
+Exec=/usr/local/bin/orbix-session
+Type=Application
+DesktopNames=ORBIX

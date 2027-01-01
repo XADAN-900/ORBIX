@@ -1,5 +1,13 @@
-out/
-ci/
-build/
+live/config/includes.chroot/
+live/.build/
+live/cache/
+live/chroot/
+live/binary/
+live/build.log
+live/config/binary
+live/config/bootstrap
+live/config/chroot
+live/config/common
+live/config/source
 *.iso
 __pycache__/

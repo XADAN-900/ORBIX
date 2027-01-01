@@ -1,0 +1,9 @@
+#!/bin/sh
+# ORBIX kurulum sonrası ayarlar (chroot içinde çalışır)
+set -e
+chmod +x /usr/local/bin/orb /usr/local/bin/orbix-session /usr/local/bin/orbix-focus
+systemctl enable lightdm.service NetworkManager.service || true
+# varsayılan oturum: orbix
+update-alternatives --set x-session-manager /usr/bin/openbox-session 2>/dev/null || true
+echo "ORBIX OS" > /etc/orbix-release
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ORBIX OS (Debian 13 tabanlı)"/' /etc/os-release || true

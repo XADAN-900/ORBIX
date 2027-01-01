@@ -1,0 +1,92 @@
+/* ORBIX — ikonlar ve arka uç (orbixd) bağlantısı. Arka uç yoksa tarayıcıda demo modu çalışır. */
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---- ikonlar: gradyanlı yuvarlak kare + beyaz çizgi simge ---- */
+const GLYPH = {
+  files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  terminal: '<path d="M5 7l5 5-5 5M12 18h7"/>',
+  notes: '<path d="M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h6"/>',
+  calc: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 12h1M14 12h1M9 16h1M14 16h1"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  monitor: '<path d="M3 13h4l3-7 4 12 3-5h4"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+  about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v6M12 7.5v.2"/>',
+  launcher: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+  mc: '<rect x="3" y="5" width="8" height="6" rx="1.5"/><rect x="13" y="5" width="8" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  app: '<rect x="5" y="5" width="14" height="14" rx="3"/>',
+  wifi: '<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><path d="M12 19.5v.1"/>',
+  bt: '<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+  vol: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  bat: '<rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>', fwd: '<path d="M9 5l7 7-7 7"/>', up: '<path d="M5 15l7-7 7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', grid: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+  list: '<path d="M4 6h16M4 12h16M4 18h16"/>', home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+  doc: '<path d="M7 3h8l4 4v14H7zM14 3v5h5"/>', img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
+  down: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>', desk: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  power: '<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
+};
+const GRAD = {
+  files: ['#4cc2ff', '#1f6bff'], terminal: ['#3a3f52', '#14161f'], notes: ['#ffd84a', '#ff9f1a'], calc: ['#ff9b3d', '#ff5a36'],
+  settings: ['#9aa3b8', '#5a6278'], monitor: ['#38e0a4', '#13a07a'], clock: ['#7b8cff', '#4b3fd6'], about: ['#8ec5ff', '#5a7bff'],
+  launcher: ['#7a7fff', '#a15bff'], mc: ['#5fb0ff', '#6b5bff'], trash: ['#b7bdcd', '#7d8499'], app: ['#8a93ad', '#566079']
+};
+const Ico = {
+  glyph: (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[n] || ''}</svg>`,
+  app(n, color) {
+    const g = GRAD[n] || GRAD.app, id = 'g' + Math.random().toString(36).slice(2, 8);
+    const [a, b] = color || g;
+    return `<svg viewBox="0 0 64 64"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#${id})"/><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#${id}s)"/><rect x="2.5" y="2.5" width="59" height="59" rx="14.5" fill="none" stroke="#fff" stroke-opacity=".22"/><g transform="translate(14 14) scale(1.5)" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${GLYPH[n] || GLYPH.app}</g></svg>`;
+  },
+  letter(ch, seed) {
+    const hues = [210, 260, 330, 20, 150, 190, 40]; const h = hues[(seed || 0) % hues.length];
+    return `<svg viewBox="0 0 64 64"><defs><linearGradient id="l${h}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 80% 62%)"/><stop offset="1" stop-color="hsl(${h + 30} 70% 42%)"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#l${h})"/><text x="32" y="43" text-anchor="middle" font-size="30" font-weight="600" fill="#fff" font-family="Inter,sans-serif">${ch}</text></svg>`;
+  },
+  folder: `<svg viewBox="0 0 64 64"><path d="M6 16a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="#3c8dff"/><path d="M6 24a5 5 0 0 1 5-5h42a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="#63b2ff"/></svg>`,
+  file: (ext) => `<svg viewBox="0 0 64 64"><path d="M14 6h25l13 13v35a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#e9edf5"/><path d="M39 6l13 13H43a4 4 0 0 1-4-4z" fill="#b9c3d8"/><text x="31" y="47" text-anchor="middle" font-size="11" font-weight="700" fill="#5b6785" font-family="Inter,sans-serif">${(ext || '').slice(0, 4).toUpperCase()}</text></svg>`
+};
+
+/* ---- arka uç ---- */
+const API = {
+  real: false, token: window.ORBIX_TOKEN || '', info: null,
+  async init() {
+    try {
+      const r = await this.call('/api/info');
+      if (r && r.hostname) { this.real = true; this.info = r; }
+    } catch (e) { this.real = false; }
+    if (!this.real) this.info = { hostname: 'orbix-demo', user: 'orbix', live: false, version: '1.0', demo: true };
+    return this.real;
+  },
+  async call(path, body) {
+    const o = { headers: { 'X-Orbix-Token': this.token } };
+    if (body !== undefined) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    const r = await fetch(path, o);
+    if (!r.ok) throw new Error(await r.text());
+    const ct = r.headers.get('content-type') || '';
+    return ct.includes('json') ? r.json() : r.text();
+  },
+  rawUrl: (p) => `/api/fs/raw?path=${encodeURIComponent(p)}&t=${API.token}`,
+  iconUrl: (n) => `/api/icon?name=${encodeURIComponent(n)}&t=${API.token}`
+};
+
+/* ---- demo dosya sistemi ---- */
+const DemoFS = {
+  home: '/home/orbix',
+  tree: {
+    '/home/orbix': ['Masaüstü', 'Belgeler', 'İndirilenler', 'Resimler', 'Müzik', 'Notlar.txt'],
+    '/home/orbix/Masaüstü': [], '/home/orbix/Belgeler': ['Rapor.txt', 'Fikirler.md'], '/home/orbix/İndirilenler': [],
+    '/home/orbix/Resimler': [], '/home/orbix/Müzik': []
+  },
+  files: { '/home/orbix/Notlar.txt': 'ORBIX demo dosyası.\nGerçek sistemde burası senin ana dizinin.', '/home/orbix/Belgeler/Rapor.txt': 'Rapor taslağı…', '/home/orbix/Belgeler/Fikirler.md': '# Fikirler\n- Yarının teknolojisi bugünde' },
+  async list(p) {
+    const items = this.tree[p]; if (!items) throw new Error('yok');
+    return items.map(n => { const fp = p + '/' + n; const dir = !!this.tree[fp]; return { name: n, dir, size: dir ? 0 : (this.files[fp] || '').length }; });
+  }
+};

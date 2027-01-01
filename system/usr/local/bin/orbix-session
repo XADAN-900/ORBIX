@@ -1,0 +1,44 @@
+#!/bin/sh
+# ORBIX oturumu: orbixd (arka uç) + openbox (pencere yöneticisi) + web arayüzü (Chromium uygulama modu)
+export XDG_CURRENT_DESKTOP=ORBIX XDG_SESSION_DESKTOP=orbix DESKTOP_SESSION=orbix
+export ORBIX_PORT=7777
+O=/opt/orbix
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/orbix"; mkdir -p "$LOG"
+
+xsetroot -solid '#05060a' 2>/dev/null
+xset s off -dpms 2>/dev/null
+
+# openbox ayarı kullanıcıya kopyalanır (ilk açılışta)
+mkdir -p "$HOME/.config/openbox"
+[ -f "$HOME/.config/openbox/rc.xml" ] || cp $O/openbox/rc.xml "$HOME/.config/openbox/rc.xml"
+
+# ses sunucusu (pipewire) oturumda yoksa başlat
+pgrep -u "$(id -u)" pipewire >/dev/null 2>&1 || { pipewire >/dev/null 2>&1 & pipewire-pulse >/dev/null 2>&1 & wireplumber >/dev/null 2>&1 & }
+
+openbox --config-file "$HOME/.config/openbox/rc.xml" >"$LOG/openbox.log" 2>&1 &
+python3 $O/orbixd/orbixd.py >"$LOG/orbixd.log" 2>&1 &
+
+# arka ucun hazır olmasını bekle
+i=0; while [ $i -lt 60 ]; do
+  python3 -c "import socket;socket.create_connection(('127.0.0.1',$ORBIX_PORT),0.2)" 2>/dev/null && break
+  i=$((i+1)); sleep 0.1
+done
+
+# ekran boyutu
+SZ=$(xrandr 2>/dev/null | awk '/\*/{print $1; exit}'); W=${SZ%x*}; H=${SZ#*x}; : "${W:=1280}" "${H:=720}"
+
+BROWSER=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
+fails=0
+while [ $fails -lt 4 ]; do
+  start=$(date +%s)
+  "$BROWSER" --class=orbix-shell --user-data-dir="$HOME/.cache/orbix-shell" \
+    --app="http://127.0.0.1:$ORBIX_PORT/" --window-position=0,0 --window-size="$W,$H" \
+    --no-first-run --no-default-browser-check --password-store=basic --ozone-platform=x11 \
+    --disable-features=Translate,MediaRouter --disable-infobars --noerrdialogs \
+    --disable-session-crashed-bubble --overscroll-history-navigation=0 --disable-pinch \
+    --renderer-process-limit=2 --enable-low-end-device-mode --disable-smooth-scrolling \
+    >"$LOG/shell.log" 2>&1
+  [ $(( $(date +%s) - start )) -lt 5 ] && fails=$((fails+1)) || fails=0
+done
+# arayüz üst üste çöktüyse oturumu kaybetme: terminal aç
+exec xterm -e sh -c 'echo "ORBIX arayüzü başlatılamadı. Günlük: '"$LOG"'"; exec sh'

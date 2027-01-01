@@ -1,0 +1,62 @@
+# ORBIX OS paket listesi. Her satır bir paket. (live-boot ve live-config'i live-build kendisi ekler.)
+# --- görüntü sunucusu (modesetting sürücüsü xserver-xorg-core içindedir; fbdev/vesa yedek)
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-fbdev
+xserver-xorg-video-vesa
+libgl1-mesa-dri
+libglx-mesa0
+xinit
+x11-xserver-utils
+x11-utils
+xdotool
+wmctrl
+openbox
+xterm
+lightdm
+lightdm-gtk-greeter
+dbus-user-session
+dbus-x11
+# --- arayüzün tarayıcı motoru ve günlük uygulamalar
+chromium
+chromium-l10n
+firefox-esr
+firefox-esr-l10n-tr
+# --- arka uç
+python3
+# --- ses, ağ, güç, disk
+pipewire
+pipewire-pulse
+wireplumber
+pulseaudio-utils
+alsa-utils
+network-manager
+wpasupplicant
+brightnessctl
+rfkill
+polkitd
+pkexec
+sudo
+udisks2
+xdg-utils
+# --- yazı tipleri
+fonts-inter
+fonts-jetbrains-mono
+fonts-noto-core
+fonts-liberation
+fonts-dejavu-core
+# --- kurulum
+calamares
+calamares-settings-debian
+# --- donanım desteği (Wi-Fi vb.)
+firmware-linux-free
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+# --- küçük yardımcılar
+nano
+curl
+htop
+less
+bash-completion

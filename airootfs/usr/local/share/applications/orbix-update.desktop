@@ -1,6 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=ORBIX Update
-Exec=xfce4-terminal -H -x orbix-update
-Icon=orbix-logo
-Categories=System;

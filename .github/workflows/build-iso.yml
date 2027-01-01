@@ -1,0 +1,22 @@
+name: ISO üret
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: ISO'yu Debian konteynerinde derle
+        run: ./build.sh docker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORBIX-OS-amd64
+          path: ORBIX-OS-amd64.iso
+      - name: Sürüm yayınla (etiket varsa)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ORBIX-OS-amd64.iso

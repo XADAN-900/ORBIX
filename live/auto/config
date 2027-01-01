@@ -1,0 +1,21 @@
+#!/bin/sh
+# ORBIX OS — live-build yapılandırması (Debian 13 "trixie", amd64)
+set -e
+lb config noauto \
+  --distribution trixie \
+  --architectures amd64 \
+  --archive-areas "main contrib non-free-firmware" \
+  --linux-flavours amd64 \
+  --binary-images iso-hybrid \
+  --bootloaders "grub-efi,syslinux" \
+  --debian-installer none \
+  --iso-application "ORBIX OS" \
+  --iso-publisher "XADAN Tech" \
+  --iso-volume "ORBIX" \
+  --bootappend-live "boot=live components quiet splash username=orbix hostname=orbix user-fullname=ORBIX locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul" \
+  --memtest none \
+  --apt-indices false \
+  --apt-recommends false \
+  --security true --updates true \
+  --firmware-chroot true \
+  "${@}"

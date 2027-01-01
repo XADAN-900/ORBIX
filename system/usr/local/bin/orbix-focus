@@ -1,0 +1,4 @@
+#!/bin/sh
+# ORBIX arayüzüne dön ve başlatıcıyı aç (Super+Boşluk)
+wmctrl -x -a orbix-shell 2>/dev/null
+xdotool key --clearmodifiers ctrl+space 2>/dev/null

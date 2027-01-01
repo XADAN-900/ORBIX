@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ORBIX'i Kur
+Name[tr]=ORBIX'i Kur
+Comment=ORBIX OS'i bu bilgisayara kalıcı olarak kur
+Exec=sudo calamares
+Icon=system-software-install
+Categories=System;

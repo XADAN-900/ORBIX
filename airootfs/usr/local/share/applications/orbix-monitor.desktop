@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Monitor
-Exec=xfce4-taskmanager
-Icon=orbix-monitor
-Terminal=false
-StartupWMClass=Xfce4-taskmanager
-Categories=System;Monitor;

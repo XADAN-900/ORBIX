@@ -1,0 +1,16 @@
+name: Demo (GitHub Pages)
+on:
+  push:
+    branches: [main]
+    paths: ['shell/**']
+  workflow_dispatch:
+permissions: {pages: write, id-token: write, contents: read}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: shell}
+      - uses: actions/deploy-pages@v4
