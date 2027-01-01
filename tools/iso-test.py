@@ -41,6 +41,7 @@ def kur(s, ad):
     for a in ADIM: 
         if a[0] == 'tik': tik(a[1], a[2])
         elif a[0] == 'yaz': yaz(s, a[1])
+        elif a[0] == 'tus': tus(s, *a[1:])
         elif a[0] == 'bekle': time.sleep(a[1])
         elif a[0] == 'kare': kare(s, f'{ad}-{a[1]}')
 ADIM = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else []

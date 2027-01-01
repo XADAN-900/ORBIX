@@ -18,7 +18,12 @@ mkdir -p /opt/orbix/debs/efi /opt/orbix/debs/bios
 (cd /opt/orbix/debs/bios && apt-get download grub-pc)
 ls -l /opt/orbix/debs/*/*.deb
 dpkg-deb -f /opt/orbix/debs/efi/*.deb Depends; dpkg-deb -f /opt/orbix/debs/bios/*.deb Depends
-install -m 755 /opt/orbix/bootloader-config /usr/sbin/bootloader-config
+# paket sürümüne göre betiğin yeri değişir; hangisi varsa onun yerine bizimki geçer
+n=0; for b in /usr/share/calamares/helpers/calamares-bootloader-config /usr/sbin/bootloader-config; do
+  [ -f "$b" ] || continue; echo "--- $b"; cat "$b"; install -m 755 /opt/orbix/bootloader-config "$b"; n=1
+done
+[ $n = 1 ] || { echo "E: bootloader-config bulunamadı"; exit 1; }
+ls /usr/share/calamares/helpers; cat /etc/calamares/settings.conf | grep -v '#'
 rm -f /opt/orbix/bootloader-config /usr/share/applications/calamares-install-debian.desktop /usr/share/applications/calamares.desktop /etc/xdg/autostart/calamares-desktop-icon.desktop
 C=/etc/calamares
 sed -i '/^ *- sources-media/d' $C/settings.conf          # ISO içinde paket deposu yok

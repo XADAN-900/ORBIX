@@ -1,8 +1,8 @@
 #!/bin/sh
 # Calamares adımı: kurulan sisteme GRUB paketini internetsiz kurar (debler imajın içinde gelir)
-CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+CHROOT=$(mount | awk '$3 ~ /\/calamares-root[^\/]*$/{print $3; exit}')
 [ -n "$CHROOT" ] || { echo "kurulum hedefi bulunamadı"; exit 1; }
-if mount | grep "$CHROOT " | grep -q '^/dev/mapper/luks'; then
+if mount | grep " on $CHROOT " | grep -q '^/dev/mapper/luks'; then
   echo "UMASK=0077" > "$CHROOT/etc/initramfs-tools/conf.d/initramfs-permissions"
 fi
 if [ -d /sys/firmware/efi/efivars ]; then P=efi; else P=bios; fi
