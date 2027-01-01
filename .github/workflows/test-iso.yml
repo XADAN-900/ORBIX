@@ -1,0 +1,31 @@
+name: ISO dene
+# Derlenmiş ISO'yu yeniden derlemeden sanal makinede açar ve kurulum sihirbazını dener.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ISO'yu üreten 'ISO üret' çalışmasının numarası"
+        required: true
+      adim:
+        description: "Kurulumda yapılacak adımlar (JSON)"
+        default: '[]'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ORBIX-OS-amd64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - env:
+          ADIM: ${{ inputs.adim }}
+        run: |
+          printf '%s' "$ADIM" > /tmp/adim.json
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf imagemagick >/dev/null
+          sudo python3 tools/iso-test.py ORBIX-OS-amd64.iso /tmp/adim.json

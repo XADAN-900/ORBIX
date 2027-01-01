@@ -34,7 +34,6 @@ sed -i -e 's/^\( *SidebarBackground:\).*/\1 "#0b0f20"/' -e 's/^\( *SidebarBackgr
 # --- dil, klavye, saat
 printf 'tr_TR.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n' > /etc/locale.gen && locale-gen
 echo 'LANG=tr_TR.UTF-8' > /etc/default/locale
-[ ! -e /etc/locale.conf ] || [ -L /etc/locale.conf ] || cp /etc/default/locale /etc/locale.conf
 sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
 ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime; echo Europe/Istanbul > /etc/timezone
 printf 'ORBIX OS \\n \\l\n\n' > /etc/issue

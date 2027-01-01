@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ISO'yu QEMU'da açar, ekran görüntülerini kareler/ içine koyar ve küçük hallerini günlüğe base64 yazar.
 Kullanım: sudo python3 tools/iso-test.py ORBIX-OS-amd64.iso"""
-import base64, json, os, socket, subprocess, sys, time
+import base64, json, os, shutil, socket, subprocess, sys, time
 ISO = sys.argv[1]; os.makedirs('kareler', exist_ok=True)
 def kare(s, ad):
     s.send(b'screendump /tmp/o.ppm\n'); time.sleep(2)
@@ -14,11 +14,12 @@ def tus(s, *k):
 def yaz(s, t):
     m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '/': 'shift-7', '>': 'shift-less', '.': 'slash', 'i': 'apostrophe'}   # Türkçe Q
     tus(s, *[m.get(c, c) for c in t])
-def ac(ad, efi, adimlar, ram='2048'):
-    a = ['qemu-system-x86_64', '-m', ram, '-smp', '2', '-cdrom', ISO, '-boot', 'd', '-vga', 'std', '-display', 'none', '-nic', 'user,model=e1000', '-monitor', 'unix:/tmp/mon,server,nowait', '-qmp', 'unix:/tmp/qmp,server,nowait', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-drive', f'file=/tmp/{ad}.qcow2,if=virtio']
-    subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', f'/tmp/{ad}.qcow2', '30G'])
+def ac(ad, efi, adimlar, ram='2048', iso=True):
+    a = ['qemu-system-x86_64', '-m', ram, '-smp', '2', '-vga', 'std', '-display', 'none', '-nic', 'user,model=e1000', '-monitor', 'unix:/tmp/mon,server,nowait', '-qmp', 'unix:/tmp/qmp,server,nowait', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-drive', f'file=/tmp/{ad}.qcow2,if=virtio']
+    if iso: a += ['-cdrom', ISO, '-boot', 'd']; subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', f'/tmp/{ad}.qcow2', '30G'])
     a += ['-enable-kvm', '-cpu', 'host'] if os.path.exists('/dev/kvm') else []
-    if efi: a += ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd']
+    if efi and iso: shutil.copy('/usr/share/OVMF/OVMF_VARS_4M.fd', f'/tmp/{ad}.vars')
+    if efi: a += ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', f'if=pflash,format=raw,file=/tmp/{ad}.vars']
     p = subprocess.Popen(a); time.sleep(1); s = socket.socket(socket.AF_UNIX); s.connect('/tmp/mon'); adimlar(s)
     s.send(b'quit\n'); p.wait(20)
 def bios(s):
@@ -43,5 +44,12 @@ def kur(s, ad):
         elif a[0] == 'bekle': time.sleep(a[1])
         elif a[0] == 'kare': kare(s, f'{ad}-{a[1]}')
 ADIM = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else []
-ac('bios', False, bios)
-ac('uefi', True, lambda s: kur(s, 'uefi-kur'), '3072')
+ad0 = ['']
+def diskten(s):   # kurulumdan sonra ISO'suz açılış
+    time.sleep(12); kare(s, ad0[0] + '-disk-menu'); time.sleep(70); kare(s, ad0[0] + '-disk-acilis')
+    yaz(s, 'deneme1234\n'); time.sleep(30); kare(s, ad0[0] + '-disk-masaustu')
+if not ADIM: ac('bios', False, bios)
+for ad, efi in ((('uefi', True), ('bios', False)) if ADIM else (('uefi', True),)):
+    ad0[0] = ad
+    ac(ad, efi, lambda s: kur(s, ad + '-kur'), '3072')
+    if ADIM: ac(ad, efi, lambda s: diskten(s), '2048', iso=False)
