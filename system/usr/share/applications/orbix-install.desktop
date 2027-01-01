@@ -1,8 +1,16 @@
 [Desktop Entry]
 Type=Application
-Name=ORBIX'i Kur
+Name=Install ORBIX
 Name[tr]=ORBIX'i Kur
-Comment=ORBIX OS'i bu bilgisayara kalıcı olarak kur
+Name[de]=ORBIX installieren
+Name[fr]=Installer ORBIX
+Name[es]=Instalar ORBIX
+Comment=Install ORBIX OS permanently on this computer
+Comment[tr]=ORBIX OS'i bu bilgisayara kalıcı olarak kur
+Comment[de]=ORBIX OS dauerhaft auf diesem Computer installieren
+Comment[fr]=Installer ORBIX OS définitivement sur cet ordinateur
+Comment[es]=Instala ORBIX OS de forma permanente en este equipo
 Exec=/usr/local/bin/orbix-kur
-Icon=system-software-install
+TryExec=/usr/local/bin/orbix-kur
+Icon=/usr/share/orbix/logo.png
 Categories=System;

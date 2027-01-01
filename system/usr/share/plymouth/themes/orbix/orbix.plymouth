@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ORBIX
+Description=ORBIX boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/orbix
+ScriptFile=/usr/share/plymouth/themes/orbix/orbix.script

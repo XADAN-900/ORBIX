@@ -8,6 +8,16 @@ fi
 if [ -d /sys/firmware/efi/efivars ]; then P=efi; else P=bios; fi
 DEBIAN_FRONTEND=noninteractive chroot "$CHROOT" sh -c "dpkg -i /opt/orbix/debs/$P/*.deb" || exit 1
 sed -i "s/#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/" "$CHROOT/etc/default/grub"
+# açılış menüsünün alt yazıları kurulumda seçilen dilde olsun
+L=$(sed -n 's/^LANG="\{0,1\}\([a-z][a-z]\).*/\1/p' "$CHROOT/etc/default/locale" "$CHROOT/etc/locale.conf" 2>/dev/null | head -1)
+case "$L" in
+  tr) A="%d saniye sonra otomatik başlar"; B="Yukarı / Aşağı: seç     Enter: başlat     Esc: geri     E: düzenle" ;;
+  de) A="Startet automatisch in %d s"; B="Auf / Ab: wählen     Enter: starten     Esc: zurück     E: bearbeiten" ;;
+  fr) A="Démarrage automatique dans %d s"; B="Haut / Bas : choisir     Entrée : démarrer     Échap : retour     E : modifier" ;;
+  es) A="Inicio automático en %d s"; B="Arriba / Abajo: elegir     Enter: iniciar     Esc: volver     E: editar" ;;
+  *) A="" ;;
+esac
+[ -z "$A" ] || sed -i -e "s|Starts automatically in %d s|$A|" -e "s|Up / Down: select .*E: edit|$B|" "$CHROOT/usr/share/grub/themes/orbix/theme.txt"
 # kurulan sistemde gerekmeyenler
 rm -rf "$CHROOT/opt/orbix/debs" "$CHROOT/usr/share/applications/orbix-install.desktop" "$CHROOT/usr/local/bin/orbix-kur"
 chroot "$CHROOT" /usr/sbin/update-grub

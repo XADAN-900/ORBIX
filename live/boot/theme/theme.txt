@@ -50,5 +50,5 @@ terminal-border: "0"
   scrollbar_thumb = "th_*.png"
 }
 
-+ label { id = "__timeout__" left = 0 top = 50%+308 width = 100% align = "center" font = "OrbixK Regular 14" color = "#dbe6ff" text = "%d saniye sonra otomatik başlar" }
-+ label { left = 0 top = 50%+332 width = 100% align = "center" font = "OrbixK Regular 14" color = "#8fa0c8" text = "Yukarı / Aşağı: seç     Enter: başlat     Esc: geri     E: düzenle" }
++ label { id = "__timeout__" left = 0 top = 50%+308 width = 100% align = "center" font = "OrbixK Regular 14" color = "#dbe6ff" text = "Starts automatically in %d s" }
++ label { left = 0 top = 50%+332 width = 100% align = "center" font = "OrbixK Regular 14" color = "#8fa0c8" text = "Up / Down: select     Enter: start     Esc: back     E: edit" }

@@ -4,7 +4,7 @@ set -e
 [ -d live ] || cd binary
 K=$(ls live/vmlinuz* | sort -V | tail -1); I=$(ls live/initrd* | sort -V | tail -1)
 [ -n "$K" ] && [ -n "$I" ] || { echo "E: çekirdek bulunamadı"; exit 1; }
-A="boot=live components username=orbix hostname=orbix user-fullname=ORBIX locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul"
+A="boot=live components username=orbix hostname=orbix user-fullname=ORBIX locales=en_US.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul"
 sed -e "s|@KERNEL@|/$K|g" -e "s|@INITRD@|/$I|g" -e "s|@APPEND@|$A|g" boot/orbix-grub.cfg.in > boot/grub/grub.cfg
 rm -f boot/orbix-grub.cfg.in
 [ -f boot/grub/themes/orbix/theme.txt ] || { echo "E: tema yok"; exit 1; }

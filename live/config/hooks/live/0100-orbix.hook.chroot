@@ -6,7 +6,7 @@ systemctl enable lightdm.service NetworkManager.service bluetooth.service || tru
 # varsayılan oturum: orbix
 update-alternatives --set x-session-manager /usr/bin/openbox-session 2>/dev/null || true
 echo "ORBIX OS" > /etc/orbix-release
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ORBIX OS (Debian 13 tabanlı)"/' /etc/os-release || true
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ORBIX OS 1.1 (Debian 13)"/' /etc/os-release || true
 
 # giriş: bu paket yoksa canlı kullanıcı oluşmaz ve otomatik giriş çalışmaz
 dpkg -s user-setup >/dev/null
@@ -34,15 +34,17 @@ sed -i '/^ *- sources-media/d' $C/settings.conf          # ISO içinde paket dep
 printf -- '---\nbackend: apt\nskip_if_no_internet: false\nupdate_db: false\noperations:\n  - try_remove:\n      - live-boot\n      - live-boot-initramfs-tools\n      - live-config\n      - live-config-systemd\n      - calamares-settings-debian\n      - calamares\n' > $C/modules/packages.conf
 printf '\ndefaultDesktopEnvironment:\n    executable: "/usr/local/bin/orbix-session"\n    desktopFile: "orbix"\n' >> $C/modules/displaymanager.conf
 sed -i -e 's/^\( *productName:\).*/\1 "ORBIX OS"/' -e 's/^\( *shortProductName:\).*/\1 "ORBIX"/' \
-  -e 's/^\( *versionedName:\).*/\1 "ORBIX OS 1.0"/' -e 's/^\( *shortVersionedName:\).*/\1 "ORBIX 1.0"/' \
-  -e 's/^\( *bootloaderEntryName:\).*/\1 "ORBIX"/' -e 's|^\( *version:\).*|\1 "1.0"|' -e 's|^\( *shortVersion:\).*|\1 "1.0"|' \
+  -e 's/^\( *versionedName:\).*/\1 "ORBIX OS 1.1"/' -e 's/^\( *shortVersionedName:\).*/\1 "ORBIX 1.1"/' \
+  -e 's/^\( *bootloaderEntryName:\).*/\1 "ORBIX"/' -e 's|^\( *version:\).*|\1 "1.1"|' -e 's|^\( *shortVersion:\).*|\1 "1.1"|' \
   $C/branding/debian/branding.desc
 cp /opt/orbix/kurulum/* $C/branding/debian/ && rm -rf /opt/orbix/kurulum
 sed -i -e 's/^\( *SidebarBackground:\).*/\1 "#0b0f20"/' -e 's/^\( *SidebarBackgroundCurrent:\).*/\1 "#2f6bff"/' -e 's/^\( *SidebarText:\).*/\1 "#c3cde6"/' -e 's|^\( *productUrl:\).*|\1 "https://github.com/XADAN-900/ORBIX"|' -e 's|^\( *supportUrl:\).*|\1 "https://github.com/XADAN-900/ORBIX/issues"|' -e '/knownIssuesUrl:/d' -e '/releaseNotesUrl:/d' $C/branding/debian/branding.desc
 
 # --- dil, klavye, saat
-printf 'tr_TR.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n' > /etc/locale.gen && locale-gen
-echo 'LANG=tr_TR.UTF-8' > /etc/default/locale
+# ana dil İngilizce; diğerleri hazır. Kurulumda başka bir dil seçilirse Calamares locale.gen'den açar
+for l in en_US tr_TR de_DE fr_FR es_ES; do sed -i "s/^# *\($l.UTF-8 UTF-8\)/\1/" /etc/locale.gen; done
+grep -c . /etc/locale.gen; locale-gen
+echo 'LANG=en_US.UTF-8' > /etc/default/locale
 sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
 ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime; echo Europe/Istanbul > /etc/timezone
 printf 'ORBIX OS \\n \\l\n\n' > /etc/issue
@@ -60,3 +62,11 @@ sed -i 's/^#\?greeter-hide-users=.*/greeter-hide-users=false/' /etc/lightdm/ligh
 for f in /usr/share/lightdm/lightdm.conf.d/*.conf; do [ -f "$f" ] && sed -i 's/^greeter-hide-users=true/greeter-hide-users=false/' "$f"; done
 grep -rn "greeter-hide-users" /etc/lightdm /usr/share/lightdm || true
 ls /etc/lightdm /usr/share/lightdm 2>/dev/null || true
+
+# --- açılış ekranı (plymouth): temiz açılış, yazı akmaz
+mkdir -p /etc/plymouth; printf '[Daemon]\nTheme=orbix\nShowDelay=0\nDeviceTimeout=8\n' > /etc/plymouth/plymouthd.conf
+for f in $C/modules/plymouthcfg.conf /usr/share/calamares/modules/plymouthcfg.conf; do [ -f "$f" ] && { echo "--- $f"; grep -v '^#' "$f"; } || true; done
+printf -- '---\nplymouth_theme: orbix\n' > $C/modules/plymouthcfg.conf
+# ekran kartı sürücüsü erken yüklensin (açılış ekranı ilk saniyede gelsin, çözünürlük ortada zıplamasın)
+printf 'FRAMEBUFFER=y\n' > /etc/initramfs-tools/conf.d/splash
+update-initramfs -u

@@ -1,37 +1,39 @@
 <!doctype html>
-<html lang="tr" translate="no">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark">
 <meta name="google" content="notranslate">
 <title>ORBIX</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="css/orbix.css">
-<script>window.ORBIX_TOKEN="__ORBIX_TOKEN__";</script>
+<script>window.ORBIX_TOKEN="__ORBIX_TOKEN__";window.ORBIX_LANG="__ORBIX_LANG__";</script>
 </head>
 <body data-ui="aero" data-theme="dark" data-wp="aurora">
 
 <div id="boot"><div class="bl"><div class="orb"></div><h1>ORBIX</h1><div class="bar"><i></i></div></div></div>
 
-<div id="lock">
+<div id="lock" style="display:none">
   <div class="lt">00:00</div><div class="ld"></div>
-  <div class="lu"><div class="av">O</div><b style="font-size:17px;font-weight:600">orbix</b><div class="hint">Girmek için tıkla ya da bir tuşa bas</div></div>
+  <div class="lu"><div class="av"></div><b class="un" style="font-size:17px;font-weight:600"></b><div class="hint"></div></div>
 </div>
 
 <div id="desktop">
-  <div id="wallpaper"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+  <div id="wallpaper"><canvas id="wpc"></canvas><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
   <div id="widget"><div class="wt"></div><div class="wd"></div></div>
   <div id="windows"></div>
   <div id="snap"></div>
   <div id="mcdim"></div>
   <div id="menubar"></div>
   <div id="dockedge"></div>
-  <div id="dockwrap"><div id="dock"></div></div>
+  <div id="dockwrap"><div id="dock"><div class="dbg"></div></div></div>
 
   <div id="launcher">
-    <input id="lsearch" placeholder="Ara, başlat ya da hesapla" autocomplete="off" spellcheck="false">
+    <input id="lsearch" autocomplete="off" spellcheck="false">
     <div id="lcalc"></div>
     <div id="lgrid"></div>
   </div>
+  <div id="wmenu"></div>
   <div id="cc" class="pop"></div>
   <div id="notifs"></div>
   <div id="switcher"></div>
@@ -39,6 +41,7 @@
   <div id="shut"></div>
 </div>
 
+<script src="js/i18n.js"></script>
 <script src="js/api.js"></script>
 <script src="js/wm.js"></script>
 <script src="js/apps.js"></script>

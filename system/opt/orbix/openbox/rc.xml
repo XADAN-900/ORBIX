@@ -12,7 +12,7 @@
     <font place="OnScreenDisplay"><name>Inter</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
   </theme>
   <desktops><number>1</number><popupTime>0</popupTime></desktops>
-  <margins><top>30</top><bottom>92</bottom><left>0</left><right>0</right></margins>
+  <margins><top>30</top><bottom>98</bottom><left>0</left><right>0</right></margins>
   <applications>
     <application class="orbix-shell">
       <decor>no</decor><layer>below</layer><focus>yes</focus><skip_taskbar>yes</skip_taskbar><skip_pager>yes</skip_pager>

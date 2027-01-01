@@ -8,7 +8,7 @@ Yalnızca standart Python kütüphanesi kullanır. Sadece 127.0.0.1 dinler.
 Güvenlik: her açılışta rastgele bir token üretilir ve yalnızca index.html içine gömülür.
 /api/* istekleri bu token'ı ister; Host başlığı da denetlenir (DNS rebinding'e karşı).
 """
-import codecs, fcntl, glob, json, mimetypes, os, pty, re, secrets, select, shlex, shutil
+import base64, codecs, ctypes, fcntl, glob, hashlib, json, mimetypes, os, pty, re, secrets, select, shlex, shutil
 import signal, struct, subprocess, sys, termios, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -18,7 +18,11 @@ ROOT = os.path.realpath(os.environ.get('ORBIX_SHELL') or os.path.join(HERE, '..'
 PORT = int(os.environ.get('ORBIX_PORT', '7777'))
 TOKEN = secrets.token_urlsafe(24)
 HOME = os.path.expanduser('~')
-VERSION = '1.0'
+VERSION = '1.1'
+LANG = (os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG') or 'en_US.UTF-8')
+if LANG in ('C', 'POSIX') or LANG.startswith('C.'):
+    LANG = 'en_US.UTF-8'
+LL = LANG.split('.')[0].split('@')[0]            # tr_TR
 ALLOWED_HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
 
 
@@ -79,9 +83,17 @@ def is_live():
 
 
 # ---------------------------------------------------------------- .desktop uygulamaları
-CATMAP = [('Network', 'Ağ'), ('WebBrowser', 'Ağ'), ('Office', 'Ofis'), ('AudioVideo', 'Ses ve Video'), ('Audio', 'Ses ve Video'),
-          ('Video', 'Ses ve Video'), ('Graphics', 'Grafik'), ('Development', 'Geliştirme'), ('Game', 'Oyunlar'),
-          ('Settings', 'Sistem'), ('System', 'Sistem'), ('Utility', 'Araçlar')]
+CATMAP = [('WebBrowser', 'Internet'), ('Network', 'Internet'), ('Office', 'Office'), ('AudioVideo', 'Multimedia'), ('Audio', 'Multimedia'),
+          ('Video', 'Multimedia'), ('Graphics', 'Graphics'), ('Development', 'Development'), ('Game', 'Games'),
+          ('Settings', 'System'), ('System', 'System'), ('Utility', 'Utilities')]
+# arayüzün kendi terminali/izleyicisi var; menüyü kalabalık eden teknik girdiler gösterilmez
+SKIP_APPS = {'openbox', 'debian-xterm', 'debian-uxterm', 'xterm', 'uxterm', 'lightdm-gtk-greeter-settings', 'htop', 'calamares', 'calamares-install-debian'}
+
+
+def loc(d, key):
+    return d.get(f'{key}[{LL}]') or d.get(f'{key}[{LL[:2]}]') or d.get(key) or ''
+
+
 _apps = {'t': 0, 'list': [], 'by': {}}
 
 
@@ -114,15 +126,17 @@ def load_apps(force=False):
             only = d.get('OnlyShowIn')
             if only and 'ORBIX' not in only:
                 continue
-            name = d.get('Name[tr]') or d.get('Name') or os.path.basename(f)
-            if name in seen or 'Exec' not in d:
+            name = loc(d, 'Name') or os.path.basename(f)
+            aid = os.path.basename(f)[:-8]
+            if name in seen or 'Exec' not in d or aid in SKIP_APPS:
+                continue
+            if d.get('TryExec') and not shutil.which(d['TryExec']):
                 continue
             seen.add(name)
-            aid = os.path.basename(f)[:-8]
             cats = d.get('Categories', '').split(';')
-            cat = next((tr for k, tr in CATMAP if k in cats), 'Uygulamalar')
+            cat = next((tr for k, tr in CATMAP if k in cats), 'Other')
             exe = os.path.basename(shlex.split(d['Exec'])[0]) if d['Exec'].strip() else ''
-            ent = {'id': aid, 'name': name, 'icon': d.get('Icon', ''), 'cat': cat, 'exec': d['Exec'],
+            ent = {'id': aid, 'name': name, 'icon': d.get('Icon', ''), 'cat': cat, 'desc': loc(d, 'Comment') or loc(d, 'GenericName'), 'term': d.get('Terminal') == 'true', 'exec': d['Exec'],
                    'wm': (d.get('StartupWMClass') or '').lower(), 'bin': exe.lower()}
             out.append(ent)
             by[aid] = ent
@@ -132,21 +146,24 @@ def load_apps(force=False):
 
 
 def public_app(e):
-    return {k: e[k] for k in ('id', 'name', 'icon', 'cat')}
+    return {k: e[k] for k in ('id', 'name', 'icon', 'cat', 'desc')}
 
 
 def launch_app(aid):
     e = load_apps()['by'].get(aid)
     if not e:
-        raise ValueError('uygulama yok')
+        raise ValueError('app not found')
     cmd = re.sub(r'%[fFuUdDnNickvm]', '', e['exec']).replace('%%', '%')
-    subprocess.Popen(shlex.split(cmd), start_new_session=True, stdin=subprocess.DEVNULL,
+    args = shlex.split(cmd)
+    if e['term']:
+        args = ['xterm', '-e'] + args
+    subprocess.Popen(args, start_new_session=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=HOME)
 
 
 _icon_cache = {}
 ICON_DIRS = [os.path.join(HOME, '.local/share/icons/hicolor'), '/usr/share/icons/hicolor', '/usr/share/icons/Adwaita',
-             '/usr/share/icons/gnome', '/usr/share/icons/Papirus', '/usr/share/icons/breeze']
+             '/usr/share/icons/AdwaitaLegacy', '/usr/share/icons/gnome', '/usr/share/icons/Papirus', '/usr/share/icons/breeze']
 SIZES = ['scalable', '256x256', '128x128', '96x96', '64x64', '48x48', '512x512', '32x32']
 
 
@@ -179,17 +196,169 @@ def find_icon(name):
 # ---------------------------------------------------------------- pencereler
 def native_windows():
     out, apps = [], load_apps()['list']
-    for line in sh(['wmctrl', '-lx']).splitlines():
-        p = line.split(None, 4)
-        if len(p) < 5 or p[1] == '-1':
+    for line in sh(['wmctrl', '-lGx']).splitlines():
+        p = line.split(None, 8)
+        if len(p) < 9 or p[1] == '-1':
             continue
-        wid, cls, title = p[0], p[2], p[4]
+        wid, cls, title = p[0], p[6], p[8]
         if 'orbix-shell' in cls.lower():
             continue
         c0, c1 = [x.lower() for x in (cls.split('.') + [''])[:2]]
         ent = next((a for a in apps if a['wm'] and a['wm'] in (c0, c1)), None) or next((a for a in apps if a['bin'] and a['bin'] in (c0, c1)), None)
-        out.append({'id': wid, 'title': title, 'cls': cls, 'appid': ent['id'] if ent else '', 'icon': ent['icon'] if ent else ''})
+        out.append({'id': wid, 'title': title, 'cls': cls, 'appid': ent['id'] if ent else '', 'icon': ent['icon'] if ent else '', 'g': [int(v) for v in p[2:6]]})
     return out
+
+
+# ---------------------------------------------------------------- kabuk penceresi: tam ekran, öne çıkarma, olaylar
+class XRect(ctypes.Structure):
+    _fields_ = [('x', ctypes.c_short), ('y', ctypes.c_short), ('w', ctypes.c_ushort), ('h', ctypes.c_ushort)]
+
+
+class XShape:
+    """libXext ile pencereye şekil verir: yalnız verilen dikdörtgenler görünür ve tıklanır."""
+    def __init__(self):
+        self.x = ctypes.CDLL('libX11.so.6'); self.e = ctypes.CDLL('libXext.so.6')
+        self.x.XOpenDisplay.restype = ctypes.c_void_p
+        self.h = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda d, e: 0)
+        self.x.XSetErrorHandler(self.h)               # pencere o an kapanırsa süreç ölmesin
+        self.d = self.x.XOpenDisplay(None)
+        if not self.d:
+            raise OSError('display')
+        self.x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self.e.XShapeCombineRectangles.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        self.e.XShapeCombineMask.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong, ctypes.c_int]
+
+    def set(self, wid, rects):
+        if rects is None:
+            self.e.XShapeCombineMask(self.d, wid, 0, 0, 0, 0, 0)
+        else:
+            a = (XRect * len(rects))(*[XRect(max(-9999, x), max(-9999, y), max(1, min(w, 16000)), max(1, min(h, 16000))) for x, y, w, h in rects])
+            self.e.XShapeCombineRectangles(self.d, wid, 0, 0, 0, ctypes.byref(a), len(rects), 0, 0)
+        self.x.XSync(self.d, 0)
+
+
+OV = {'lock': threading.Lock(), 'x': None, 'up': False}
+
+
+def shell_wid():
+    for l in sh(['wmctrl', '-lx']).splitlines():
+        p = l.split(None, 3)
+        if len(p) > 2 and 'orbix-shell' in p[2].lower():
+            return p[0]
+    return None
+
+
+def overlay(rects):
+    """rects: None = kabuk en altta; 'full' = tümüyle önde; liste = önde ama yalnız bu dikdörtgenler görünür."""
+    with OV['lock']:
+        wid = shell_wid()
+        if not wid:
+            return
+        if OV['x'] is None:
+            OV['x'] = XShape()
+        up = rects is not None
+        if isinstance(rects, list):
+            rects = [[int(v) for v in r[:4]] for r in rects[:3000]]
+        # önce şekil, sonra yükselt; inerken tersi: arada masaüstü parlaması olmaz
+        if up:
+            OV['x'].set(int(wid, 16), None if rects == 'full' else rects)
+            if not OV['up']:
+                sh(['wmctrl', '-i', '-r', wid, '-b', 'remove,below'])
+            sh(['xdotool', 'windowraise', wid])
+            if not OV['up'] and rects != 'full':      # openbox katman değişince şekli sıfırlar: yeniden uygula
+                OV['x'].set(int(wid, 16), None); OV['x'].set(int(wid, 16), rects)
+        elif OV['up']:
+            sh(['wmctrl', '-i', '-r', wid, '-b', 'add,below'])
+            OV['x'].set(int(wid, 16), None)
+        OV['up'] = up
+        OV['gen'] = gen = OV.get('gen', 0) + 1
+    if up and rects != 'full':
+        # Chromium pencere durumu değişince şekli kendisi sıfırlayabiliyor: kısa süre sonra bir daha uygula
+        def again():
+            for t in (.12, .3):
+                time.sleep(t)
+                with OV['lock']:
+                    if OV['gen'] != gen:
+                        return
+                    OV['x'].set(int(wid, 16), rects)
+        threading.Thread(target=again, daemon=True).start()
+
+
+def set_wallpaper(png):
+    """Kök pencereye arayüzdekiyle aynı duvar kağıdını koyar: kabuk şekilliyken ve açılırken arada siyahlık olmaz."""
+    f = os.path.join(HOME, '.cache/orbix/wallpaper.png')
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    open(f, 'wb').write(png)
+    sh(['feh', '--no-fehbg', '--bg-scale', f], 10)
+
+
+def fit_shell(geo=None):
+    """Kabuğu ekranın tamamına oturtur (openbox kenar payı uygular; çözünürlük sonradan değişebilir)."""
+    if not geo:
+        m = re.search(r'(\d+), *(\d+)', sh(['xprop', '-root', '_NET_DESKTOP_GEOMETRY']))
+        geo = m.groups() if m else None
+    if not geo:
+        return
+    for l in sh(['wmctrl', '-lGx']).splitlines():
+        p = l.split(None, 7)
+        if len(p) > 6 and 'orbix-shell' in p[6].lower() and [int(v) for v in p[2:6]] != [0, 0, int(geo[0]), int(geo[1])]:
+            sh(['wmctrl', '-i', '-r', p[0], '-b', 'remove,maximized_vert,maximized_horz'])
+            sh(['wmctrl', '-i', '-r', p[0], '-e', f'0,0,0,{geo[0]},{geo[1]}'])
+
+
+EV = {'cv': threading.Condition(), 'n': 0, 'wins': {'ev': 'wins', 'wins': [], 'shell': True}, 'disks': 0}
+
+
+def emit(**kw):
+    with EV['cv']:
+        EV.update(kw)
+        EV['n'] += 1
+        EV['cv'].notify_all()
+
+
+def watch_windows():
+    """Pencere listesi/odak/çözünürlük değişimini X'ten dinler; yoklama yok, işlemci harcamaz."""
+    while True:
+        try:
+            p = subprocess.Popen(['stdbuf', '-oL', 'xprop', '-spy', '-root', '_NET_CLIENT_LIST', '_NET_ACTIVE_WINDOW', '_NET_DESKTOP_GEOMETRY'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+        except OSError:
+            return
+        act, dirty, buf = '', False, b''
+        while True:
+            # art arda gelen olayları tek seferde işle
+            r, _, _ = select.select([p.stdout], [], [], 0.05 if dirty else 5)
+            if r:
+                d = os.read(p.stdout.fileno(), 65536)
+                if not d:
+                    break
+                dirty = True
+                buf = (buf + d)[-20000:]
+                m = re.findall(rb'_NET_ACTIVE_WINDOW[^\n]*?(0x[0-9a-f]+)[^\n]*\n', buf)
+                if m: act = m[-1].decode()
+                buf = buf[buf.rfind(b'\n') + 1:]
+                continue
+            if dirty:
+                fit_shell()
+            dirty = False
+            wid = shell_wid()
+            w = {'ev': 'wins', 'wins': native_windows(), 'shell': bool(wid and act and int(wid, 16) == int(act, 16)) or not act or int(act, 16) == 0}
+            if w != EV['wins']:
+                emit(wins=w)
+        time.sleep(1)
+
+
+def watch_disks():
+    """Disk takma/çıkarma: yalnız /proc okunur (çok ucuz), değişince arayüze haber verilir."""
+    last = None
+    while True:
+        try:
+            now = open('/proc/partitions').read() + ''.join(l.split(' - ')[0].split(' ', 4)[4] for l in open('/proc/self/mountinfo') if ' - ' in l)
+        except Exception:
+            now = ''
+        if last is not None and now != last:
+            emit(disks=EV['disks'] + 1)
+        last = now
+        time.sleep(1.5)
 
 
 # ---------------------------------------------------------------- terminal
@@ -275,9 +444,20 @@ def set_level(key, value):
         bt_power(bool(value))
 
 
+def user_dirs():
+    r = {}
+    try:
+        for k, v in re.findall(r'^XDG_(\w+)_DIR="(.*)"', open(os.path.join(HOME, '.config/user-dirs.dirs'), encoding='utf-8').read(), re.M):
+            r[k] = v.replace('$HOME', HOME)
+    except Exception:
+        pass
+    d = {n: r.get(k) or os.path.join(HOME, f) for n, k, f in (('desk', 'DESKTOP', 'Desktop'), ('doc', 'DOCUMENTS', 'Documents'), ('down', 'DOWNLOAD', 'Downloads'), ('img', 'PICTURES', 'Pictures'))}
+    return {k: v if os.path.isdir(v) else '' for k, v in d.items()}
+
+
 def set_struts(mode):
     """Arayüz moduna göre openbox'ın ayırdığı üst/alt boşluğu (maksimize pencereler için) günceller."""
-    top, bottom = {'aero': (30, 92), 'minimal': (30, 0), 'classic': (0, 44)}.get(mode, (30, 0))
+    top, bottom = {'aero': (30, 98), 'minimal': (30, 0), 'classic': (0, 44)}.get(mode, (30, 0))
     rc = os.path.join(HOME, '.config/openbox/rc.xml')
     try:
         s = open(rc).read()
@@ -324,9 +504,9 @@ def run(cmd, timeout=15):
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         return r.returncode, (r.stdout + ('\n' + r.stderr if r.returncode and r.stderr else '')).strip()
     except FileNotFoundError:
-        return 127, 'komut yok: ' + cmd[0]
+        return 127, 'command not found: ' + cmd[0]
     except subprocess.TimeoutExpired:
-        return 124, 'zaman aşımı'
+        return 124, 'timed out'
     except Exception as e:
         return 1, str(e)
 
@@ -391,20 +571,20 @@ def wifi_list():
 
 def wifi_connect(ssid, password):
     if not ssid:
-        raise ValueError('ağ adı yok')
+        raise ValueError('no network name')
     cmd = ['nmcli', '--wait', '30', 'dev', 'wifi', 'connect', ssid]
     if password:
         cmd += ['password', password]
     rc, out = run(cmd, 45)
     if rc:
-        raise ValueError(out.splitlines()[-1] if out else 'bağlanılamadı')
+        raise ValueError(out.splitlines()[-1] if out else 'could not connect')
     return {'ok': 1}
 
 
 def wifi_disconnect():
     iface = wifi_iface()
     if not iface:
-        raise ValueError('Wi-Fi aygıtı yok')
+        raise ValueError('no Wi-Fi device')
     rc, out = run(['nmcli', 'dev', 'disconnect', iface], 15)
     if rc:
         raise ValueError(out)
@@ -461,23 +641,23 @@ def bt_scan():
 
 def bt_action(mac, action):
     if not MAC.match(mac or ''):
-        raise ValueError('geçersiz adres')
+        raise ValueError('invalid address')
     if action == 'connect':
         run(['bluetoothctl', 'trust', mac], 6)
         rc, info = run(['bluetoothctl', 'info', mac], 4)
         if 'Paired: yes' not in info:
             rc, out = run(['bluetoothctl', 'pair', mac], 30)
             if rc and 'AlreadyExists' not in out:
-                raise ValueError('eşleşilemedi: ' + (out.splitlines()[-1] if out else ''))
+                raise ValueError('could not pair: ' + (out.splitlines()[-1] if out else ''))
         rc, out = run(['bluetoothctl', 'connect', mac], 25)
         if rc:
-            raise ValueError('bağlanılamadı: ' + (out.splitlines()[-1] if out else ''))
+            raise ValueError('could not connect: ' + (out.splitlines()[-1] if out else ''))
     elif action in ('disconnect', 'remove'):
         rc, out = run(['bluetoothctl', action, mac], 12)
         if rc:
             raise ValueError(out)
     else:
-        raise ValueError('bilinmeyen işlem')
+        raise ValueError('unknown action')
     return {'ok': 1}
 
 
@@ -514,7 +694,7 @@ def disks():
 
 def disk_check(path):
     if path not in [d['path'] for d in disks()]:
-        raise ValueError('bu aygıt bulunamadı')
+        raise ValueError('device not found')
 
 
 def disk_mount(path):
@@ -522,7 +702,7 @@ def disk_mount(path):
     rc, out = run(['udisksctl', 'mount', '-b', path, '--no-user-interaction'], 30)
     m = re.search(r' at (.+?)\.?$', out)
     if rc and 'AlreadyMounted' not in out:
-        raise ValueError(out.splitlines()[-1] if out else 'bağlanamadı')
+        raise ValueError(out.splitlines()[-1] if out else 'could not mount')
     if m:
         return {'mount': m.group(1).strip()}
     cur = next((d['mount'] for d in disks() if d['path'] == path), '')
@@ -533,7 +713,7 @@ def disk_unmount(path, eject=False):
     disk_check(path)
     rc, out = run(['udisksctl', 'unmount', '-b', path, '--no-user-interaction'], 30)
     if rc and 'NotMounted' not in out:
-        raise ValueError(out.splitlines()[-1] if out else 'ayrılamadı (kullanımda olabilir)')
+        raise ValueError(out.splitlines()[-1] if out else 'could not unmount (in use?)')
     if eject:
         rc, parent = run(['lsblk', '-no', 'PKNAME', path], 4)
         parent = parent.strip().splitlines()[0] if parent.strip() else ''
@@ -593,7 +773,7 @@ class H(BaseHTTPRequestHandler):
                 if method == 'POST':
                     n = int(self.headers.get('Content-Length') or 0)
                     if n > 20_000_000:
-                        return self._send(413, 'büyük', 'text/plain')
+                        return self._send(413, 'too large', 'text/plain')
                     raw = self.rfile.read(n) if n else b'{}'
                     body = json.loads(raw or b'{}')
                 return self.api(path[5:], q, body)
@@ -606,15 +786,81 @@ class H(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
+    # ---- websocket (RFC 6455, sunucu tarafı): olaylar ve terminal
+    def websocket(self, ch, tid):
+        key = self.headers.get('Sec-WebSocket-Key')
+        term = TERMS.get(tid) if ch == 'term' else None
+        if not key or (ch == 'term' and not term) or ch not in ('term', 'events'):
+            return self._send(400, 'ws', 'text/plain')
+        self.send_response(101)
+        self.send_header('Upgrade', 'websocket'); self.send_header('Connection', 'Upgrade')
+        self.send_header('Sec-WebSocket-Accept', base64.b64encode(hashlib.sha1((key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest()).decode())
+        self.end_headers()
+        self.close_connection = True
+        open_, lock = [True], threading.Lock()
+
+        def send(data, op=1):
+            n = len(data)
+            head = bytes([0x80 | op]) + (bytes([n]) if n < 126 else b'\x7e' + struct.pack('>H', n) if n < 65536 else b'\x7f' + struct.pack('>Q', n))
+            with lock:
+                self.wfile.write(head + data); self.wfile.flush()
+
+        def reader():
+            msg = b''
+            try:
+                while open_[0]:
+                    h = self.rfile.read(2)
+                    if len(h) < 2: break
+                    n = h[1] & 127
+                    if n == 126: n = struct.unpack('>H', self.rfile.read(2))[0]
+                    elif n == 127: n = struct.unpack('>Q', self.rfile.read(8))[0]
+                    if n > 20_000_000 or not h[1] & 128: break
+                    mask, d = self.rfile.read(4), self.rfile.read(n)
+                    d = (int.from_bytes(d, 'big') ^ int.from_bytes((mask * (n // 4 + 1))[:n], 'big')).to_bytes(n, 'big') if n else b''
+                    op = h[0] & 15
+                    if op == 8: break
+                    if op == 9: send(d, 10); continue
+                    if op == 10: continue
+                    msg += d
+                    if h[0] & 128:
+                        if term and msg: term.write(msg.decode('utf-8', 'replace'))
+                        msg = b''
+            except Exception:
+                pass
+            open_[0] = False
+            with EV['cv']: EV['cv'].notify_all()
+            if term:
+                with term.cv: term.cv.notify_all()
+        threading.Thread(target=reader, daemon=True).start()
+        try:
+            if term:
+                while open_[0]:
+                    d, dead = term.read(20)
+                    if d: send(d.encode())
+                    if dead: break
+            else:
+                wins, dk = None, EV['disks']
+                while open_[0]:
+                    with EV['cv']:
+                        if EV['wins'] is wins and EV['disks'] == dk:
+                            EV['cv'].wait(30)
+                        w, k = EV['wins'], EV['disks']
+                    if w is not wins: wins = w; send(json.dumps(w).encode())
+                    if k != dk: dk = k; send(b'{"ev":"disks"}')
+            send(b'\x03\xe8', 8)
+        except OSError:
+            pass
+        open_[0] = False
+
     def static(self, path):
         if path in ('/', ''):
             path = '/index.html'
         fp = os.path.realpath(os.path.join(ROOT, path.lstrip('/')))
         if not (fp == ROOT or fp.startswith(ROOT + os.sep)) or not os.path.isfile(fp):
-            return self._send(404, 'yok', 'text/plain')
+            return self._send(404, 'not found', 'text/plain')
         data = open(fp, 'rb').read()
         if fp.endswith('index.html'):
-            data = data.replace(b'__ORBIX_TOKEN__', TOKEN.encode())
+            data = data.replace(b'__ORBIX_TOKEN__', TOKEN.encode()).replace(b'__ORBIX_LANG__', LL.encode())
         ct = mimetypes.guess_type(fp)[0] or 'application/octet-stream'
         if ct.startswith('text/') or ct in ('application/javascript', 'application/json'):
             ct += '; charset=utf-8'
@@ -624,7 +870,7 @@ class H(BaseHTTPRequestHandler):
         g = lambda k, d='': (q.get(k) or [d])[0]
         if ep == 'info':
             return self._send(200, {'hostname': os.uname().nodename, 'user': os.environ.get('USER') or os.path.basename(HOME),
-                                    'home': HOME, 'version': VERSION, 'kernel': os.uname().release, 'live': is_live()})
+                                    'home': HOME, 'version': VERSION, 'kernel': os.uname().release, 'live': is_live(), 'dirs': user_dirs()})
         if ep == 'sys':
             return self._send(200, sysinfo())
         if ep == 'apps':
@@ -635,8 +881,17 @@ class H(BaseHTTPRequestHandler):
         if ep == 'icon':
             p = find_icon(g('name'))
             if not p:
-                return self._send(404, 'yok', 'text/plain')
+                return self._send(404, 'not found', 'text/plain')
             return self._send(200, open(p, 'rb').read(), mimetypes.guess_type(p)[0] or 'image/png', {'Cache-Control': 'max-age=3600'})
+        if ep == 'ws':
+            return self.websocket(g('ch'), g('id'))
+        if ep == 'overlay':
+            r = b.get('rects')
+            overlay(r if r is None or r == 'full' or isinstance(r, list) else None)
+            return self._send(200, {'ok': 1})
+        if ep == 'wallpaper':
+            set_wallpaper(base64.b64decode(b.get('png', '')))
+            return self._send(200, {'ok': 1})
         if ep == 'windows':
             return self._send(200, native_windows())
         if ep == 'focus':
@@ -697,7 +952,7 @@ class H(BaseHTTPRequestHandler):
         if ep == 'fs/read':
             p = safe(g('path'))
             if os.path.getsize(p) > 2_000_000:
-                raise ValueError('dosya çok büyük')
+                raise ValueError('file is too large')
             return self._send(200, {'text': open(p, encoding='utf-8', errors='replace').read()})
         if ep == 'fs/raw':
             p = safe(g('path'))
@@ -711,7 +966,7 @@ class H(BaseHTTPRequestHandler):
         if ep == 'fs/rename':
             dst = safe(b['to'])
             if os.path.exists(dst):
-                raise ValueError('bu ad zaten var')
+                raise ValueError('this name already exists')
             os.rename(safe(b['path']), dst)
             return self._send(200, {'ok': 1})
         if ep == 'fs/trash':
@@ -741,7 +996,7 @@ class H(BaseHTTPRequestHandler):
             if ep == 'term/close':
                 t.close(); TERMS.pop(str(b.get('id')), None)
                 return self._send(200, {'ok': 1})
-        return self._send(404, 'yok', 'text/plain')
+        return self._send(404, 'not found', 'text/plain')
 
 
 class Server(ThreadingHTTPServer):
@@ -752,6 +1007,9 @@ class Server(ThreadingHTTPServer):
 def main():
     cpu_percent()
     srv = Server(('127.0.0.1', PORT), H)
+    if os.environ.get('DISPLAY'):
+        threading.Thread(target=watch_windows, daemon=True).start()
+    threading.Thread(target=watch_disks, daemon=True).start()
     print(f'orbixd {VERSION}: http://127.0.0.1:{PORT}/  (kabuk: {ROOT})', flush=True)
     try:
         srv.serve_forever()

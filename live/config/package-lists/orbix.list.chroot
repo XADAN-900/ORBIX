@@ -22,6 +22,9 @@ chromium
 chromium-l10n
 firefox-esr
 firefox-esr-l10n-tr
+firefox-esr-l10n-de
+firefox-esr-l10n-fr
+firefox-esr-l10n-es-es
 # --- arka uç
 python3
 # --- ses, ağ (Wi-Fi), Bluetooth, güç, disk
@@ -46,6 +49,13 @@ ntfs-3g
 exfatprogs
 dosfstools
 xdg-utils
+xdg-user-dirs
+feh
+adwaita-icon-theme
+hicolor-icon-theme
+# --- açılış ekranı
+plymouth
+plymouth-label
 # --- yazı tipleri
 fonts-inter
 fonts-jetbrains-mono

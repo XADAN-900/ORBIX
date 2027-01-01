@@ -127,3 +127,9 @@ for name, sz, crop in (('welcome.png', (457, 300), (48, 0, 1692, 1080)), ('slide
     k = bg.crop(crop).resize(sz, Image.LANCZOS); g = o.resize((150, 150), Image.LANCZOS); wm = w.resize((270, 42), Image.LANCZOS)
     k.alpha_composite(g, ((sz[0] - 150) // 2, sz[1] // 2 - 120)); k.alpha_composite(wm, ((sz[0] - 270) // 2, sz[1] // 2 + 28))
     m = Image.new('L', (sz[0]*S, sz[1]*S)); ImageDraw.Draw(m).rounded_rectangle([0, 0, sz[0]*S-1, sz[1]*S-1], 14*S, fill=255); k.putalpha(m.resize(sz, Image.LANCZOS)); k.save(f'{K}/{name}')
+
+# --- açılış ekranı (plymouth) görselleri
+L = os.path.join(T, '..', '..', '..', 'system', 'usr', 'share', 'plymouth', 'themes', 'orbix'); os.makedirs(L, exist_ok=True)
+o.resize((180, 180), Image.LANCZOS).save(L + '/orb.png'); w.resize((250, 39), Image.LANCZOS).save(L + '/word.png')
+for name, ww, c in (('track.png', 170, (255, 255, 255, 30)), ('glow.png', 56, (110, 150, 255, 255))):
+    k = Image.new('RGBA', (ww * S, 3 * S)); ImageDraw.Draw(k).rounded_rectangle([0, 0, ww*S - 1, 3*S - 1], 1.5 * S, fill=c); k.resize((ww, 3), Image.LANCZOS).save(f'{L}/{name}')

@@ -3,16 +3,17 @@
 Kullanım: sudo python3 tools/iso-test.py ORBIX-OS-amd64.iso"""
 import base64, json, os, shutil, socket, subprocess, sys, time
 ISO = sys.argv[1]; os.makedirs('kareler', exist_ok=True)
-def kare(s, ad):
-    s.send(b'screendump /tmp/o.ppm\n'); time.sleep(2)
+def yayin(ad, en=1000):
     subprocess.run(['convert', '/tmp/o.ppm', f'kareler/{ad}.png'])
-    subprocess.run(['convert', '/tmp/o.ppm', '-resize', '1000x', '-quality', '55', f'/tmp/{ad}.jpg'])
+    subprocess.run(['convert', '/tmp/o.ppm', '-resize', f'{en}x', '-quality', '55', f'/tmp/{ad}.jpg'])
     b = base64.b64encode(open(f'/tmp/{ad}.jpg', 'rb').read()).decode()
     for i in range(0, len(b), 4000): print(f'@@{ad}@@{b[i:i+4000]}', flush=True)
+def kare(s, ad):
+    s.send(b'screendump /tmp/o.ppm\n'); time.sleep(2); yayin(ad)
 def tus(s, *k):
     for x in k: s.send(f'sendkey {x}\n'.encode()); time.sleep(.12)
 def yaz(s, t):
-    m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '\t': 'tab', '/': 'shift-7', '>': 'shift-less', '.': 'slash', 'i': 'apostrophe'}   # Türkçe Q
+    m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '\t': 'tab', '/': 'shift-7', '>': 'shift-less', '.': 'slash', 'i': 'apostrophe', 'ü': 'bracket_right', '_': 'shift-equal', '*': 'minus'}   # Türkçe Q
     tus(s, *[m.get(c, c) for c in t])
 def ac(ad, efi, adimlar, ram='2048', iso=True):
     a = ['qemu-system-x86_64', '-m', ram, '-smp', '2', '-vga', 'std', '-display', 'none', '-nic', 'user,model=e1000', '-monitor', 'unix:/tmp/mon,server,nowait', '-qmp', 'unix:/tmp/qmp,server,nowait', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-drive', f'file=/tmp/{ad}.qcow2,if=virtio']
@@ -22,21 +23,31 @@ def ac(ad, efi, adimlar, ram='2048', iso=True):
     if efi: a += ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', f'if=pflash,format=raw,file=/tmp/{ad}.vars']
     p = subprocess.Popen(a); time.sleep(1); s = socket.socket(socket.AF_UNIX); s.connect('/tmp/mon'); adimlar(s)
     s.send(b'quit\n'); p.wait(20)
+def tik(x, y, bas=True, bek=1):
+    """1280x800 ekranda (x, y) noktasına gider, bas ise tıklar"""
+    q = socket.socket(socket.AF_UNIX); q.connect('/tmp/qmp'); q.recv(4096); q.send(b'{"execute":"qmp_capabilities"}\n'); q.recv(4096)
+    def ev(e): q.send((json.dumps({'execute': 'input-send-event', 'arguments': {'events': e}}) + '\n').encode()); q.recv(4096); time.sleep(.15 if bas else .01)
+    ev([{'type': 'abs', 'data': {'axis': a, 'value': int(v / m * 32767)}} for a, v, m in (('x', x, 1280), ('y', y, 800))])
+    for d in ((True, False) if bas else ()): ev([{'type': 'btn', 'data': {'button': 'left', 'down': d}}])
+    q.close(); time.sleep(bek)
+def film(s, ad, n, ara):
+    """n kare çeker, tek levhada birleştirir (açılışta bozulma var mı)"""
+    fs = []
+    for i in range(n):
+        s.send(f'screendump /tmp/f{i:02d}.ppm\n'.encode()); time.sleep(ara); fs.append(f'/tmp/f{i:02d}.ppm')
+    subprocess.run(['montage', *[f for f in fs if os.path.exists(f)], '-tile', '6x', '-geometry', '330x206+3+3', '-background', '#444', '/tmp/o.ppm'])
+    yayin(ad, 2000)
 def bios(s):
     time.sleep(8); tus(s, 'down', 'up'); time.sleep(1); kare(s, 'bios-menu'); tus(s, 'ret')
-    time.sleep(75); kare(s, 'bios-masaustu'); tus(s, 'ret'); time.sleep(4); kare(s, 'bios-masaustu2')
-    tus(s, 'ctrl-alt-f2'); time.sleep(5); yaz(s, 'free;locale;systemctl --failed;ls /opt/orbix/debs/efi\n'); time.sleep(4); kare(s, 'bios-konsol')
-    yaz(s, 'clear;ps -eo rss,comm --sort -rss;cat /home/orbix/.cache/orbix/orbixd.log\n'); time.sleep(2)
-def tik(x, y):
-    """1280x800 ekranda (x, y) noktasına tıklar"""
-    q = socket.socket(socket.AF_UNIX); q.connect('/tmp/qmp'); q.recv(4096); q.send(b'{"execute":"qmp_capabilities"}\n'); q.recv(4096)
-    def ev(e): q.send((json.dumps({'execute': 'input-send-event', 'arguments': {'events': e}}) + '\n').encode()); q.recv(4096); time.sleep(.15)
-    ev([{'type': 'abs', 'data': {'axis': a, 'value': int(v / m * 32767)}} for a, v, m in (('x', x, 1280), ('y', y, 800))])
-    for d in (True, False): ev([{'type': 'btn', 'data': {'button': 'left', 'down': d}}])
-    q.close(); time.sleep(1)
+    film(s, 'bios-acilis-film', 24, 1.5); time.sleep(20); kare(s, 'bios-masaustu')
+    tik(20, 15); time.sleep(1); kare(s, 'bios-uygulama-menusu'); tik(400, 250, False); tus(s, 'esc'); time.sleep(.6)
+    for x in range(480, 620, 6): tik(x, 755, False, .01)
+    time.sleep(.6); kare(s, 'bios-dock'); tik(620, 755); time.sleep(3); kare(s, 'bios-uygulama')
+    tus(s, 'ctrl-alt-f2'); time.sleep(5); yaz(s, 'free -m;localectl;systemctl --failed;wc -c .cache/orbix/orbixd.log\n'); time.sleep(4); kare(s, 'bios-konsol')
 ILERI = (1008, 675)   # sihirbazın "Sonraki" düğmesi (1280x800)
 def kur(s, ad):
     time.sleep(8); tus(s, 'down', 'up', 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(150); kare(s, ad + '-1')
+    if ad.startswith('uefi'): tik(762, 577); yaz(s, 'tür'); time.sleep(.5); tus(s, 'ret'); time.sleep(3); kare(s, ad + '-dil')   # Türkçe kurulum
     for i in (2, 3, 4): tik(*ILERI); time.sleep(6); kare(s, f'{ad}-{i}')
     for a in ADIM: 
         if a[0] == 'tik': tik(a[1], a[2])
@@ -47,8 +58,8 @@ def kur(s, ad):
 ADIM = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else []
 ad0 = ['']
 def diskten(s):   # kurulumdan sonra ISO'suz açılış
-    time.sleep(12); kare(s, ad0[0] + '-disk-menu'); time.sleep(70); kare(s, ad0[0] + '-disk-acilis')
-    yaz(s, 'deneme1234\n'); time.sleep(45); kare(s, ad0[0] + '-disk-masaustu')
+    film(s, ad0[0] + '-disk-film', 30, 1.5); time.sleep(20); kare(s, ad0[0] + '-disk-giris')
+    yaz(s, 'deneme1234\n'); time.sleep(40); tik(20, 15); time.sleep(1); kare(s, ad0[0] + '-disk-masaustu')
 if not ADIM: ac('bios', False, bios)
 for ad, efi in ((('uefi', True), ('bios', False)) if ADIM and ADIM[0][0] != 'tek' else (('uefi', True),)):
     ad0[0] = ad

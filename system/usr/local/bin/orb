@@ -1,6 +1,8 @@
 #!/bin/sh
 # orb — ORBIX yazılım yöneticisi (Debian apt üzerinde, sade komutlarla)
-u() { cat <<T
+case "$LANG" in tr*) TR=1 ;; *) TR= ;; esac
+u() {
+  if [ "$TR" ]; then cat <<T
 ORBIX yazılım yöneticisi
 
   orb install  <paket...>    paket kur          (kur)
@@ -11,6 +13,18 @@ ORBIX yazılım yöneticisi
   orb upgrade                sistemi güncelle   (yukselt)
   orb clean                  gereksizleri temizle     (temizle)
 T
+  else cat <<T
+ORBIX software manager
+
+  orb install  <package...>  install packages
+  orb remove   <package...>  remove packages
+  orb search   <word>        search packages
+  orb info     <package>     package details
+  orb update                 refresh package lists
+  orb upgrade                upgrade the system
+  orb clean                  remove leftovers
+T
+  fi
 }
 c="$1"; [ $# -gt 0 ] && shift
 case "$c" in
@@ -26,5 +40,5 @@ case "$c" in
   update|guncelle)   exec apt-get update ;;
   upgrade|yukselt)   apt-get update && exec apt-get -y full-upgrade ;;
   clean|temizle)     apt-get -y autoremove && exec apt-get clean ;;
-  *) echo "orb: bilinmeyen komut '$c'" >&2; u; exit 1 ;;
+  *) [ "$TR" ] && m='bilinmeyen komut' || m='unknown command'; echo "orb: $m '$c'" >&2; u; exit 1 ;;
 esac

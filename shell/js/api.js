@@ -32,6 +32,7 @@ const GLYPH = {
   doc: '<path d="M7 3h8l4 4v14H7zM14 3v5h5"/>', img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
   down: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>', desk: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   disk: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01M11 14h6"/>', eject: '<path d="M5 15l7-9 7 9zM5 19h14"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>', globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>', film: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', brush: '<path d="M14 4l6 6-9 9H5v-6zM12 6l6 6"/>', code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>', game: '<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M15 12h.01M17.5 14.5h.01"/>', tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5L15 12l-3-3z"/>', logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>', restart: '<path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/>',
   power: '<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
 };
 const GRAD = {
@@ -47,8 +48,8 @@ const Ico = {
     return `<svg viewBox="0 0 64 64"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#${id})"/><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#${id}s)"/><rect x="2.5" y="2.5" width="59" height="59" rx="14.5" fill="none" stroke="#fff" stroke-opacity=".22"/><g transform="translate(14 14) scale(1.5)" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${GLYPH[n] || GLYPH.app}</g></svg>`;
   },
   letter(ch, seed) {
-    const hues = [210, 260, 330, 20, 150, 190, 40]; const h = hues[(seed || 0) % hues.length];
-    return `<svg viewBox="0 0 64 64"><defs><linearGradient id="l${h}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 80% 62%)"/><stop offset="1" stop-color="hsl(${h + 30} 70% 42%)"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#l${h})"/><text x="32" y="43" text-anchor="middle" font-size="30" font-weight="600" fill="#fff" font-family="Inter,sans-serif">${ch}</text></svg>`;
+    const hues = [210, 260, 330, 20, 150, 190, 40]; const h = hues[(seed || 0) % hues.length], id = 'l' + Math.random().toString(36).slice(2, 8);
+    return `<svg viewBox="0 0 64 64"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 80% 62%)"/><stop offset="1" stop-color="hsl(${h + 30} 70% 42%)"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#${id})"/><text x="32" y="43" text-anchor="middle" font-size="30" font-weight="600" fill="#fff" font-family="Inter,sans-serif">${ch}</text></svg>`;
   },
   folder: `<svg viewBox="0 0 64 64"><path d="M6 16a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="#3c8dff"/><path d="M6 24a5 5 0 0 1 5-5h42a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="#63b2ff"/></svg>`,
   file: (ext) => `<svg viewBox="0 0 64 64"><path d="M14 6h25l13 13v35a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#e9edf5"/><path d="M39 6l13 13H43a4 4 0 0 1-4-4z" fill="#b9c3d8"/><text x="31" y="47" text-anchor="middle" font-size="11" font-weight="700" fill="#5b6785" font-family="Inter,sans-serif">${(ext || '').slice(0, 4).toUpperCase()}</text></svg>`
@@ -69,9 +70,14 @@ const API = {
     const o = { headers: { 'X-Orbix-Token': this.token } };
     if (body !== undefined) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
     const r = await fetch(path, o);
-    if (!r.ok) throw new Error(await r.text());
+    if (!r.ok) throw new Error(Terr(await r.text()));
     const ct = r.headers.get('content-type') || '';
     return ct.includes('json') ? r.json() : r.text();
+  },
+  /* kalıcı bağlantı: pencere/disk olayları ve terminal. Koparsa kendisi yeniden bağlanır. */
+  ws(q, onmsg, onclose) {
+    const w = new WebSocket(`ws://${location.host}/api/ws?${q}&t=${encodeURIComponent(this.token)}`);
+    w.onmessage = e => onmsg(e.data); w.onclose = () => onclose && onclose(); return w;
   },
   rawUrl: (p) => `/api/fs/raw?path=${encodeURIComponent(p)}&t=${API.token}`,
   iconUrl: (n) => `/api/icon?name=${encodeURIComponent(n)}&t=${API.token}`
@@ -82,15 +88,15 @@ const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&a
 
 /* ---- demo: Wi-Fi, Bluetooth, diskler (gerçek sistemde orbixd'den gelir) ---- */
 const DemoNet = {
-  wifi: { available: true, enabled: true, active: 'ORBIX-Ev', nets: [{ ssid: 'ORBIX-Ev', signal: 88, security: 'WPA2' }, { ssid: 'Komşu_5G', signal: 61, security: 'WPA2' }, { ssid: 'Kafe Açık', signal: 42, security: '' }] },
-  bt: { available: true, powered: true, devs: [{ mac: 'AA:BB:CC:00:11:22', name: 'Kulaklık', paired: true, connected: false, icon: 'audio-headset' }, { mac: 'AA:BB:CC:33:44:55', name: 'Kablosuz Klavye', paired: false, connected: false, icon: 'input-keyboard' }] },
-  disks: [{ path: '/dev/sdb1', name: 'USB BELLEK', size: 15.6e9, fstype: 'vfat', mount: '', removable: true, model: 'Flash Disk', tran: 'usb' }, { path: '/dev/sda3', name: 'Veri', size: 200e9, fstype: 'ext4', mount: '/mnt/veri', removable: false, model: 'SSD', tran: 'sata' }],
+  wifi: { available: true, enabled: true, active: 'ORBIX-Home', nets: [{ ssid: 'ORBIX-Home', signal: 88, security: 'WPA2' }, { ssid: 'Neighbor_5G', signal: 61, security: 'WPA2' }, { ssid: 'Cafe Open', signal: 42, security: '' }] },
+  bt: { available: true, powered: true, devs: [{ mac: 'AA:BB:CC:00:11:22', name: 'Headphones', paired: true, connected: false, icon: 'audio-headset' }, { mac: 'AA:BB:CC:33:44:55', name: 'Wireless Keyboard', paired: false, connected: false, icon: 'input-keyboard' }] },
+  disks: [{ path: '/dev/sdb1', name: 'USB DRIVE', size: 15.6e9, fstype: 'vfat', mount: '', removable: true, model: 'Flash Disk', tran: 'usb' }, { path: '/dev/sda3', name: 'Data', size: 200e9, fstype: 'ext4', mount: '/mnt/data', removable: false, model: 'SSD', tran: 'sata' }],
   async call(ep, b = {}) {
     await sleep(350);
     const w = this.wifi, t = this.bt;
     if (ep === 'wifi') return { ...w, nets: w.enabled ? w.nets.map(n => ({ ...n, active: n.ssid === w.active })) : [] };
     if (ep === 'wifi/status') return { available: true, enabled: w.enabled, active: w.active };
-    if (ep === 'wifi/connect') { await sleep(900); const n = w.nets.find(x => x.ssid === b.ssid); if (n && n.security && !b.password && n.ssid !== 'Komşu_5G') throw new Error('Parola gerekli'); w.active = b.ssid; return { ok: 1 }; }
+    if (ep === 'wifi/connect') { await sleep(900); const n = w.nets.find(x => x.ssid === b.ssid); if (n && n.security && !b.password && n.ssid !== 'Neighbor_5G') throw new Error('Password required'); w.active = b.ssid; return { ok: 1 }; }
     if (ep === 'wifi/disconnect') { w.active = null; return { ok: 1 }; }
     if (ep === 'level') { if (b.key === 'wifi') w.enabled = !!b.value; if (b.key === 'bt') t.powered = !!b.value; return { ok: 1 }; }
     if (ep === 'bt/status') return { available: true, powered: t.powered };
@@ -110,11 +116,11 @@ API.net = (ep, body) => API.real ? API.call('/api/' + ep, body === undefined && 
 const DemoFS = {
   home: '/home/orbix',
   tree: {
-    '/home/orbix': ['Masaüstü', 'Belgeler', 'İndirilenler', 'Resimler', 'Müzik', 'Notlar.txt'],
-    '/home/orbix/Masaüstü': [], '/home/orbix/Belgeler': ['Rapor.txt', 'Fikirler.md'], '/home/orbix/İndirilenler': [],
-    '/home/orbix/Resimler': [], '/home/orbix/Müzik': []
+    '/home/orbix': ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Notes.txt'],
+    '/home/orbix/Desktop': [], '/home/orbix/Documents': ['Report.txt', 'Ideas.md'], '/home/orbix/Downloads': [],
+    '/home/orbix/Pictures': [], '/home/orbix/Music': []
   },
-  files: { '/home/orbix/Notlar.txt': 'ORBIX demo dosyası.\nGerçek sistemde burası senin ana dizinin.', '/home/orbix/Belgeler/Rapor.txt': 'Rapor taslağı…', '/home/orbix/Belgeler/Fikirler.md': '# Fikirler\n- Yarının teknolojisi bugünde' },
+  files: { '/home/orbix/Notes.txt': 'ORBIX demo file.\nOn a real system this is your home folder.', '/home/orbix/Documents/Report.txt': 'Report draft…', '/home/orbix/Documents/Ideas.md': '# Ideas\n- Tomorrow\'s technology today' },
   async list(p) {
     const items = this.tree[p]; if (!items) throw new Error('yok');
     return items.map(n => { const fp = p + '/' + n; const dir = !!this.tree[fp]; return { name: n, dir, size: dir ? 0 : (this.files[fp] || '').length }; });

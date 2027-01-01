@@ -1,0 +1,30 @@
+# ORBIX açılış ekranı: gezegen, yazı ve akan çubuk (arayüzün açılışıyla aynı görünüm)
+Window.SetBackgroundTopColor(0.02, 0.024, 0.039);
+Window.SetBackgroundBottomColor(0.02, 0.024, 0.039);
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+fun put(name, y) { s = Sprite(Image(name)); s.SetPosition(cx - Image(name).GetWidth() / 2, cy + y, 10); return s; }
+orb = put("orb.png", -130);
+word = put("word.png", 62);
+track = put("track.png", 128);
+glow_img = Image("glow.png");
+glow = Sprite(glow_img);
+t = 0;
+fun tick() {
+  t++;
+  p = (t % 90) / 90;
+  w = track_w = 170;
+  x = cx - w / 2 + (w - glow_img.GetWidth()) * (0.5 - Math.Cos(p * 2 * 3.14159) / 2);
+  glow.SetPosition(x, cy + 128, 11);
+}
+Plymouth.SetRefreshFunction(tick);
+# şifreli disk parolası
+fun password(prompt, bullets) {
+  if (global.ps) { ps.SetOpacity(0); pb.SetOpacity(0); }
+  i = Image.Text(prompt, 0.8, 0.85, 1); global.ps = Sprite(i); ps.SetPosition(cx - i.GetWidth() / 2, cy + 160, 20);
+  b = ""; for (n = 0; n < bullets; n++) b += "* ";
+  i = Image.Text(b, 1, 1, 1); global.pb = Sprite(i); pb.SetPosition(cx - i.GetWidth() / 2, cy + 190, 20);
+}
+fun normal() { if (global.ps) { ps.SetOpacity(0); pb.SetOpacity(0); } }
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayNormalFunction(normal);

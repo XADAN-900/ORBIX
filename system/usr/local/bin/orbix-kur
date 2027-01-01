@@ -1,6 +1,6 @@
 #!/bin/sh
 # ORBIX kurulum sihirbazı (yalnız canlı sistemde)
-[ -d /run/live/medium ] || { echo "Kurulum yalnız canlı sistemde (ISO/USB) çalışır."; exit 1; }
+[ -d /run/live/medium ] || { echo "The installer only works on the live system (ISO/USB)."; exit 1; }
 pgrep -x calamares >/dev/null && { wmctrl -xa calamares 2>/dev/null; exit 0; }
 export QT_AUTO_SCREEN_SCALE_FACTOR=1
 # canlı sistemin fstab'ı kurulan diske karışmasın

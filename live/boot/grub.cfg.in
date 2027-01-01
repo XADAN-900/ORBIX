@@ -22,43 +22,41 @@ fi
 set C="@APPEND@"
 export C
 
-menuentry "ORBIX'i Başlat" --class baslat --hotkey=b {
-  echo "ORBIX başlatılıyor..."
-  linux @KERNEL@ $C quiet splash
+menuentry "Start ORBIX" --class baslat --hotkey=s {
+  linux @KERNEL@ $C quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
   initrd @INITRD@
 }
-menuentry "ORBIX'i Diske Kur" --class kur --hotkey=k {
-  echo "Kurulum hazırlanıyor..."
-  linux @KERNEL@ $C orbix.kur quiet splash
+menuentry "Install ORBIX" --class kur --hotkey=i {
+  linux @KERNEL@ $C orbix.kur quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
   initrd @INITRD@
 }
-menuentry "Hafif Mod  (eski ve zayıf bilgisayarlar)" --class hafif --hotkey=h {
-  linux @KERNEL@ $C orbix.hafif quiet splash
+menuentry "Light Mode  (old and slow computers)" --class hafif --hotkey=l {
+  linux @KERNEL@ $C orbix.hafif quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
   initrd @INITRD@
 }
-menuentry "RAM'den Çalıştır  (USB'yi çıkarabilirsin)" --class ram --hotkey=r {
-  echo "Sistem belleğe kopyalanıyor, biraz sürer..."
+menuentry "Run from RAM  (you can unplug the USB)" --class ram --hotkey=r {
+  echo "Copying the system to memory, please wait..."
   linux @KERNEL@ $C toram
   initrd @INITRD@
 }
-submenu "Gelişmiş Seçenekler" --class ayar --hotkey=g {
-  menuentry "Güvenli Grafik  (ekran siyah kalırsa)" --class ekran {
+submenu "Advanced Options" --class ayar --hotkey=a {
+  menuentry "Safe Graphics  (if the screen stays black)" --class ekran {
     linux @KERNEL@ $C nomodeset
     initrd @INITRD@
   }
-  menuentry "Güvenli Mod  (açılmazsa bunu dene)" --class kalkan {
+  menuentry "Safe Mode  (if it does not start)" --class kalkan {
     linux @KERNEL@ $C orbix.hafif nomodeset noapic noapm nodma nomce nosmp nosplash
     initrd @INITRD@
   }
-  menuentry "Komut Satırı  (masaüstü olmadan)" --class konsol {
+  menuentry "Command Line  (no desktop)" --class konsol {
     linux @KERNEL@ $C systemd.unit=multi-user.target
     initrd @INITRD@
   }
-  menuentry "Kalıcı USB  (dosyaların USB'de kalır)" --class usb {
-    linux @KERNEL@ $C persistence quiet splash
+  menuentry "Persistent USB  (keeps your files)" --class usb {
+    linux @KERNEL@ $C persistence quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
     initrd @INITRD@
   }
-  menuentry "Diskteki Sistemi Aç" --class disk {
+  menuentry "Boot from Disk" --class disk {
     if [ "$grub_platform" = "efi" ]; then
       for f in /EFI/Microsoft/Boot/bootmgfw.efi /EFI/orbix/grubx64.efi /EFI/debian/grubx64.efi /EFI/ubuntu/grubx64.efi; do
         if search --no-floppy --file --set=root $f ; then chainloader $f ; boot ; fi
@@ -74,16 +72,16 @@ submenu "Gelişmiş Seçenekler" --class ayar --hotkey=g {
   }
   if [ "$grub_platform" = "efi" ]; then
     if [ -e /boot/memtest/memtest.efi ]; then
-      menuentry "Bellek Testi  (Memtest86+)" --class ram { linux /boot/memtest/memtest.efi }
+      menuentry "Memory Test  (Memtest86+)" --class ram { linux /boot/memtest/memtest.efi }
     fi
-    menuentry "UEFI / BIOS Ayarları" --class cip { fwsetup }
+    menuentry "UEFI / BIOS Settings" --class cip { fwsetup }
   else
     if [ -e /boot/memtest/memtest.bin ]; then
-      menuentry "Bellek Testi  (Memtest86+)" --class ram { linux /boot/memtest/memtest.bin }
+      menuentry "Memory Test  (Memtest86+)" --class ram { linux /boot/memtest/memtest.bin }
     fi
   fi
 }
-submenu "Kapat / Yeniden Başlat" --class guc --hotkey=p {
-  menuentry "Bilgisayarı Kapat" --class guc { halt }
-  menuentry "Yeniden Başlat" --class yenile { reboot }
+submenu "Power" --class guc --hotkey=p {
+  menuentry "Shut Down" --class guc { halt }
+  menuentry "Restart" --class yenile { reboot }
 }
