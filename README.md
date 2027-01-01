@@ -34,6 +34,13 @@ Windows kadar kolay, macOS kadar havalı, Linux kadar minimal.
 | `Ctrl+Alt+T` | Terminal |
 | `Alt+F4` | Pencereyi kapat |
 
+**Gerçek sistem entegrasyonu** (hepsi `orbixd` üzerinden, Ayarlar ve Kontrol Merkezi'nde):
+
+- **Terminal** gerçek bir kabuktur: `sudo apt update`, `sudo apt upgrade`, `nano`, `htop` vb. her şey çalışır. Canlı oturumda parolasız `sudo` vardır.
+- **Wi-Fi:** ağları listeler, parola sorar, bağlanır/keser (NetworkManager). Broadcom, Intel, Realtek, Atheros yazılımları imajdadır.
+- **Bluetooth:** aygıt arar, eşleştirir, bağlar, unutturur (BlueZ). Kulaklık ve hoparlör ses çıkışı olarak PipeWire'dan gelir.
+- **Diskler:** USB bellek veya disk takılınca otomatik algılanır, bildirim gelir, otomatik bağlanır ve Dosyalar'da "Aygıtlar" altında çıkar; "Güvenle çıkar" düğmesi vardır. ext4, NTFS, exFAT ve FAT desteklenir. Sistem diskleri listede gizlidir.
+
 **Yazılım yönetimi:** `orb` komutu Debian'ın `apt`'i üstünde sade bir kabuktur.
 
 ```
@@ -90,7 +97,7 @@ tools/      yardımcı betikler
 
 ## Durum ve bilinenler
 
-- Arayüz (3 mod, pencere yöneticisi, uygulamalar) ve `orbixd` gerçek tarayıcıda, gerçek terminal ve dosya sistemiyle test edildi.
+- Arayüz (3 mod, pencere yöneticisi, uygulamalar) ve `orbixd` gerçek tarayıcıda, gerçek terminal ve dosya sistemiyle test edildi. Wi-Fi, Bluetooth ve disk bölümleri, gerçek donanım yerine `nmcli`, `bluetoothctl`, `udisksctl` ve `lsblk` çıktılarını taklit eden betiklerle test edildi (ayrıştırma, hata mesajları, USB takıp çıkarma). Gerçek donanımla ilk deneme ISO açılınca yapılacak.
 - **ISO henüz bir Debian makinesinde derlenip açılmadı.** Oturum betiği, openbox ayarı ve paket listesi doğru yazıldı ama ilk gerçek derlemede küçük düzeltmeler gerekebilir.
 - Yerel uygulama pencerelerinin başlık çubuğu openbox'ındır (ORBIX temasıyla koyu ve düz); web arayüzünün cam pencereleri yalnızca ORBIX uygulamaları içindir.
 - Sıradaki: Plymouth açılış animasyonu, yerel pencereler için daha yakın cam teması, Bluetooth yönetimi.

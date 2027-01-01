@@ -31,6 +31,7 @@ const GLYPH = {
   list: '<path d="M4 6h16M4 12h16M4 18h16"/>', home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   doc: '<path d="M7 3h8l4 4v14H7zM14 3v5h5"/>', img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
   down: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>', desk: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  disk: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01M11 14h6"/>', eject: '<path d="M5 15l7-9 7 9zM5 19h14"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   power: '<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
 };
 const GRAD = {
@@ -75,6 +76,35 @@ const API = {
   rawUrl: (p) => `/api/fs/raw?path=${encodeURIComponent(p)}&t=${API.token}`,
   iconUrl: (n) => `/api/icon?name=${encodeURIComponent(n)}&t=${API.token}`
 };
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---- demo: Wi-Fi, Bluetooth, diskler (gerçek sistemde orbixd'den gelir) ---- */
+const DemoNet = {
+  wifi: { available: true, enabled: true, active: 'ORBIX-Ev', nets: [{ ssid: 'ORBIX-Ev', signal: 88, security: 'WPA2' }, { ssid: 'Komşu_5G', signal: 61, security: 'WPA2' }, { ssid: 'Kafe Açık', signal: 42, security: '' }] },
+  bt: { available: true, powered: true, devs: [{ mac: 'AA:BB:CC:00:11:22', name: 'Kulaklık', paired: true, connected: false, icon: 'audio-headset' }, { mac: 'AA:BB:CC:33:44:55', name: 'Kablosuz Klavye', paired: false, connected: false, icon: 'input-keyboard' }] },
+  disks: [{ path: '/dev/sdb1', name: 'USB BELLEK', size: 15.6e9, fstype: 'vfat', mount: '', removable: true, model: 'Flash Disk', tran: 'usb' }, { path: '/dev/sda3', name: 'Veri', size: 200e9, fstype: 'ext4', mount: '/mnt/veri', removable: false, model: 'SSD', tran: 'sata' }],
+  async call(ep, b = {}) {
+    await sleep(350);
+    const w = this.wifi, t = this.bt;
+    if (ep === 'wifi') return { ...w, nets: w.enabled ? w.nets.map(n => ({ ...n, active: n.ssid === w.active })) : [] };
+    if (ep === 'wifi/status') return { available: true, enabled: w.enabled, active: w.active };
+    if (ep === 'wifi/connect') { await sleep(900); const n = w.nets.find(x => x.ssid === b.ssid); if (n && n.security && !b.password && n.ssid !== 'Komşu_5G') throw new Error('Parola gerekli'); w.active = b.ssid; return { ok: 1 }; }
+    if (ep === 'wifi/disconnect') { w.active = null; return { ok: 1 }; }
+    if (ep === 'level') { if (b.key === 'wifi') w.enabled = !!b.value; if (b.key === 'bt') t.powered = !!b.value; return { ok: 1 }; }
+    if (ep === 'bt/status') return { available: true, powered: t.powered };
+    if (ep === 'bt/devices') return t.devs;
+    if (ep === 'bt/scan') return { ok: 1 };
+    if (ep === 'bt/action') { await sleep(800); const d = t.devs.find(x => x.mac === b.mac); if (b.action === 'connect') { d.paired = d.connected = true; } else if (b.action === 'disconnect') d.connected = false; else t.devs = t.devs.filter(x => x !== d); return { ok: 1 }; }
+    if (ep === 'disks') return this.disks;
+    if (ep === 'disks/mount') { const d = this.disks.find(x => x.path === b.path); d.mount = d.mount || '/media/orbix/' + d.name; return { mount: d.mount }; }
+    if (ep === 'disks/unmount') { const d = this.disks.find(x => x.path === b.path); d.mount = ''; if (b.eject) this.disks = this.disks.filter(x => x !== d); return { ok: 1 }; }
+    throw new Error('demo: ' + ep);
+  }
+};
+/* arayüzün ağ/disk çağrıları: gerçek sistemde /api, tarayıcı demosunda DemoNet */
+API.net = (ep, body) => API.real ? API.call('/api/' + ep, body === undefined && !/^(wifi|wifi\/status|bt\/status|bt\/devices|disks)$/.test(ep) ? {} : body) : DemoNet.call(ep, body);
 
 /* ---- demo dosya sistemi ---- */
 const DemoFS = {

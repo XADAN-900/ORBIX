@@ -13,7 +13,7 @@ Apps.files = {
     const home = API.real ? API.info.home : DemoFS.home;
     let path = c.opts.path || home, hist = [path], hi = 0, view = 'grid', sel = null;
     const places = [['home', 'Ana dizin', home], ['desk', 'Masaüstü', home + '/Masaüstü'], ['doc', 'Belgeler', home + '/Belgeler'], ['down', 'İndirilenler', home + '/İndirilenler'], ['img', 'Resimler', home + '/Resimler']];
-    c.el.innerHTML = `<div class="row"><div class="app-side"><h4>Yerler</h4>${places.map(p => `<div class="si2" data-p="${p[2]}">${Ico.glyph(p[0])}<span>${p[1]}</span></div>`).join('')}<div class="si2" data-p="/">${Ico.glyph('files')}<span>Bilgisayar</span></div></div>
+    c.el.innerHTML = `<div class="row"><div class="app-side"><h4>Yerler</h4>${places.map(p => `<div class="si2" data-p="${p[2]}">${Ico.glyph(p[0])}<span>${p[1]}</span></div>`).join('')}<div class="si2" data-p="/">${Ico.glyph('files')}<span>Bilgisayar</span></div><h4>Aygıtlar</h4><div class="devs"></div></div>
     <div class="col"><div class="toolbar"><button class="btn ic" data-a="back">${Ico.glyph('back')}</button><button class="btn ic" data-a="fwd">${Ico.glyph('fwd')}</button><button class="btn ic" data-a="up">${Ico.glyph('up')}</button><input class="field path"><button class="btn ic" data-a="new" title="Yeni klasör">${Ico.glyph('plus')}</button><button class="btn ic" data-a="view">${Ico.glyph('list')}</button></div><div class="files"></div><div class="statusbar"></div></div></div>`;
     const grid = $('.files', c.el), pathIn = $('.path', c.el), st = $('.statusbar', c.el);
     const join = (a, b) => (a === '/' ? '' : a) + '/' + b;
@@ -50,6 +50,21 @@ Apps.files = {
     async function rename(it) { const nn = prompt('Yeni ad', it.name); if (!nn || nn === it.name) return; if (API.real) await API.call('/api/fs/rename', { path: join(path, it.name), to: join(path, nn) }); else { const t = DemoFS.tree[path]; t[t.indexOf(it.name)] = nn; } go(path, false); }
     async function del(it) { if (API.real) await API.call('/api/fs/trash', { path: join(path, it.name) }); else { const t = DemoFS.tree[path]; t.splice(t.indexOf(it.name), 1); } go(path, false); notify('Çöpe taşındı', it.name, Ico.app('trash')); }
     async function mk() { const n = prompt('Klasör adı', 'Yeni klasör'); if (!n) return; if (API.real) await API.call('/api/fs/mkdir', { path: join(path, n) }); else { DemoFS.tree[path].push(n); DemoFS.tree[join(path, n)] = []; } go(path, false); }
+    async function devs() {
+      let list = []; try { list = await API.net('disks'); } catch (e) {}
+      const box = $('.devs', c.el); if (!box) return; box.innerHTML = '';
+      if (!list.length) box.innerHTML = '<div class="muted" style="padding:4px 10px;font-size:12px">Aygıt yok</div>';
+      list.forEach(d => {
+        const r = el('div', 'dev' + (d.mount && d.mount === path ? ' on' : ''), Ico.glyph('disk') + '<span></span>' + (d.removable ? `<i class="ej" title="Güvenle çıkar">${Ico.glyph('eject')}</i>` : ''));
+        $('span', r).textContent = d.name; r.title = d.path + ' · ' + fmtSize(d.size) + ' · ' + d.fstype;
+        r.onclick = async e => {
+          if (e.target.closest('.ej')) { try { await API.net('disks/unmount', { path: d.path, eject: true }); notify('Güvenle çıkarıldı', d.name, Ico.app('files')); } catch (err) { notify('Çıkarılamadı', err.message); } return devs(); }
+          try { const m = d.mount || (await API.net('disks/mount', { path: d.path })).mount; if (m) { go(m); devs(); } } catch (err) { notify('Bağlanamadı', err.message); }
+        };
+        box.appendChild(r);
+      });
+    }
+    c.onDisks = () => devs(); document.addEventListener('orbix:disks', c.onDisks); devs();
     c.el.addEventListener('click', e => {
       const s = e.target.closest('.si2'); if (s) return go(s.dataset.p);
       const b = e.target.closest('[data-a]'); if (!b) return;
@@ -60,6 +75,8 @@ Apps.files = {
     go(path, false); hist = [path];
   }
 };
+
+Apps.files.destroy = c => document.removeEventListener('orbix:disks', c.onDisks);
 
 /* ================= Terminal ================= */
 Apps.terminal = {
@@ -201,7 +218,7 @@ Apps.about = {
 Apps.settings = {
   name: 'Ayarlar', w: 800, h: 560, single: true,
   create(c) {
-    const panes = [['Görünüm', 'desk'], ['Performans', 'bolt'], ['Ses ve Ekran', 'vol'], ['Ağ', 'wifi']];
+    const panes = [['Görünüm', 'desk'], ['Performans', 'bolt'], ['Ses ve Ekran', 'vol'], ['Wi-Fi', 'wifi'], ['Bluetooth', 'bt'], ['Diskler', 'disk']];
     c.el.innerHTML = `<div class="row"><div class="app-side">${panes.map((p, i) => `<div class="si2${i ? '' : ' on'}" data-i="${i}">${Ico.glyph(p[1])}<span>${p[0]}</span></div>`).join('')}</div><div class="set-main"></div></div>`;
     const main = $('.set-main', c.el);
     const tog = (k, lbl, sub) => `<div class="srow"><div>${lbl}<small>${sub || ''}</small></div><div class="sw2${Settings.get(k) ? ' on' : ''}" data-tog="${k}"></div></div>`;
@@ -209,24 +226,99 @@ Apps.settings = {
     const WP = [['aurora', 'Aurora'], ['gece', 'Gece'], ['gunbatimi', 'Gün batımı'], ['okyanus', 'Okyanus'], ['grafit', 'Grafit'], ['orman', 'Orman']];
     const WPC = { aurora: '#1b5cff,#12c9a0', gece: '#2a2f8f,#5b2a86', gunbatimi: '#ff5c7a,#ff9a3c', okyanus: '#0a7bd6,#0fb7c9', grafit: '#3b3f4d,#23262f', orman: '#1e8a4f,#9bc53d' };
     const ACC = ['#0a84ff', '#7a5cff', '#ff4d8d', '#ff9f0a', '#30c48d', '#8e93a6'];
-    const view = [() => `<h2>Görünüm</h2><h3>Arayüz</h3><div class="cards">${UI.map(u => `<div class="card${Settings.get('ui') === u[0] ? ' on' : ''}" data-ui="${u[0]}"><div class="pv">${u[0] === 'aero' ? '<i style="left:0;right:0;top:0;height:7px;border-radius:0"></i><i style="left:28%;right:28%;bottom:6px;height:10px;border-radius:6px"></i>' : u[0] === 'minimal' ? '<i style="left:0;right:0;top:0;height:3px;border-radius:0;opacity:.4"></i><i style="left:12%;top:18%;width:40%;height:50%"></i>' : '<i style="left:0;right:0;bottom:0;height:9px;border-radius:0"></i><i style="left:3px;bottom:1px;width:9px;height:7px;opacity:.9"></i>'}</div><b>${u[1]}</b><small>${u[2]}</small></div>`).join('')}</div>
+    const view = [() => `<h2>Görünüm</h2><h3>Arayüz</h3><div class="cards">${UI.map(u => `<div class="card${Settings.get('ui') === u[0] ? ' on' : ''}" data-mode="${u[0]}"><div class="pv">${u[0] === 'aero' ? '<i style="left:0;right:0;top:0;height:7px;border-radius:0"></i><i style="left:28%;right:28%;bottom:6px;height:10px;border-radius:6px"></i>' : u[0] === 'minimal' ? '<i style="left:0;right:0;top:0;height:3px;border-radius:0;opacity:.4"></i><i style="left:12%;top:18%;width:40%;height:50%"></i>' : '<i style="left:0;right:0;bottom:0;height:9px;border-radius:0"></i><i style="left:3px;bottom:1px;width:9px;height:7px;opacity:.9"></i>'}</div><b>${u[1]}</b><small>${u[2]}</small></div>`).join('')}</div>
       <h3>Tema</h3><div class="uiopt" style="max-width:300px"><button data-th="dark" class="${Settings.get('theme') === 'dark' ? 'on' : ''}">Koyu</button><button data-th="light" class="${Settings.get('theme') === 'light' ? 'on' : ''}">Açık</button></div>
       <h3>Vurgu rengi</h3><div class="swatches">${ACC.map(a => `<div class="sw${Settings.get('accent') === a ? ' on' : ''}" data-ac="${a}" style="background:${a}"></div>`).join('')}</div>
-      <h3>Duvar kağıdı</h3><div class="wps">${WP.map(w => `<div class="wpt${Settings.get('wp') === w[0] ? ' on' : ''}" data-wp="${w[0]}" style="background:linear-gradient(135deg,${WPC[w[0]]})"><span>${w[1]}</span></div>`).join('')}</div>`,
+      <h3>Duvar kağıdı</h3><div class="wps">${WP.map(w => `<div class="wpt${Settings.get('wp') === w[0] ? ' on' : ''}" data-bg="${w[0]}" style="background:linear-gradient(135deg,${WPC[w[0]]})"><span>${w[1]}</span></div>`).join('')}</div>`,
       () => `<h2>Performans</h2><h3>Düşük donanım</h3><div class="uiopt" style="max-width:340px"><button data-pf="auto" class="${Settings.get('perf') === 'auto' ? 'on' : ''}">Otomatik</button><button data-pf="on" class="${Settings.get('perf') === 'on' ? 'on' : ''}">Hafif mod</button><button data-pf="off" class="${Settings.get('perf') === 'off' ? 'on' : ''}">Tam efekt</button></div><p style="color:var(--fg2);margin-top:14px;line-height:1.6">Hafif mod; bulanıklık, gölge ve animasyonları kapatır. Eski ve zayıf bilgisayarlarda (ör. netbook) çok daha akıcı çalışır. “Otomatik” seçeneği 2 çekirdek veya 2 GB altı belleği algılayınca hafif modu kendisi açar.</p>`,
       () => `<h2>Ses ve Ekran</h2><div class="srow"><div>Ses</div><div class="slider" style="width:260px">${Ico.glyph('vol')}<input type="range" data-sl="vol" min="0" max="100" value="${Settings.get('vol')}"></div></div><div class="srow"><div>Parlaklık</div><div class="slider" style="width:260px">${Ico.glyph('sun')}<input type="range" data-sl="bri" min="5" max="100" value="${Settings.get('bri')}"></div></div>`,
-      () => `<h2>Ağ</h2>${tog('wifi', 'Wi-Fi', 'NetworkManager ile yönetilir')}${tog('bt', 'Bluetooth', '')}<div class="wl"></div>`];
-    const show = i => { main.innerHTML = view[i](); main.dataset.i = i; main.style.animation = 'none'; void main.offsetWidth; main.style.animation = 'fadeUp .4s var(--ease)'; $$('[type=range]', main).forEach(r => r.style.setProperty('--v', r.value + '%')); if (i === 3 && API.real) API.call('/api/wifi').then(l => { $('.wl', main).innerHTML = '<h3>Kullanılabilir ağlar</h3>' + l.map(n => `<div class="srow"><div>${n.ssid}<small>${n.security || 'Açık'} · %${n.signal}</small></div></div>`).join(''); }).catch(() => {}); };
+      () => `<h2>Wi-Fi</h2>${tog('wifi', 'Wi-Fi', 'Kablosuz ağ bağdaştırıcısı')}<div class="wbox muted">Aranıyor…</div>`,
+      () => `<h2>Bluetooth</h2>${tog('bt', 'Bluetooth', 'Kulaklık, klavye, fare ve telefon bağlantıları')}<div class="bbox muted">Yükleniyor…</div>`,
+      () => `<h2>Diskler</h2><div class="dbox muted">Aranıyor…</div>`];
+    const show = i => { main.innerHTML = view[i](); main.dataset.i = i; main.style.animation = 'none'; void main.offsetWidth; main.style.animation = 'fadeUp .4s var(--ease)'; $$('[type=range]', main).forEach(r => r.style.setProperty('--v', r.value + '%')); (c.timers || []).forEach(clearInterval); c.timers = []; ({ 3: wifiPane, 4: btPane, 5: diskPane })[i] && ({ 3: wifiPane, 4: btPane, 5: diskPane })[i](); };
+
+    /* ---- Wi-Fi ---- */
+    const busy = (b, t) => { b.disabled = !!t; if (t) b._t = b.textContent, b.textContent = t; else if (b._t) b.textContent = b._t; };
+    async function wifiPane() {
+      const box = $('.wbox', main); if (!box) return;
+      const draw = async () => {
+        let st; try { st = await API.net('wifi'); } catch (e) { box.textContent = 'Hata: ' + e.message; return; }
+        if (main.dataset.i !== '3') return;
+        if (!st.available) return void (box.innerHTML = '<div class="srow">Kablosuz ağ aygıtı bulunamadı.<small>Kablolu bağlantı kendiliğinden çalışır.</small></div>');
+        if (!st.enabled) return void (box.innerHTML = '<div class="srow">Wi-Fi kapalı.</div>');
+        if (box.querySelector('.pw input:focus')) return; // parola yazılırken listeyi yenileme
+        box.classList.remove('muted');
+        box.innerHTML = (st.nets.length ? '<h3>Kullanılabilir ağlar</h3>' : '<div class="srow">Ağ bulunamadı.</div>') + st.nets.map(n => `<div class="srow net" data-ssid="${esc(n.ssid)}" data-sec="${esc(n.security)}"><div>${esc(n.ssid)}<small>${n.active ? 'Bağlı · ' : ''}${n.security ? esc(n.security) : 'Açık'} · %${n.signal}</small></div><div>${n.active ? '<button class="btn" data-w="disc">Bağlantıyı kes</button>' : ''}</div></div>`).join('');
+      };
+      box.onclick = async e => {
+        const disc = e.target.closest('[data-w=disc]');
+        if (disc) { busy(disc, 'Kesiliyor…'); try { await API.net('wifi/disconnect', {}); } catch (er) { notify('Hata', er.message); } return draw(); }
+        const go2 = e.target.closest('[data-w=go]');
+        if (go2) { const f = go2.closest('.pw'), ssid = f.dataset.ssid, pw = $('input', f).value; busy(go2, 'Bağlanılıyor…');
+          try { await API.net('wifi/connect', { ssid, password: pw }); notify('Bağlandı', ssid, Ico.app('about')); f.remove(); } catch (er) { busy(go2, ''); let m = $('.err', box); if (!m) { m = el('div', 'err'); f.after(m); } m.textContent = 'Bağlanılamadı: ' + er.message; return; } return draw(); }
+        const row = e.target.closest('.net'); if (!row || e.target.closest('button') || row.nextElementSibling && row.nextElementSibling.classList.contains('pw')) return;
+        $$('.pw,.err', box).forEach(x => x.remove());
+        const f = el('div', 'pw', `<input class="field" type="password" placeholder="${row.dataset.sec ? 'Parola (kayıtlıysa boş bırak)' : 'Açık ağ'}" ${row.dataset.sec ? '' : 'disabled'}><button class="btn pri" data-w="go">Bağlan</button>`);
+        f.dataset.ssid = row.dataset.ssid; row.after(f); const inp = $('input', f); inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') $('[data-w=go]', f).click(); }; row.dataset.sec ? inp.focus() : 0;
+      };
+      draw(); c.timers.push(setInterval(draw, 7000));
+    }
+
+    /* ---- Bluetooth ---- */
+    async function btPane() {
+      const box = $('.bbox', main); if (!box) return; let scanning = false;
+      const draw = async () => {
+        let st, devs = []; try { st = await API.net('bt/status'); if (st.available && st.powered) devs = await API.net('bt/devices'); } catch (e) { box.textContent = 'Hata: ' + e.message; return; }
+        if (main.dataset.i !== '4') return;
+        if (!st.available) return void (box.innerHTML = '<div class="srow">Bluetooth aygıtı bulunamadı.</div>');
+        if (!st.powered) return void (box.innerHTML = '<div class="srow">Bluetooth kapalı.</div>');
+        box.classList.remove('muted');
+        box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between"><h3>Aygıtlar</h3><button class="btn" data-b="scan">${scanning ? 'Aranıyor…' : 'Yeni aygıt ara'}</button></div>` + (devs.map(d => `<div class="srow" data-mac="${esc(d.mac)}"><div>${esc(d.name)}<small>${d.connected ? 'Bağlı' : d.paired ? 'Eşleşmiş' : 'Yeni aygıt'} · ${esc(d.mac)}</small></div><div>${d.connected ? '<button class="btn" data-b="disconnect">Bağlantıyı kes</button>' : '<button class="btn pri" data-b="connect">Bağlan</button>'}${d.paired ? '<button class="btn" data-b="remove">Unut</button>' : ''}</div></div>`).join('') || '<div class="srow">Henüz aygıt yok. “Yeni aygıt ara”ya bas ve aygıtını eşleşme moduna al.</div>');
+      };
+      box.onclick = async e => {
+        const b = e.target.closest('[data-b]'); if (!b) return;
+        if (b.dataset.b === 'scan') { scanning = true; try { await API.net('bt/scan', {}); } catch (er) {} draw(); setTimeout(() => { scanning = false; draw(); }, 9000); return; }
+        const mac = b.closest('.srow').dataset.mac; busy(b, b.dataset.b === 'connect' ? 'Bağlanıyor…' : '…');
+        try { await API.net('bt/action', { mac, action: b.dataset.b }); if (b.dataset.b === 'connect') notify('Bluetooth', 'Bağlandı', Ico.app('about')); } catch (er) { notify('Bluetooth', er.message); }
+        draw();
+      };
+      draw(); c.timers.push(setInterval(draw, 2500));
+    }
+
+    /* ---- Diskler ---- */
+    async function diskPane() {
+      const box = $('.dbox', main); if (!box) return;
+      const draw = async () => {
+        let list; try { list = await API.net('disks'); } catch (e) { box.textContent = 'Hata: ' + e.message; return; }
+        if (main.dataset.i !== '5') return; box.classList.remove('muted');
+        const row = d => `<div class="srow" data-path="${esc(d.path)}"><div>${esc(d.name)}<small>${esc(d.path)} · ${fmtSize(d.size)} · ${esc(d.fstype)}${d.mount ? ' · ' + esc(d.mount) : ''}</small></div><div>${d.mount ? `<button class="btn" data-d="open">Dosyalarda aç</button><button class="btn" data-d="unmount">${d.removable ? 'Güvenle çıkar' : 'Ayır'}</button>` : '<button class="btn pri" data-d="mount">Bağla</button>'}</div></div>`;
+        const rem = list.filter(d => d.removable), fix = list.filter(d => !d.removable);
+        box.innerHTML = (rem.length ? '<h3>Çıkarılabilir aygıtlar</h3>' + rem.map(row).join('') : '') + (fix.length ? '<h3>Diskler</h3>' + fix.map(row).join('') : '') || '<div class="srow">Disk bulunamadı.</div>';
+        if (!rem.length && !fix.length) box.innerHTML = '<div class="srow">Disk bulunamadı.</div>';
+      };
+      box.onclick = async e => {
+        const b = e.target.closest('[data-d]'); if (!b) return; const path = b.closest('.srow').dataset.path, k = b.dataset.d;
+        busy(b, '…');
+        try {
+          if (k === 'mount') await API.net('disks/mount', { path });
+          else if (k === 'unmount') { const d = (await API.net('disks')).find(x => x.path === path); await API.net('disks/unmount', { path, eject: d && d.removable }); notify('Aygıt', d && d.removable ? 'Güvenle çıkarıldı' : 'Ayrıldı', Ico.app('files')); }
+          else if (k === 'open') { const d = (await API.net('disks')).find(x => x.path === path); WM.open('files', { path: d.mount }); }
+        } catch (er) { notify('Disk', er.message); }
+        draw(); document.dispatchEvent(new CustomEvent('orbix:disks'));
+      };
+      draw(); c.timers.push(setInterval(draw, 3000));
+    }
     c.el.addEventListener('click', e => {
       const t = e.target, s = t.closest('.si2'); if (s) { $$('.si2', c.el).forEach(x => x.classList.toggle('on', x === s)); return show(+s.dataset.i); }
-      const u = t.closest('[data-ui]'); if (u) { Settings.set('ui', u.dataset.ui); setTimeout(() => WM.wins.forEach(w => w.max && WM.toggleMax(w, true)), 30); return show(0); }
+      const u = t.closest('[data-mode]'); if (u) { Settings.set('ui', u.dataset.mode); setTimeout(() => WM.wins.forEach(w => w.max && WM.toggleMax(w, true)), 30); return show(0); }
       const th = t.closest('[data-th]'); if (th) { Settings.set('theme', th.dataset.th); return show(0); }
       const ac = t.closest('[data-ac]'); if (ac) { Settings.set('accent', ac.dataset.ac); return show(0); }
-      const wp = t.closest('[data-wp]'); if (wp) { Settings.set('wp', wp.dataset.wp); return show(0); }
+      const wp = t.closest('[data-bg]'); if (wp) { Settings.set('wp', wp.dataset.bg); return show(0); }
       const pf = t.closest('[data-pf]'); if (pf) { Settings.set('perf', pf.dataset.pf); return show(1); }
-      const tg = t.closest('[data-tog]'); if (tg) { Settings.set(tg.dataset.tog, !Settings.get(tg.dataset.tog)); tg.classList.toggle('on'); }
+      const tg = t.closest('[data-tog]'); if (tg) { const k = tg.dataset.tog, v = !Settings.get(k); Settings.set(k, v); tg.classList.toggle('on', v); if (k === 'wifi' || k === 'bt') { API.net('level', { key: k, value: v }).catch(() => {}); setTimeout(() => show(+main.dataset.i), 1600); } }
     });
     c.el.addEventListener('input', e => { const r = e.target.closest('[data-sl]'); if (!r) return; r.style.setProperty('--v', r.value + '%'); Shell.setLevel(r.dataset.sl, +r.value); });
     show(0);
-  }
+  },
+  destroy(c) { (c.timers || []).forEach(clearInterval); }
 };

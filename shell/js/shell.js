@@ -125,14 +125,14 @@ const Shell = {
     const cc = $('#cc'), S = Settings;
     const tile = (k, ic, t, s) => `<div class="tile${S.get(k) === true || (k === 'theme' && S.get('theme') === 'dark') || (k === 'perf' && document.body.classList.contains('perf')) ? ' act' : ''}" data-tile="${k}"><div class="ti">${Ico.glyph(ic)}</div><div><b>${t}</b><small>${s}</small></div></div>`;
     cc.innerHTML = `${tile('wifi', 'wifi', 'Wi-Fi', S.get('wifi') ? 'Açık' : 'Kapalı')}${tile('bt', 'bt', 'Bluetooth', S.get('bt') ? 'Açık' : 'Kapalı')}${tile('theme', 'moon', 'Koyu mod', S.get('theme') === 'dark' ? 'Açık' : 'Kapalı')}${tile('perf', 'bolt', 'Hafif mod', document.body.classList.contains('perf') ? 'Açık' : 'Kapalı')}
-    <div class="tile wide" style="display:block"><b style="display:block;margin-bottom:6px">Arayüz</b><div class="uiopt">${['aero', 'minimal', 'classic'].map(u => `<button data-ui="${u}" class="${S.get('ui') === u ? 'on' : ''}">${{ aero: 'Aero', minimal: 'Minimal', classic: 'Klasik' }[u]}</button>`).join('')}</div></div>
+    <div class="tile wide" style="display:block"><b style="display:block;margin-bottom:6px">Arayüz</b><div class="uiopt">${['aero', 'minimal', 'classic'].map(u => `<button data-mode="${u}" class="${S.get('ui') === u ? 'on' : ''}">${{ aero: 'Aero', minimal: 'Minimal', classic: 'Klasik' }[u]}</button>`).join('')}</div></div>
     <div class="tile wide" style="display:block"><b>Ses</b><div class="slider" style="margin-top:4px">${Ico.glyph('vol')}<input type="range" data-sl="vol" min="0" max="100" value="${S.get('vol')}" style="--v:${S.get('vol')}%"></div></div>
     <div class="tile wide" style="display:block"><b>Parlaklık</b><div class="slider" style="margin-top:4px">${Ico.glyph('sun')}<input type="range" data-sl="bri" min="5" max="100" value="${S.get('bri')}" style="--v:${S.get('bri')}%"></div></div>
     <div class="wide pwr"><button data-p="lock">Kilitle</button><button data-p="logout">Oturumu kapat</button><button data-p="reboot" class="danger">Yeniden başlat</button><button data-p="shutdown" class="danger">Kapat</button></div>`;
   },
   toggleCC(force) {
     const cc = $('#cc'), on = force !== undefined ? force : !cc.classList.contains('on');
-    if (on) { this.buildCC(); } cc.classList.toggle('on', on);
+    if (on) { this.buildCC(); this.syncNet(); } cc.classList.toggle('on', on);
   },
   setLevel(k, v) { Settings.set(k, v); if (API.real) API.call('/api/level', { key: k, value: v }).catch(() => {}); },
   async power(a) {
@@ -187,9 +187,9 @@ const Shell = {
     $('#mcdim').addEventListener('click', () => WM.toggleMC());
     document.addEventListener('pointerdown', e => { if (!e.target.closest('#cc,[data-t=cc],.clk')) Shell.toggleCC(false); }, true);
     $('#cc').addEventListener('click', e => {
-      const t = e.target.closest('[data-tile]'), u = e.target.closest('[data-ui]'), p = e.target.closest('[data-p]');
-      if (t) { const k = t.dataset.tile; if (k === 'theme') Settings.set('theme', Settings.get('theme') === 'dark' ? 'light' : 'dark'); else if (k === 'perf') Settings.set('perf', document.body.classList.contains('perf') ? 'off' : 'on'); else { Settings.set(k, !Settings.get(k)); if (API.real) API.call('/api/level', { key: k, value: Settings.get(k) }).catch(() => {}); } this.buildCC(); }
-      if (u) { Settings.set('ui', u.dataset.ui); this.buildCC(); }
+      const t = e.target.closest('[data-tile]'), u = e.target.closest('[data-mode]'), p = e.target.closest('[data-p]');
+      if (t) { const k = t.dataset.tile; if (k === 'theme') Settings.set('theme', Settings.get('theme') === 'dark' ? 'light' : 'dark'); else if (k === 'perf') Settings.set('perf', document.body.classList.contains('perf') ? 'off' : 'on'); else { Settings.set(k, !Settings.get(k)); if (API.real) API.call('/api/level', { key: k, value: Settings.get(k) }).catch(() => {}); } this.buildCC(); setTimeout(() => this.syncNet(), 1500); }
+      if (u) { Settings.set('ui', u.dataset.mode); this.buildCC(); }
       if (p) Shell.power(p.dataset.p);
     });
     $('#cc').addEventListener('input', e => { const r = e.target.closest('[data-sl]'); if (r) { r.style.setProperty('--v', r.value + '%'); Shell.setLevel(r.dataset.sl, +r.value); } });
@@ -207,6 +207,36 @@ const Shell = {
     tick(); setInterval(tick, 2000);
   },
 
+  /* ---------- disk takılıp çıkarılınca ---------- */
+  async pollDisks() {
+    if (!API.real) return;
+    let known = null, names = {};
+    const tick = async () => {
+      let d; try { d = await API.call('/api/disks'); } catch (e) { return; }
+      const now = new Set(d.map(x => x.path)); let changed = false;
+      if (known) {
+        for (const x of d) if (!known.has(x.path)) {
+          changed = true; notify(x.removable ? 'Aygıt takıldı' : 'Disk bulundu', `${x.name} · ${fmtSize(x.size)}`, Ico.app('files'));
+          if (x.removable && !x.mount) { try { await API.call('/api/disks/mount', { path: x.path }); } catch (e) {} }
+        }
+        known.forEach(p => { if (!now.has(p)) { changed = true; notify('Aygıt çıkarıldı', names[p] || p, Ico.app('files')); } });
+      }
+      d.forEach(x => { names[x.path] = x.name; }); known = now;
+      if (changed) document.dispatchEvent(new CustomEvent('orbix:disks'));
+    };
+    tick(); setInterval(tick, 3000);
+  },
+  /* gerçek Wi-Fi / Bluetooth durumunu anahtarlara yansıt */
+  async syncNet() {
+    if (!API.real) return;
+    try {
+      const w = await API.call('/api/wifi/status'), b = await API.call('/api/bt/status');
+      Settings.d.wifi = !!w.enabled; Settings.d.bt = !!b.powered; this._net = { w, b };
+      const t = $('[data-tile=wifi]'); if (t) { t.classList.toggle('act', !!w.enabled); $('small', t).textContent = !w.available ? 'Aygıt yok' : w.enabled ? (w.active || 'Açık') : 'Kapalı'; }
+      const tb = $('[data-tile=bt]'); if (tb) { tb.classList.toggle('act', !!b.powered); $('small', tb).textContent = !b.available ? 'Aygıt yok' : b.powered ? 'Açık' : 'Kapalı'; }
+    } catch (e) {}
+  },
+
   /* ---------- açılış ---------- */
   async start() {
     Settings.apply();
@@ -217,7 +247,7 @@ const Shell = {
     const pins = ['firefox', 'chromium', 'firefox-esr']; this.native.forEach(n => { n.pin = pins.some(p => n.id.toLowerCase().startsWith(p)); });
     if (this.native.filter(n => n.pin).length > 1) { let f = false; this.native.forEach(n => { if (n.pin) { if (f) n.pin = false; f = true; } }); }
     if (API.real) API.call('/api/ui', { mode: Settings.get('ui') }).catch(() => {});
-    this.buildMenubar(); this.render(); this.magnify(); this.keys(); this.wire(); this.pollNative();
+    this.buildMenubar(); this.render(); this.magnify(); this.keys(); this.wire(); this.pollNative(); this.pollDisks(); this.syncNet();
     setInterval(() => this.clock(), 5000);
     if (API.real) { const s = Settings; API.call('/api/level', { key: 'get' }).then(v => { if (v && v.vol != null) { s.d.vol = v.vol; } if (v && v.bri != null) s.d.bri = v.bri; }).catch(() => {}); }
     const skipLock = API.real && API.info.live;

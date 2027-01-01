@@ -314,3 +314,14 @@ textarea.ed{flex:1;border:0;outline:none;resize:none;background:transparent;padd
 .term .xterm-viewport{background:transparent!important}
 .imgview{position:absolute;inset:0;background:rgba(0,0,0,.8);display:grid;place-items:center;z-index:5;animation:fadeUp .3s var(--ease)}
 .imgview img{max-width:92%;max-height:92%;border-radius:8px}
+
+.muted{color:var(--fg2)}
+.srow.net{cursor:default;transition:background .15s}.srow.net:hover{background:var(--glass2)}
+.srow .btn{margin-left:6px}
+.pw{display:flex;gap:8px;padding:0 14px 10px;margin:-2px 0 6px;animation:fadeUp .3s var(--ease)}
+.err{color:#ff6b6b;font-size:12px;padding:0 14px 8px}
+.app-side .dev{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:8px;cursor:default;transition:background .15s}
+.app-side .dev:hover{background:var(--hover)}.app-side .dev.on{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+.app-side .dev svg{width:17px;height:17px;stroke:var(--accent);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app-side .dev span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-side .dev .ej{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;opacity:.6}.app-side .dev .ej:hover{opacity:1;background:var(--hover)}.app-side .dev .ej svg{width:12px;height:12px;stroke:var(--fg)}

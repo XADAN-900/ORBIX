@@ -272,7 +272,7 @@ def set_level(key, value):
     elif key == 'wifi':
         sh(['nmcli', 'radio', 'wifi', 'on' if value else 'off'])
     elif key == 'bt':
-        sh(['rfkill', 'unblock' if value else 'block', 'bluetooth'])
+        bt_power(bool(value))
 
 
 def set_struts(mode):
@@ -315,6 +315,231 @@ def trash(p):
     shutil.move(p, dst)
     open(os.path.join(tdir, 'info', os.path.basename(dst) + '.trashinfo'), 'w').write(
         f'[Trash Info]\nPath={p}\nDeletionDate={time.strftime("%Y-%m-%dT%H:%M:%S")}\n')
+
+
+# ---------------------------------------------------------------- Wi-Fi (NetworkManager)
+def run(cmd, timeout=15):
+    """(dönüş kodu, çıktı) — komut yoksa ya da zaman aşımında (127, '')."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout + ('\n' + r.stderr if r.returncode and r.stderr else '')).strip()
+    except FileNotFoundError:
+        return 127, 'komut yok: ' + cmd[0]
+    except subprocess.TimeoutExpired:
+        return 124, 'zaman aşımı'
+    except Exception as e:
+        return 1, str(e)
+
+
+def nm_split(line):
+    """nmcli -t çıktısını ':' ile böler ('\\:' kaçışını korur)."""
+    parts, cur, esc = [], '', False
+    for ch in line:
+        if esc:
+            cur += ch; esc = False
+        elif ch == '\\':
+            esc = True
+        elif ch == ':':
+            parts.append(cur); cur = ''
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
+def wifi_iface():
+    rc, out = run(['nmcli', '-t', '-f', 'DEVICE,TYPE', 'dev'], 5)
+    for l in out.splitlines():
+        p = nm_split(l)
+        if len(p) >= 2 and p[1] == 'wifi':
+            return p[0]
+    return None
+
+
+def wifi_status():
+    if not shutil.which('nmcli'):
+        return {'available': False, 'enabled': False, 'active': None, 'nets': []}
+    iface = wifi_iface()
+    rc, out = run(['nmcli', 'radio', 'wifi'], 5)
+    active = None
+    rc, ac = run(['nmcli', '-t', '-f', 'NAME,TYPE', 'connection', 'show', '--active'], 5)
+    for l in ac.splitlines():
+        q = nm_split(l)
+        if len(q) >= 2 and q[1] == '802-11-wireless':
+            active = q[0]
+    return {'available': iface is not None, 'enabled': out.strip() == 'enabled', 'iface': iface, 'active': active}
+
+
+def wifi_list():
+    st = wifi_status()
+    st['nets'] = []
+    if not st['available'] or not st['enabled']:
+        return st
+    rc, out = run(['nmcli', '-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list', '--rescan', 'auto'], 20)
+    best = {}
+    for l in out.splitlines():
+        p = nm_split(l)
+        if len(p) < 4 or not p[1]:
+            continue
+        n = {'ssid': p[1], 'signal': int(p[2] or 0), 'security': p[3] if p[3] != '--' else '', 'active': p[0] == '*'}
+        if n['ssid'] not in best or n['active'] or (n['signal'] > best[n['ssid']]['signal'] and not best[n['ssid']]['active']):
+            best[n['ssid']] = n
+    st['nets'] = sorted(best.values(), key=lambda n: (not n['active'], -n['signal']))
+    st['active'] = next((n['ssid'] for n in st['nets'] if n['active']), st.get('active'))
+    return st
+
+
+def wifi_connect(ssid, password):
+    if not ssid:
+        raise ValueError('ağ adı yok')
+    cmd = ['nmcli', '--wait', '30', 'dev', 'wifi', 'connect', ssid]
+    if password:
+        cmd += ['password', password]
+    rc, out = run(cmd, 45)
+    if rc:
+        raise ValueError(out.splitlines()[-1] if out else 'bağlanılamadı')
+    return {'ok': 1}
+
+
+def wifi_disconnect():
+    iface = wifi_iface()
+    if not iface:
+        raise ValueError('Wi-Fi aygıtı yok')
+    rc, out = run(['nmcli', 'dev', 'disconnect', iface], 15)
+    if rc:
+        raise ValueError(out)
+    return {'ok': 1}
+
+
+# ---------------------------------------------------------------- Bluetooth (BlueZ)
+MAC = re.compile(r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+_bt_scan = {'on': False}
+
+
+def bt_status():
+    if not shutil.which('bluetoothctl'):
+        return {'available': False, 'powered': False}
+    rc, out = run(['bluetoothctl', 'show'], 6)
+    if rc or 'Powered' not in out:
+        return {'available': False, 'powered': False}
+    return {'available': True, 'powered': 'Powered: yes' in out, 'scanning': _bt_scan['on']}
+
+
+def bt_devices():
+    rc, out = run(['bluetoothctl', 'devices'], 6)
+    devs = []
+    for l in out.splitlines()[:40]:
+        m = re.match(r'Device\s+(\S+)\s+(.*)', l)
+        if not m or not MAC.match(m.group(1)):
+            continue
+        rc2, info = run(['bluetoothctl', 'info', m.group(1)], 4)
+        devs.append({'mac': m.group(1), 'name': m.group(2).strip(),
+                     'paired': 'Paired: yes' in info, 'connected': 'Connected: yes' in info,
+                     'icon': (re.search(r'Icon:\s*(\S+)', info) or [0, ''])[1]})
+    devs.sort(key=lambda d: (not d['connected'], not d['paired'], d['name'].lower()))
+    return devs
+
+
+def bt_power(on):
+    if on:
+        run(['rfkill', 'unblock', 'bluetooth'], 5)
+    run(['bluetoothctl', 'power', 'on' if on else 'off'], 8)
+
+
+def bt_scan():
+    if _bt_scan['on']:
+        return
+    _bt_scan['on'] = True
+
+    def go():
+        try:
+            run(['bluetoothctl', '--timeout', '8', 'scan', 'on'], 14)
+        finally:
+            _bt_scan['on'] = False
+    threading.Thread(target=go, daemon=True).start()
+
+
+def bt_action(mac, action):
+    if not MAC.match(mac or ''):
+        raise ValueError('geçersiz adres')
+    if action == 'connect':
+        run(['bluetoothctl', 'trust', mac], 6)
+        rc, info = run(['bluetoothctl', 'info', mac], 4)
+        if 'Paired: yes' not in info:
+            rc, out = run(['bluetoothctl', 'pair', mac], 30)
+            if rc and 'AlreadyExists' not in out:
+                raise ValueError('eşleşilemedi: ' + (out.splitlines()[-1] if out else ''))
+        rc, out = run(['bluetoothctl', 'connect', mac], 25)
+        if rc:
+            raise ValueError('bağlanılamadı: ' + (out.splitlines()[-1] if out else ''))
+    elif action in ('disconnect', 'remove'):
+        rc, out = run(['bluetoothctl', action, mac], 12)
+        if rc:
+            raise ValueError(out)
+    else:
+        raise ValueError('bilinmeyen işlem')
+    return {'ok': 1}
+
+
+# ---------------------------------------------------------------- diskler (lsblk + udisks2)
+def disks():
+    rc, out = run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS,RM,HOTPLUG,MODEL,TRAN,PKNAME'], 6)
+    try:
+        tree = json.loads(out)['blockdevices']
+    except Exception:
+        return []
+    res = []
+
+    def walk(d, parent=None):
+        mps = [m for m in (d.get('mountpoints') or []) if m]
+        rem = bool(d.get('rm') in (True, '1', 1) or d.get('hotplug') in (True, '1', 1) or (parent or {}).get('_rem'))
+        d['_rem'] = rem
+        fs = d.get('fstype')
+        kids = d.get('children') or []
+        if d.get('type') in ('part', 'disk', 'crypt') and fs and fs not in ('swap', 'linux_raid_member', 'LVM2_member', 'crypto_LUKS', 'squashfs'):
+            hidden = any(m == '/' or m.startswith('/boot') or m.startswith('/run/live') or m.startswith('/usr') or m.startswith('/var') or m == '[SWAP]' for m in mps)
+            if not hidden:
+                model = (d.get('model') or (parent or {}).get('model') or '').strip()
+                res.append({'path': d['path'], 'name': d.get('label') or model or d['name'], 'size': int(d.get('size') or 0),
+                            'fstype': fs, 'mount': mps[0] if mps else '', 'removable': rem, 'model': model,
+                            'tran': d.get('tran') or (parent or {}).get('tran') or ''})
+        for k in kids:
+            walk(k, d)
+    for d in tree:
+        if d.get('type') in ('loop', 'rom') and not d.get('fstype'):
+            continue
+        walk(d)
+    return res
+
+
+def disk_check(path):
+    if path not in [d['path'] for d in disks()]:
+        raise ValueError('bu aygıt bulunamadı')
+
+
+def disk_mount(path):
+    disk_check(path)
+    rc, out = run(['udisksctl', 'mount', '-b', path, '--no-user-interaction'], 30)
+    m = re.search(r' at (.+?)\.?$', out)
+    if rc and 'AlreadyMounted' not in out:
+        raise ValueError(out.splitlines()[-1] if out else 'bağlanamadı')
+    if m:
+        return {'mount': m.group(1).strip()}
+    cur = next((d['mount'] for d in disks() if d['path'] == path), '')
+    return {'mount': cur}
+
+
+def disk_unmount(path, eject=False):
+    disk_check(path)
+    rc, out = run(['udisksctl', 'unmount', '-b', path, '--no-user-interaction'], 30)
+    if rc and 'NotMounted' not in out:
+        raise ValueError(out.splitlines()[-1] if out else 'ayrılamadı (kullanımda olabilir)')
+    if eject:
+        rc, parent = run(['lsblk', '-no', 'PKNAME', path], 4)
+        parent = parent.strip().splitlines()[0] if parent.strip() else ''
+        if parent:
+            run(['udisksctl', 'power-off', '-b', '/dev/' + parent, '--no-user-interaction'], 15)
+    return {'ok': 1}
 
 
 # ---------------------------------------------------------------- HTTP
@@ -431,12 +656,28 @@ class H(BaseHTTPRequestHandler):
             set_struts(b.get('mode', 'aero'))
             return self._send(200, {'ok': 1})
         if ep == 'wifi':
-            nets, seen = [], set()
-            for l in sh(['nmcli', '-t', '-f', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list'], 8).splitlines():
-                p = l.rsplit(':', 2)
-                if len(p) == 3 and p[0] and p[0] not in seen:
-                    seen.add(p[0]); nets.append({'ssid': p[0].replace('\\:', ':'), 'signal': p[1], 'security': p[2]})
-            return self._send(200, nets)
+            return self._send(200, wifi_list())
+        if ep == 'wifi/status':
+            return self._send(200, wifi_status())
+        if ep == 'wifi/connect':
+            return self._send(200, wifi_connect(b.get('ssid', ''), b.get('password', '')))
+        if ep == 'wifi/disconnect':
+            return self._send(200, wifi_disconnect())
+        if ep == 'bt/status':
+            return self._send(200, bt_status())
+        if ep == 'bt/devices':
+            return self._send(200, bt_devices())
+        if ep == 'bt/scan':
+            bt_scan()
+            return self._send(200, {'ok': 1})
+        if ep == 'bt/action':
+            return self._send(200, bt_action(b.get('mac', ''), b.get('action', '')))
+        if ep == 'disks':
+            return self._send(200, disks())
+        if ep == 'disks/mount':
+            return self._send(200, disk_mount(b.get('path', '')))
+        if ep == 'disks/unmount':
+            return self._send(200, disk_unmount(b.get('path', ''), bool(b.get('eject'))))
         if ep == 'power':
             if b.get('action') in ('shutdown', 'reboot', 'logout'):
                 power(b['action'])

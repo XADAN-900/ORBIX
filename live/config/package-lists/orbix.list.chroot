@@ -24,7 +24,7 @@ firefox-esr
 firefox-esr-l10n-tr
 # --- arka uç
 python3
-# --- ses, ağ, güç, disk
+# --- ses, ağ (Wi-Fi), Bluetooth, güç, disk
 pipewire
 pipewire-pulse
 wireplumber
@@ -32,12 +32,19 @@ pulseaudio-utils
 alsa-utils
 network-manager
 wpasupplicant
+iw
+wireless-regdb
+bluez
+libspa-0.2-bluetooth
 brightnessctl
 rfkill
 polkitd
 pkexec
 sudo
 udisks2
+ntfs-3g
+exfatprogs
+dosfstools
 xdg-utils
 # --- yazı tipleri
 fonts-inter
@@ -54,8 +61,11 @@ firmware-misc-nonfree
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
+firmware-brcm80211
 # --- küçük yardımcılar
 nano
+usbutils
+pciutils
 curl
 htop
 less
