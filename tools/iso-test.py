@@ -39,7 +39,7 @@ def film(s, ad, n, ara):
     yayin(ad, 2000)
 def bios(s):
     time.sleep(8); tus(s, 'down', 'up'); time.sleep(1); kare(s, 'bios-menu'); tus(s, 'ret')
-    film(s, 'bios-acilis-film', 24, 1.5); time.sleep(20); kare(s, 'bios-masaustu')
+    time.sleep(10); film(s, 'bios-acilis-film', 48, .4); time.sleep(20); kare(s, 'bios-masaustu')
     tik(20, 15); time.sleep(1); kare(s, 'bios-uygulama-menusu'); tik(400, 250, False); tus(s, 'esc'); time.sleep(.6)
     for x in range(480, 620, 6): tik(x, 755, False, .01)
     time.sleep(.6); kare(s, 'bios-dock'); tik(620, 755); time.sleep(3); kare(s, 'bios-uygulama')

@@ -237,6 +237,39 @@ class XShape:
         self.x.XSync(self.d, 0)
 
 
+COVER = threading.Event()
+
+
+def cover():
+    """Arayüz ilk karesini çizene kadar ekranı açılış rengiyle örter (tarayıcının boş sayfası görünmesin)."""
+    try:
+        X = ctypes.CDLL('libX11.so.6')
+        X.XOpenDisplay.restype = ctypes.c_void_p
+        d = X.XOpenDisplay(None)
+        if not d:
+            return
+        V, L, I, U = ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_uint
+        X.XDefaultRootWindow.argtypes = [V]; X.XDefaultRootWindow.restype = L
+        X.XCreateSimpleWindow.argtypes = [V, L, I, I, U, U, U, L, L]; X.XCreateSimpleWindow.restype = L
+        X.XStoreName.argtypes = [V, L, ctypes.c_char_p]
+        for f in (X.XMapRaised, X.XRaiseWindow, X.XDestroyWindow): f.argtypes = [V, L]
+        X.XSync.argtypes = [V, I]; X.XCloseDisplay.argtypes = [V]
+
+        class Attr(ctypes.Structure):       # XSetWindowAttributes: yalnız override_redirect kullanılır
+            _fields_ = [('a', L * 4), ('b', I * 4), ('c', L * 2), ('save_under', I), ('ev', ctypes.c_long * 2), ('override', I), ('cmap', L), ('cur', L)]
+        X.XChangeWindowAttributes.argtypes = [V, L, L, V]
+        w = X.XCreateSimpleWindow(d, X.XDefaultRootWindow(d), 0, 1, 16000, 16000, 0, 0, 0x05060a)
+        at = Attr(); at.override = 1
+        X.XChangeWindowAttributes(d, w, 1 << 9, ctypes.byref(at))
+        X.XMapRaised(d, w)      # en üst 1 piksel açık: tümüyle örtülen pencereyi Chromium çizmeyi bırakıyor
+        t = time.time()
+        while not COVER.wait(.04) and time.time() - t < 15:
+            X.XRaiseWindow(d, w); X.XSync(d, 0)
+        X.XDestroyWindow(d, w); X.XSync(d, 0); X.XCloseDisplay(d)
+    except Exception:
+        pass
+
+
 OV = {'lock': threading.Lock(), 'x': None, 'up': False}
 
 
@@ -889,6 +922,9 @@ class H(BaseHTTPRequestHandler):
             r = b.get('rects')
             overlay(r if r is None or r == 'full' or isinstance(r, list) else None)
             return self._send(200, {'ok': 1})
+        if ep == 'painted':
+            COVER.set()
+            return self._send(200, {'ok': 1})
         if ep == 'wallpaper':
             set_wallpaper(base64.b64decode(b.get('png', '')))
             return self._send(200, {'ok': 1})
@@ -1008,6 +1044,7 @@ def main():
     cpu_percent()
     srv = Server(('127.0.0.1', PORT), H)
     if os.environ.get('DISPLAY'):
+        threading.Thread(target=cover, daemon=True).start()
         threading.Thread(target=watch_windows, daemon=True).start()
     threading.Thread(target=watch_disks, daemon=True).start()
     print(f'orbixd {VERSION}: http://127.0.0.1:{PORT}/  (kabuk: {ROOT})', flush=True)

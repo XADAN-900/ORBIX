@@ -357,6 +357,7 @@ const Shell = {
     const t0 = performance.now(); Settings.apply(); $('#lsearch').placeholder = T("Search, launch or calculate");
     WM.layer = $('#windows');
     await API.init();
+    if (API.real) setTimeout(() => API.call('/api/painted', {}).catch(() => {}), 150); // ilk kare çizildi: örtüyü kaldır
     try { this.native = API.real ? (await API.call('/api/apps')).apps : DEMO_NATIVE; } catch (e) { this.native = []; }
     const pins = ['firefox', 'chromium', 'firefox-esr']; this.native.forEach(n => { n.pin = pins.some(p => n.id.toLowerCase().startsWith(p)); });
     if (this.native.filter(n => n.pin).length > 1) { let f = false; this.native.forEach(n => { if (n.pin) { if (f) n.pin = false; f = true; } }); }
