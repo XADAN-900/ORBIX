@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ISO'yu QEMU'da açar, ekran görüntülerini kareler/ içine koyar ve küçük hallerini günlüğe base64 yazar.
 Kullanım: sudo python3 tools/iso-test.py ORBIX-OS-amd64.iso"""
-import base64, os, socket, subprocess, sys, time
+import base64, json, os, socket, subprocess, sys, time
 ISO = sys.argv[1]; os.makedirs('kareler', exist_ok=True)
 def kare(s, ad):
     s.send(b'screendump /tmp/o.ppm\n'); time.sleep(2)
@@ -12,10 +12,10 @@ def kare(s, ad):
 def tus(s, *k):
     for x in k: s.send(f'sendkey {x}\n'.encode()); time.sleep(.12)
 def yaz(s, t):
-    m = {' ': 'spc', '-': 'equal', ';': 'shift-comma', '\n': 'ret', '/': 'shift-7', '.': 'slash', 'i': 'apostrophe'}   # Türkçe Q
+    m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '/': 'shift-7', '>': 'shift-less', '.': 'slash', 'i': 'apostrophe'}   # Türkçe Q
     tus(s, *[m.get(c, c) for c in t])
 def ac(ad, efi, adimlar, ram='2048'):
-    a = ['qemu-system-x86_64', '-m', ram, '-smp', '2', '-cdrom', ISO, '-boot', 'd', '-vga', 'std', '-display', 'none', '-nic', 'user,model=e1000', '-monitor', 'unix:/tmp/mon,server,nowait', '-drive', f'file=/tmp/{ad}.qcow2,if=virtio']
+    a = ['qemu-system-x86_64', '-m', ram, '-smp', '2', '-cdrom', ISO, '-boot', 'd', '-vga', 'std', '-display', 'none', '-nic', 'user,model=e1000', '-monitor', 'unix:/tmp/mon,server,nowait', '-qmp', 'unix:/tmp/qmp,server,nowait', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-drive', f'file=/tmp/{ad}.qcow2,if=virtio']
     subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', f'/tmp/{ad}.qcow2', '30G'])
     a += ['-enable-kvm', '-cpu', 'host'] if os.path.exists('/dev/kvm') else []
     if efi: a += ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd']
@@ -24,9 +24,24 @@ def ac(ad, efi, adimlar, ram='2048'):
 def bios(s):
     time.sleep(8); tus(s, 'down', 'up'); time.sleep(1); kare(s, 'bios-menu'); tus(s, 'ret')
     time.sleep(75); kare(s, 'bios-masaustu'); tus(s, 'ret'); time.sleep(4); kare(s, 'bios-masaustu2')
-    tus(s, 'ctrl-alt-f2'); time.sleep(5); yaz(s, 'free;id;systemctl --failed;ls -l /opt/orbix/debs/efi\n'); time.sleep(4); kare(s, 'bios-konsol')
+    tus(s, 'ctrl-alt-f2'); time.sleep(5); yaz(s, 'free;locale;systemctl --failed;ls /opt/orbix/debs/efi\n'); time.sleep(4); kare(s, 'bios-konsol')
     yaz(s, 'clear;ps -eo rss,comm --sort -rss;cat /home/orbix/.cache/orbix/orbixd.log\n'); time.sleep(2)
-def uefi(s):
-    time.sleep(12); tus(s, 'down'); time.sleep(1); kare(s, 'uefi-menu'); tus(s, 'ret')
-    time.sleep(95); kare(s, 'uefi-kur')
-ac('bios', False, bios); ac('uefi', True, uefi, '3072')
+def tik(x, y):
+    """1280x800 ekranda (x, y) noktasına tıklar"""
+    q = socket.socket(socket.AF_UNIX); q.connect('/tmp/qmp'); q.recv(4096); q.send(b'{"execute":"qmp_capabilities"}\n'); q.recv(4096)
+    def ev(e): q.send((json.dumps({'execute': 'input-send-event', 'arguments': {'events': e}}) + '\n').encode()); q.recv(4096); time.sleep(.15)
+    ev([{'type': 'abs', 'data': {'axis': a, 'value': int(v / m * 32767)}} for a, v, m in (('x', x, 1280), ('y', y, 800))])
+    for d in (True, False): ev([{'type': 'btn', 'data': {'button': 'left', 'down': d}}])
+    q.close(); time.sleep(1)
+ILERI = (1008, 675)   # sihirbazın "Sonraki" düğmesi (1280x800)
+def kur(s, ad):
+    time.sleep(12); tus(s, 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(95); kare(s, ad + '-1')
+    for i in (2, 3, 4): tik(*ILERI); time.sleep(6); kare(s, f'{ad}-{i}')
+    for a in ADIM: 
+        if a[0] == 'tik': tik(a[1], a[2])
+        elif a[0] == 'yaz': yaz(s, a[1])
+        elif a[0] == 'bekle': time.sleep(a[1])
+        elif a[0] == 'kare': kare(s, f'{ad}-{a[1]}')
+ADIM = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else []
+ac('bios', False, bios)
+ac('uefi', True, lambda s: kur(s, 'uefi-kur'), '3072')

@@ -33,6 +33,17 @@ case " $(cat /proc/cmdline) " in *" orbix.hafif "*) Q="?hafif=1";; esac
 case " $(cat /proc/cmdline) " in *" orbix.kur "*) (sleep 9; /usr/local/bin/orbix-kur >"$LOG/kur.log" 2>&1) & ;; esac
 
 BROWSER=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
+# arayüzü her zaman tam ekrana oturt (openbox kenar payı uygular; çözünürlük sonradan değişebilir)
+( while sleep 1; do
+    SZ=$(xrandr 2>/dev/null | awk '/\*/{print $1; exit}'); [ -n "$SZ" ] || continue
+    G=$(wmctrl -lGx 2>/dev/null | awk '$7 ~ /orbix-shell/{print $3","$4","$5"x"$6; exit}')
+    if [ -n "$G" ] && [ "$G" != "0,0,$SZ" ]; then
+      wmctrl -x -r orbix-shell -b remove,maximized_vert,maximized_horz
+      wmctrl -x -r orbix-shell -e "0,0,0,${SZ%x*},${SZ#*x}"
+    fi
+    [ "$G" = "0,0,$SZ" ] && sleep 3
+  done ) &
+
 fails=0
 while [ $fails -lt 4 ]; do
   start=$(date +%s)

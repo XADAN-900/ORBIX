@@ -28,3 +28,13 @@ sed -i -e 's/^\( *productName:\).*/\1 "ORBIX OS"/' -e 's/^\( *shortProductName:\
   -e 's/^\( *versionedName:\).*/\1 "ORBIX OS 1.0"/' -e 's/^\( *shortVersionedName:\).*/\1 "ORBIX 1.0"/' \
   -e 's/^\( *bootloaderEntryName:\).*/\1 "ORBIX"/' -e 's|^\( *version:\).*|\1 "1.0"|' -e 's|^\( *shortVersion:\).*|\1 "1.0"|' \
   $C/branding/debian/branding.desc
+cp /opt/orbix/kurulum/* $C/branding/debian/ && rm -rf /opt/orbix/kurulum
+sed -i -e 's/^\( *SidebarBackground:\).*/\1 "#0b0f20"/' -e 's/^\( *SidebarBackgroundCurrent:\).*/\1 "#2f6bff"/' -e 's/^\( *SidebarText:\).*/\1 "#c3cde6"/' -e 's|^\( *productUrl:\).*|\1 "https://github.com/XADAN-900/ORBIX"|' -e 's|^\( *supportUrl:\).*|\1 "https://github.com/XADAN-900/ORBIX/issues"|' -e '/knownIssuesUrl:/d' -e '/releaseNotesUrl:/d' $C/branding/debian/branding.desc
+
+# --- dil, klavye, saat
+printf 'tr_TR.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n' > /etc/locale.gen && locale-gen
+echo 'LANG=tr_TR.UTF-8' > /etc/default/locale
+[ ! -e /etc/locale.conf ] || [ -L /etc/locale.conf ] || cp /etc/default/locale /etc/locale.conf
+sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
+ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime; echo Europe/Istanbul > /etc/timezone
+printf 'ORBIX OS \\n \\l\n\n' > /etc/issue

@@ -118,3 +118,12 @@ icon('geri', lambda p: (p.line((20, 12), (4, 12)), p.line((10, 6), (4, 12), (10,
 rngs = ['-r', '0x20-0x17F,0x2010-0x2026,0x2190-0x2193']
 for ttf, nm, sz, out in (('Inter-Medium', 'Orbix', 20, 'orbix20'), ('Inter-Regular', 'OrbixK', 14, 'orbix14'), ('/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf', 'OrbixM', 16, 'orbixm')):
     subprocess.run(['grub-mkfont', '-n', nm, '-s', str(sz), *rngs, '-o', f'{T}/{out}.pf2', ttf if ttf[0] == '/' else f'{F}{ttf}.otf'], check=True, stderr=subprocess.DEVNULL)
+
+# --- kurulum sihirbazı görselleri (Calamares)
+K = os.path.join(T, '..', '..', '..', 'system', 'opt', 'orbix', 'kurulum'); os.makedirs(K, exist_ok=True)
+logo = o.crop((28*S, 28*S, N - 28*S, N - 28*S)).resize((256, 256), Image.LANCZOS); logo.save(K + '/debian-logo.png')
+bg = Image.open(T + '/background.png').convert('RGBA')
+for name, sz, crop in (('welcome.png', (457, 300), (48, 0, 1692, 1080)), ('slide1.png', (800, 480), (60, 0, 1860, 1080))):
+    k = bg.crop(crop).resize(sz, Image.LANCZOS); g = o.resize((150, 150), Image.LANCZOS); wm = w.resize((270, 42), Image.LANCZOS)
+    k.alpha_composite(g, ((sz[0] - 150) // 2, sz[1] // 2 - 120)); k.alpha_composite(wm, ((sz[0] - 270) // 2, sz[1] // 2 + 28))
+    m = Image.new('L', (sz[0]*S, sz[1]*S)); ImageDraw.Draw(m).rounded_rectangle([0, 0, sz[0]*S-1, sz[1]*S-1], 14*S, fill=255); k.putalpha(m.resize(sz, Image.LANCZOS)); k.save(f'{K}/{name}')
