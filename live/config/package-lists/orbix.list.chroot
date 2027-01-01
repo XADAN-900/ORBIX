@@ -66,6 +66,7 @@ qt6-translations-l10n
 calamares
 calamares-settings-debian
 grub-common
+ucf
 grub2-common
 grub-pc-bin
 grub-efi-amd64-bin

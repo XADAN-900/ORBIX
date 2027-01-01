@@ -17,7 +17,11 @@ mkdir -p /opt/orbix/debs/efi /opt/orbix/debs/bios
 (cd /opt/orbix/debs/efi && apt-get download grub-efi-amd64)
 (cd /opt/orbix/debs/bios && apt-get download grub-pc)
 ls -l /opt/orbix/debs/*/*.deb
-dpkg-deb -f /opt/orbix/debs/efi/*.deb Depends; dpkg-deb -f /opt/orbix/debs/bios/*.deb Depends
+# internetsiz kurulumda başka paket gerekmemeli: deb'in kendisi dışında kurulacak bir şey varsa derleme dursun
+for d in /opt/orbix/debs/*/*.deb; do
+  k=$(apt-get -s --no-install-recommends install "$d" | grep -c '^Inst' || true)
+  [ "$k" = 1 ] || { echo "E: $d için eksik bağımlılık var"; apt-get -s --no-install-recommends install "$d"; exit 1; }
+done
 # paket sürümüne göre betiğin yeri değişir; hangisi varsa onun yerine bizimki geçer
 n=0; for b in /usr/share/calamares/helpers/calamares-bootloader-config /usr/sbin/bootloader-config; do
   [ -f "$b" ] || continue; echo "--- $b"; cat "$b"; install -m 755 /opt/orbix/bootloader-config "$b"; n=1
