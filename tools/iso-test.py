@@ -36,7 +36,7 @@ def tik(x, y):
     q.close(); time.sleep(1)
 ILERI = (1008, 675)   # sihirbazın "Sonraki" düğmesi (1280x800)
 def kur(s, ad):
-    time.sleep(8); tus(s, 'down', 'up', 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(95); kare(s, ad + '-1')
+    time.sleep(8); tus(s, 'down', 'up', 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(150); kare(s, ad + '-1')
     for i in (2, 3, 4): tik(*ILERI); time.sleep(6); kare(s, f'{ad}-{i}')
     for a in ADIM: 
         if a[0] == 'tik': tik(a[1], a[2])
@@ -48,7 +48,7 @@ ADIM = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else []
 ad0 = ['']
 def diskten(s):   # kurulumdan sonra ISO'suz açılış
     time.sleep(12); kare(s, ad0[0] + '-disk-menu'); time.sleep(70); kare(s, ad0[0] + '-disk-acilis')
-    yaz(s, 'deneme1234\n'); time.sleep(30); kare(s, ad0[0] + '-disk-masaustu')
+    yaz(s, 'deneme1234\n'); time.sleep(45); kare(s, ad0[0] + '-disk-masaustu')
 if not ADIM: ac('bios', False, bios)
 for ad, efi in ((('uefi', True), ('bios', False)) if ADIM and ADIM[0][0] != 'tek' else (('uefi', True),)):
     ad0[0] = ad

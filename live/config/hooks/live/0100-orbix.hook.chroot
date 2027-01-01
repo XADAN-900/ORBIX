@@ -55,3 +55,8 @@ s = re.sub(r'(?m)^(passwordRequirements|hostname|allowWeakPasswords\w*):.*\n(?:[
 s += '\npasswordRequirements:\n    nonempty: true\n    minLength: 4\n    maxLength: -1\nallowWeakPasswords: false\nhostname:\n    location: EtcFile\n    writeHostsFile: true\n    template: "orbix"\n'
 open(p, 'w').write(s); print(s)
 P
+# Debian'ın varsayılanı kullanıcı listesini gizler; giriş ekranında ad hazır gelsin
+sed -i 's/^#\?greeter-hide-users=.*/greeter-hide-users=false/' /etc/lightdm/lightdm.conf
+for f in /usr/share/lightdm/lightdm.conf.d/*.conf; do [ -f "$f" ] && sed -i 's/^greeter-hide-users=true/greeter-hide-users=false/' "$f"; done
+grep -rn "greeter-hide-users" /etc/lightdm /usr/share/lightdm || true
+ls /etc/lightdm /usr/share/lightdm 2>/dev/null || true
