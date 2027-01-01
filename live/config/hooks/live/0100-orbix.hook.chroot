@@ -38,3 +38,11 @@ sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
 ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime; echo Europe/Istanbul > /etc/timezone
 printf 'ORBIX OS \\n \\l\n\n' > /etc/issue
 printf -- '---\nregion: "Europe"\nzone: "Istanbul"\nuseSystemTimezone: true\n' > $C/modules/locale.conf
+# kullanıcı adımı: sözlük denetimi yok, en az 4 karakter yeter; bilgisayar adı "orbix"
+python3 - <<'P'
+import re
+p = '/etc/calamares/modules/users.conf'; s = open(p).read()
+s = re.sub(r'(?m)^(passwordRequirements|hostname|allowWeakPasswords\w*):.*\n(?:[ \t]+.*\n|[ \t]*#.*\n|\n)*', '', s)
+s += '\npasswordRequirements:\n    nonempty: true\n    minLength: 4\n    maxLength: -1\nallowWeakPasswords: false\nhostname:\n    location: EtcFile\n    writeHostsFile: true\n    template: "orbix"\n'
+open(p, 'w').write(s); print(s)
+P

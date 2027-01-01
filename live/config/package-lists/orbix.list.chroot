@@ -54,6 +54,7 @@ fonts-liberation
 fonts-dejavu-core
 # --- canlı kullanıcı (user-setup yoksa 'orbix' kullanıcısı oluşmaz, giriş ekranında kalınır)
 user-setup
+cracklib-runtime
 # --- Türkçe dil ve klavye (bunlar yoksa sistem İngilizce açılır)
 locales
 console-setup

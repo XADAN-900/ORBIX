@@ -36,7 +36,7 @@ def tik(x, y):
     q.close(); time.sleep(1)
 ILERI = (1008, 675)   # sihirbazın "Sonraki" düğmesi (1280x800)
 def kur(s, ad):
-    time.sleep(12); tus(s, 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(95); kare(s, ad + '-1')
+    time.sleep(8); tus(s, 'down', 'up', 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(95); kare(s, ad + '-1')
     for i in (2, 3, 4): tik(*ILERI); time.sleep(6); kare(s, f'{ad}-{i}')
     for a in ADIM: 
         if a[0] == 'tik': tik(a[1], a[2])
