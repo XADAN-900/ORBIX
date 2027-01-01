@@ -9,6 +9,9 @@ on:
       adim:
         description: "Kurulumda yapılacak adımlar (JSON)"
         default: '[]'
+      sec:
+        description: "Yalnız uefi ya da bios (boş: ikisi)"
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -25,7 +28,8 @@ jobs:
           github-token: ${{ github.token }}
       - env:
           ADIM: ${{ inputs.adim }}
+          SEC: ${{ inputs.sec }}
         run: |
           printf '%s' "$ADIM" > /tmp/adim.json
           sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf imagemagick >/dev/null
-          sudo python3 tools/iso-test.py ORBIX-OS-amd64.iso /tmp/adim.json
+          sudo SEC="$SEC" python3 tools/iso-test.py ORBIX-OS-amd64.iso /tmp/adim.json

@@ -61,7 +61,9 @@ def diskten(s):   # kurulumdan sonra ISO'suz açılış
     film(s, ad0[0] + '-disk-film', 30, 1.5); time.sleep(20); kare(s, ad0[0] + '-disk-giris')
     yaz(s, 'deneme1234\n'); time.sleep(40); tik(20, 15); time.sleep(1); kare(s, ad0[0] + '-disk-masaustu')
 if not ADIM: ac('bios', False, bios)
+SEC = os.environ.get('SEC')
 for ad, efi in ((('uefi', True), ('bios', False)) if ADIM and ADIM[0][0] != 'tek' else (('uefi', True),)):
+    if SEC and ad != SEC: continue
     ad0[0] = ad
     ac(ad, efi, lambda s: kur(s, ad + '-kur'), '3072')
     if ADIM and ADIM[0][0] != 'tek': ac(ad, efi, lambda s: diskten(s), '2048', iso=False)
