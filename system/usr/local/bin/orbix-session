@@ -27,12 +27,17 @@ done
 # ekran boyutu
 SZ=$(xrandr 2>/dev/null | awk '/\*/{print $1; exit}'); W=${SZ%x*}; H=${SZ#*x}; : "${W:=1280}" "${H:=720}"
 
+# açılış menüsünden gelen seçenekler
+Q=""
+case " $(cat /proc/cmdline) " in *" orbix.hafif "*) Q="?hafif=1";; esac
+case " $(cat /proc/cmdline) " in *" orbix.kur "*) (sleep 9; /usr/local/bin/orbix-kur >"$LOG/kur.log" 2>&1) & ;; esac
+
 BROWSER=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
 fails=0
 while [ $fails -lt 4 ]; do
   start=$(date +%s)
   "$BROWSER" --class=orbix-shell --user-data-dir="$HOME/.cache/orbix-shell" \
-    --app="http://127.0.0.1:$ORBIX_PORT/" --window-position=0,0 --window-size="$W,$H" \
+    --app="http://127.0.0.1:$ORBIX_PORT/$Q" --window-position=0,0 --window-size="$W,$H" \
     --no-first-run --no-default-browser-check --password-store=basic --ozone-platform=x11 \
     --disable-features=Translate,MediaRouter --disable-infobars --noerrdialogs \
     --disable-session-crashed-bubble --overscroll-history-navigation=0 --disable-pinch \

@@ -52,9 +52,26 @@ fonts-jetbrains-mono
 fonts-noto-core
 fonts-liberation
 fonts-dejavu-core
+# --- canlı kullanıcı (user-setup yoksa 'orbix' kullanıcısı oluşmaz, giriş ekranında kalınır)
+user-setup
 # --- kurulum
 calamares
 calamares-settings-debian
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+efibootmgr
+os-prober
+cryptsetup-initramfs
+keyutils
+squashfs-tools
+rsync
+parted
+gdisk
+e2fsprogs
+btrfs-progs
+xfsprogs
 # --- donanım desteği (Wi-Fi vb.)
 firmware-linux-free
 firmware-misc-nonfree

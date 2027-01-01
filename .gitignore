@@ -11,3 +11,5 @@ live/config/common
 live/config/source
 *.iso
 __pycache__/
+live/config/includes.binary/
+kareler/

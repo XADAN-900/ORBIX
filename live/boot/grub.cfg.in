@@ -1,0 +1,89 @@
+# ORBIX OS açılış menüsü (BIOS ve UEFI ortak).  @KERNEL@ / @INITRD@ / @APPEND@ derlemede doldurulur.
+set default=0
+set timeout=12
+insmod part_gpt
+insmod part_msdos
+insmod fat
+insmod iso9660
+insmod all_video
+insmod gfxterm
+insmod gfxmenu
+insmod png
+set gfxmode=1920x1080,1600x900,1440x900,1366x768,1280x800,1280x720,1024x768,auto
+set gfxpayload=keep
+set tema=/boot/grub/themes/orbix
+if loadfont $tema/orbix20.pf2 ; then
+  loadfont $tema/orbix14.pf2
+  loadfont $tema/orbixm.pf2
+  terminal_output gfxterm
+  set theme=$tema/theme.txt
+  export theme
+fi
+set C="@APPEND@"
+export C
+
+menuentry "ORBIX'i Başlat" --class baslat --hotkey=b {
+  echo "ORBIX başlatılıyor..."
+  linux @KERNEL@ $C quiet splash
+  initrd @INITRD@
+}
+menuentry "ORBIX'i Diske Kur" --class kur --hotkey=k {
+  echo "Kurulum hazırlanıyor..."
+  linux @KERNEL@ $C orbix.kur quiet splash
+  initrd @INITRD@
+}
+menuentry "Hafif Mod  (eski ve zayıf bilgisayarlar)" --class hafif --hotkey=h {
+  linux @KERNEL@ $C orbix.hafif quiet splash
+  initrd @INITRD@
+}
+menuentry "RAM'den Çalıştır  (USB'yi çıkarabilirsin)" --class ram --hotkey=r {
+  echo "Sistem belleğe kopyalanıyor, biraz sürer..."
+  linux @KERNEL@ $C toram
+  initrd @INITRD@
+}
+submenu "Gelişmiş Seçenekler" --class ayar --hotkey=g {
+  menuentry "Güvenli Grafik  (ekran siyah kalırsa)" --class ekran {
+    linux @KERNEL@ $C nomodeset
+    initrd @INITRD@
+  }
+  menuentry "Güvenli Mod  (açılmazsa bunu dene)" --class kalkan {
+    linux @KERNEL@ $C orbix.hafif nomodeset noapic noapm nodma nomce nosmp nosplash
+    initrd @INITRD@
+  }
+  menuentry "Komut Satırı  (masaüstü olmadan)" --class konsol {
+    linux @KERNEL@ $C systemd.unit=multi-user.target
+    initrd @INITRD@
+  }
+  menuentry "Kalıcı USB  (dosyaların USB'de kalır)" --class usb {
+    linux @KERNEL@ $C persistence quiet splash
+    initrd @INITRD@
+  }
+  menuentry "Diskteki Sistemi Aç" --class disk {
+    if [ "$grub_platform" = "efi" ]; then
+      for f in /EFI/Microsoft/Boot/bootmgfw.efi /EFI/orbix/grubx64.efi /EFI/debian/grubx64.efi /EFI/ubuntu/grubx64.efi; do
+        if search --no-floppy --file --set=root $f ; then chainloader $f ; boot ; fi
+      done
+      exit
+    else
+      insmod chain
+      insmod regexp
+      regexp --set=1:aygit '^(hd[0-9]+)' "$root"
+      if [ "$aygit" = "hd0" ]; then set root=(hd1) ; else set root=(hd0) ; fi
+      chainloader +1
+    fi
+  }
+  if [ "$grub_platform" = "efi" ]; then
+    if [ -e /boot/memtest/memtest.efi ]; then
+      menuentry "Bellek Testi  (Memtest86+)" --class ram { linux /boot/memtest/memtest.efi }
+    fi
+    menuentry "UEFI / BIOS Ayarları" --class cip { fwsetup }
+  else
+    if [ -e /boot/memtest/memtest.bin ]; then
+      menuentry "Bellek Testi  (Memtest86+)" --class ram { linux /boot/memtest/memtest.bin }
+    fi
+  fi
+}
+submenu "Kapat / Yeniden Başlat" --class guc --hotkey=p {
+  menuentry "Bilgisayarı Kapat" --class guc { halt }
+  menuentry "Yeniden Başlat" --class yenile { reboot }
+}

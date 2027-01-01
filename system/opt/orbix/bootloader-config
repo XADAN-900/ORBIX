@@ -1,0 +1,13 @@
+#!/bin/sh
+# Calamares adımı: kurulan sisteme GRUB paketini internetsiz kurar (debler imajın içinde gelir)
+CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+[ -n "$CHROOT" ] || { echo "kurulum hedefi bulunamadı"; exit 1; }
+if mount | grep "$CHROOT " | grep -q '^/dev/mapper/luks'; then
+  echo "UMASK=0077" > "$CHROOT/etc/initramfs-tools/conf.d/initramfs-permissions"
+fi
+if [ -d /sys/firmware/efi/efivars ]; then P=efi; else P=bios; fi
+DEBIAN_FRONTEND=noninteractive chroot "$CHROOT" sh -c "dpkg -i /opt/orbix/debs/$P/*.deb" || exit 1
+sed -i "s/#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/" "$CHROOT/etc/default/grub"
+# kurulan sistemde gerekmeyenler
+rm -rf "$CHROOT/opt/orbix/debs" "$CHROOT/usr/share/applications/orbix-install.desktop" "$CHROOT/usr/local/bin/orbix-kur"
+chroot "$CHROOT" /usr/sbin/update-grub

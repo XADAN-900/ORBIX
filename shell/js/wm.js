@@ -10,7 +10,7 @@ const Settings = {
   apply() {
     const b = document.body, d = this.d;
     b.dataset.ui = d.ui; b.dataset.theme = d.theme; b.dataset.wp = d.wp;
-    b.classList.toggle('perf', d.perf === 'on' || (d.perf === 'auto' && this.lowEnd()));
+    b.classList.toggle('perf', d.perf === 'on' || (d.perf === 'auto' && (this.lowEnd() || new URLSearchParams(location.search).has('hafif'))));
     document.documentElement.style.setProperty('--accent', d.accent);
     const top = getComputedStyle(b).getPropertyValue('--top'); // modlara göre css değişkeni
   }

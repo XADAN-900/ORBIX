@@ -3,6 +3,6 @@ Type=Application
 Name=ORBIX'i Kur
 Name[tr]=ORBIX'i Kur
 Comment=ORBIX OS'i bu bilgisayara kalıcı olarak kur
-Exec=sudo calamares
+Exec=/usr/local/bin/orbix-kur
 Icon=system-software-install
 Categories=System;

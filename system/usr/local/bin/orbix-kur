@@ -1,0 +1,11 @@
+#!/bin/sh
+# ORBIX kurulum sihirbazı (yalnız canlı sistemde)
+[ -d /run/live/medium ] || { echo "Kurulum yalnız canlı sistemde (ISO/USB) çalışır."; exit 1; }
+pgrep -x calamares >/dev/null && { wmctrl -xa calamares 2>/dev/null; exit 0; }
+export QT_AUTO_SCREEN_SCALE_FACTOR=1
+# canlı sistemin fstab'ı kurulan diske karışmasın
+[ -f /etc/fstab ] && sudo mv /etc/fstab /etc/fstab.canli
+xhost +si:localuser:root >/dev/null 2>&1
+sudo -E calamares
+xhost -si:localuser:root >/dev/null 2>&1
+[ -f /etc/fstab.canli ] && sudo mv /etc/fstab.canli /etc/fstab

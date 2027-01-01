@@ -7,3 +7,24 @@ systemctl enable lightdm.service NetworkManager.service bluetooth.service || tru
 update-alternatives --set x-session-manager /usr/bin/openbox-session 2>/dev/null || true
 echo "ORBIX OS" > /etc/orbix-release
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ORBIX OS (Debian 13 tabanlı)"/' /etc/os-release || true
+
+# giriş: bu paket yoksa canlı kullanıcı oluşmaz ve otomatik giriş çalışmaz
+dpkg -s user-setup >/dev/null
+
+# --- kurulum: GRUB paketleri imaja konur (internetsiz kurulum), Calamares ayarları
+apt-get update -qq
+mkdir -p /opt/orbix/debs/efi /opt/orbix/debs/bios
+(cd /opt/orbix/debs/efi && apt-get download grub-efi-amd64)
+(cd /opt/orbix/debs/bios && apt-get download grub-pc)
+ls -l /opt/orbix/debs/*/*.deb
+dpkg-deb -f /opt/orbix/debs/efi/*.deb Depends; dpkg-deb -f /opt/orbix/debs/bios/*.deb Depends
+install -m 755 /opt/orbix/bootloader-config /usr/sbin/bootloader-config
+rm -f /opt/orbix/bootloader-config /usr/share/applications/calamares-install-debian.desktop /usr/share/applications/calamares.desktop /etc/xdg/autostart/calamares-desktop-icon.desktop
+C=/etc/calamares
+sed -i '/^ *- sources-media/d' $C/settings.conf          # ISO içinde paket deposu yok
+printf -- '---\nbackend: apt\nskip_if_no_internet: false\nupdate_db: false\noperations:\n  - try_remove:\n      - live-boot\n      - live-boot-initramfs-tools\n      - live-config\n      - live-config-systemd\n      - calamares-settings-debian\n      - calamares\n' > $C/modules/packages.conf
+printf '\ndefaultDesktopEnvironment:\n    executable: "/usr/local/bin/orbix-session"\n    desktopFile: "orbix"\n' >> $C/modules/displaymanager.conf
+sed -i -e 's/^\( *productName:\).*/\1 "ORBIX OS"/' -e 's/^\( *shortProductName:\).*/\1 "ORBIX"/' \
+  -e 's/^\( *versionedName:\).*/\1 "ORBIX OS 1.0"/' -e 's/^\( *shortVersionedName:\).*/\1 "ORBIX 1.0"/' \
+  -e 's/^\( *bootloaderEntryName:\).*/\1 "ORBIX"/' -e 's|^\( *version:\).*|\1 "1.0"|' -e 's|^\( *shortVersion:\).*|\1 "1.0"|' \
+  $C/branding/debian/branding.desc
