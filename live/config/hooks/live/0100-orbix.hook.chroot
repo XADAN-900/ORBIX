@@ -37,3 +37,4 @@ echo 'LANG=tr_TR.UTF-8' > /etc/default/locale
 sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
 ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime; echo Europe/Istanbul > /etc/timezone
 printf 'ORBIX OS \\n \\l\n\n' > /etc/issue
+printf -- '---\nregion: "Europe"\nzone: "Istanbul"\nuseSystemTimezone: true\n' > $C/modules/locale.conf

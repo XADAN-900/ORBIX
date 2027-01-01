@@ -12,7 +12,7 @@ def kare(s, ad):
 def tus(s, *k):
     for x in k: s.send(f'sendkey {x}\n'.encode()); time.sleep(.12)
 def yaz(s, t):
-    m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '/': 'shift-7', '>': 'shift-less', '.': 'slash', 'i': 'apostrophe'}   # Türkçe Q
+    m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '\t': 'tab', '/': 'shift-7', '>': 'shift-less', '.': 'slash', 'i': 'apostrophe'}   # Türkçe Q
     tus(s, *[m.get(c, c) for c in t])
 def ac(ad, efi, adimlar, ram='2048', iso=True):
     a = ['qemu-system-x86_64', '-m', ram, '-smp', '2', '-vga', 'std', '-display', 'none', '-nic', 'user,model=e1000', '-monitor', 'unix:/tmp/mon,server,nowait', '-qmp', 'unix:/tmp/qmp,server,nowait', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-drive', f'file=/tmp/{ad}.qcow2,if=virtio']
