@@ -71,6 +71,6 @@ printf -- '---\nplymouth_theme: orbix\n' > $C/modules/plymouthcfg.conf
 printf 'FRAMEBUFFER=y\n' > /etc/initramfs-tools/conf.d/splash
 # --- az kaynak: arka planda gereksiz çalışanlar kapalı
 for u in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service dpkg-db-backup.timer; do systemctl mask "$u" 2>/dev/null || true; done
-[ -x /usr/local/lib/orbix/orbix-pkg ] && [ -s /usr/share/orbix/store/katalog.en.json ]
+[ -x /usr/local/lib/orbix/orbix-pkg ] && [ -s /usr/share/orbix/store/katalog.en.json ] && [ -s /usr/share/orbix/store/paket.db ]
 cat /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
 update-initramfs -u

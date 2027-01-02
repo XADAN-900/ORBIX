@@ -51,7 +51,11 @@ def bios(s):
     # terminalden ilk kurulum: paket listesi kendiliğinden inmeli
     tus(s, 'ctrl-alt-t'); time.sleep(4); yaz(s, 'sudo apt install btop\n'); time.sleep(60); kare(s, 'apt-btop'); yaz(s, 'btop\n'); time.sleep(5); kare(s, 'btop'); tus(s, 'q'); time.sleep(1); tus(s, 'alt-f4'); time.sleep(3); kare(s, 'alt-f4')
     # mağaza: ara, kur, aç
-    tik(455, 755); time.sleep(5); kare(s, 'magaza'); yaz(s, 'cmatrix'); time.sleep(5); kare(s, 'magaza-ara'); tik(724, 205); time.sleep(2); kare(s, 'magaza-kuruyor'); time.sleep(30); kare(s, 'magaza-kuruldu'); tik(724, 205); time.sleep(5); kare(s, 'magaza-acildi'); tus(s, 'ctrl-c'); time.sleep(1); kare(s, 'magaza-ctrlc')
+    tik(455, 755); time.sleep(5); kare(s, 'magaza'); yaz(s, 'cmatrix'); time.sleep(5); kare(s, 'magaza-ara'); tik(724, 205); time.sleep(2); kare(s, 'magaza-kuruyor'); time.sleep(30); kare(s, 'magaza-kuruldu'); tik(724, 205); time.sleep(5); kare(s, 'magaza-acildi'); tus(s, 'ctrl-c'); time.sleep(1); kare(s, 'magaza-ctrlc'); tus(s, 'alt-f4'); time.sleep(2)
+    # bütün paketler uygulama olarak: kategori, yan paketi arama, yan paketleriyle kurulum
+    tik(250, 405); time.sleep(4); kare(s, 'paket-oyun'); tik(272, 121); tus(s, 'ctrl-a'); yaz(s, 'avcodec'); time.sleep(4); kare(s, 'paket-ara')
+    tik(272, 121); tus(s, 'ctrl-a'); yaz(s, 'vlc'); time.sleep(4); kare(s, 'paket-vlc'); tik(500, 205); time.sleep(6); kare(s, 'paket-detay'); tik(272, 121); tus(s, 'ctrl-a'); yaz(s, 'vlc '); time.sleep(4); tik(724, 205); time.sleep(8); kare(s, 'paket-iniyor'); time.sleep(75); kare(s, 'paket-kuruldu'); tik(500, 205); time.sleep(6); kare(s, 'paket-detay2')
+    tus(s, 'ctrl-alt-f2'); time.sleep(3); yaz(s, 'clear;dpkg -l;clear;free -m;df -h;ls -la .cache/orbix\n'); time.sleep(3); kare(s, 'paket-ram'); tus(s, 'ctrl-alt-f7'); time.sleep(2)
 ILERI = (1008, 675)   # sihirbazın "Sonraki" düğmesi (1280x800)
 def kur(s, ad):
     time.sleep(8); tus(s, 'down', 'up', 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(150); kare(s, ad + '-1')

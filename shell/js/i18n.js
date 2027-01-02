@@ -261,7 +261,16 @@ const I18N = {
 "Something went wrong. The operation did not finish.": "Bir şeyler ters gitti. İşlem tamamlanamadı.",
 "Cut": "Kes",
 "Copy": "Kopyala",
-"Paste": "Yapıştır"
+"Paste": "Yapıştır",
+"Libraries": "Kütüphaneler",
+"Fonts": "Yazı tipleri",
+"Contains": "İçinde",
+"Included": "Birlikte kurulur",
+"Other programs": "Diğer programlar",
+"Side packages": "Yan paketler",
+"side packages are installed with it": "yan paket birlikte kurulur",
+"Building blocks for other apps. They are installed by themselves when an app needs them.": "Uygulamaların kullandığı yapı taşları. Bir uygulama gerek duyunca kendiliğinden kurulurlar.",
+"Everything the app needs is installed together with it. Developer files and documentation are here if you want them.": "Uygulamaya gereken her şey onunla birlikte kurulur. Geliştirici dosyaları ve belgeler isteyenler için burada."
 },
 "de": {
 "Files": "Dateien",
@@ -522,7 +531,16 @@ const I18N = {
 "Something went wrong. The operation did not finish.": "Etwas ist schiefgelaufen. Der Vorgang wurde nicht abgeschlossen.",
 "Cut": "Ausschneiden",
 "Copy": "Kopieren",
-"Paste": "Einfügen"
+"Paste": "Einfügen",
+"Libraries": "Bibliotheken",
+"Fonts": "Schriften",
+"Contains": "Enthält",
+"Included": "Inklusive",
+"Other programs": "Andere Programme",
+"Side packages": "Zusatzpakete",
+"side packages are installed with it": "Zusatzpakete werden mitinstalliert",
+"Building blocks for other apps. They are installed by themselves when an app needs them.": "Bausteine für andere Apps. Sie werden bei Bedarf automatisch installiert.",
+"Everything the app needs is installed together with it. Developer files and documentation are here if you want them.": "Alles Nötige wird mitinstalliert. Entwicklerdateien und Dokumentation gibt es hier bei Bedarf."
 },
 "fr": {
 "Files": "Fichiers",
@@ -783,7 +801,16 @@ const I18N = {
 "Something went wrong. The operation did not finish.": "Un problème est survenu. L’opération n’a pas abouti.",
 "Cut": "Couper",
 "Copy": "Copier",
-"Paste": "Coller"
+"Paste": "Coller",
+"Libraries": "Bibliothèques",
+"Fonts": "Polices",
+"Contains": "Contient",
+"Included": "Inclus",
+"Other programs": "Autres programmes",
+"Side packages": "Paquets associés",
+"side packages are installed with it": "paquets associés installés avec",
+"Building blocks for other apps. They are installed by themselves when an app needs them.": "Briques utilisées par les applications. Elles s’installent seules quand il le faut.",
+"Everything the app needs is installed together with it. Developer files and documentation are here if you want them.": "Tout le nécessaire s’installe avec l’application. Les fichiers de développement et la documentation sont ici si besoin."
 },
 "es": {
 "Files": "Archivos",
@@ -1044,7 +1071,16 @@ const I18N = {
 "Something went wrong. The operation did not finish.": "Algo ha salido mal. La operación no se completó.",
 "Cut": "Cortar",
 "Copy": "Copiar",
-"Paste": "Pegar"
+"Paste": "Pegar",
+"Libraries": "Bibliotecas",
+"Fonts": "Fuentes",
+"Contains": "Contiene",
+"Included": "Incluido",
+"Other programs": "Otros programas",
+"Side packages": "Paquetes asociados",
+"side packages are installed with it": "paquetes asociados se instalan con ella",
+"Building blocks for other apps. They are installed by themselves when an app needs them.": "Piezas que usan otras aplicaciones. Se instalan solas cuando hacen falta.",
+"Everything the app needs is installed together with it. Developer files and documentation are here if you want them.": "Todo lo necesario se instala con la aplicación. Los archivos de desarrollo y la documentación están aquí si los quieres."
 }
 };
 const LOCALE = (() => { const l = window.ORBIX_LANG || ''; return /^[a-z]{2}/.test(l) ? l.split('.')[0].replace('_', '-') : (navigator.language || 'en-US'); })();

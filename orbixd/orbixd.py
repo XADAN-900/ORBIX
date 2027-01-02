@@ -153,8 +153,9 @@ def app_args(aid):
     e = load_apps()['by'].get(aid)
     if e:
         return shlex.split(re.sub(r'%[fFuUdDnNickvm]', '', e['exec']).replace('%%', '%'))
-    if re.fullmatch(r'[a-z0-9][a-z0-9+.-]+', aid) and os.path.exists('/usr/bin/' + aid):   # .desktop dosyası olmayan terminal aracı
-        return ['/usr/bin/' + aid]
+    for d in ('/usr/bin/', '/usr/games/'):          # .desktop dosyası olmayan terminal aracı
+        if re.fullmatch(r'[A-Za-z0-9][\w+.-]+', aid) and os.path.exists(d + aid):
+            return [d + aid]
     raise ValueError('app not found')
 
 
@@ -451,7 +452,7 @@ def store_worker():
         j.update(pct=0, stage='wait'); store_emit()
         err = 'failed'
         try:
-            p = subprocess.Popen(PKG_HELPER + [j['action']] + ([j['pkg']] if j['pkg'] else []), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
+            p = subprocess.Popen(PKG_HELPER + [j['action']] + ([j['pkg']] + store_sides(j['pkg'], j['action']) if j['pkg'] else []), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
             last = 0
             for l in p.stdout:
                 f = l.split(None, 2)
@@ -487,20 +488,100 @@ def have_lists():
     return bool(glob.glob('/var/lib/apt/lists/*_Packages*'))
 
 
+def sdb(q, a=()):
+    """paket veritabanı diskten okunur, bellekte tutulmaz"""
+    import sqlite3
+    try:
+        db = sqlite3.connect('file:%s/paket.db?mode=ro&immutable=1' % STORE_DIR, uri=True)
+    except sqlite3.Error:
+        return []
+    try:
+        return db.execute(q, a).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+
+
+def store_lang():
+    l = LL[:2]
+    return l if l in ('tr', 'de', 'fr', 'es') else ''
+
+
+CARD = "SELECT k.id, k.cur, k.pkg, k.name, coalesce(c.sum, k.sum), k.cat, k.size, k.n FROM kart k LEFT JOIN cev c ON c.id = k.id AND c.lang = ? "
+
+
+def cards(rows, hit=None):
+    return [dict(zip(('cur', 'pkg', 'name', 'sum', 'cat', 'size', 'n'), r[1:]), hit=(hit or {}).get(r[0], '')) for r in rows]
+
+
+def store_sides(pkg, action='install'):
+    """Yükle'ye basınca uygulamayla birlikte gidecek yan paketler: veri, eklenti, tema ve sistem dilindeki dil paketi"""
+    r = sdb('SELECT id, src FROM kart WHERE pkg = ?', (pkg,))
+    if not r:
+        return []
+    inst, l = installed(), store_lang()
+    own = [p for p, in sdb("SELECT pkg FROM pk WHERE card = ? AND ek = '1'", (r[0][0],))]
+    dil = [p for p, e in sdb("SELECT pkg, ek FROM pk WHERE src = ? AND length(ek) = 2", (r[0][1],)) if e == l or action == 'remove']
+    if action == 'remove':      # dil paketi aynı kaynaktan başka uygulama (ör. LibreOffice Calc) kuruluysa kalır
+        if any(p in inst for p, in sdb('SELECT pkg FROM kart WHERE src = ? AND pkg != ?', (r[0][1], pkg))):
+            dil = []
+        return [p for p in own + dil if p in inst][:50]
+    return [p for p in own + dil if p not in inst][:50]
+
+
+def store_list(cat, off):
+    n = sdb('SELECT count(*) FROM kart WHERE cat = ?', (cat,))
+    return {'n': n[0][0] if n else 0, 'r': cards(sdb(CARD + 'WHERE k.cat = ? ORDER BY k.id LIMIT 60 OFFSET ?', (store_lang(), cat, max(0, off))))}
+
+
+def store_mine():
+    """kullanıcının kurduğu (bağımlılık olarak gelmemiş) programlar"""
+    inst = installed()
+    try:
+        with open('/var/lib/apt/extended_states', encoding='utf-8') as f:
+            auto = set(re.findall(r'^Package: (\S+)\n(?:Architecture: \S+\n)?Auto-Installed: 1', f.read(), re.M))
+    except OSError:
+        auto = set()
+    return {'r': cards([r for r in sdb(CARD + "WHERE k.cur = '' AND k.cat NOT IN ('Libraries', 'System') ORDER BY k.name COLLATE NOCASE", (store_lang(),)) if r[2] in inst and r[2] not in auto])}
+
+
 def store_search(q):
-    """Katalogda (logolu uygulamalar) olmayan bütün Debian paketlerinde arama"""
+    """Bütün Debian paketlerinde arama; yan paket aranırsa ait olduğu uygulama bulunur. İnternet gerekmez."""
     words = re.findall(r'[\w+.-]+', q.lower())[:4]
-    if not words or not have_lists():
-        return {'lists': have_lists(), 'r': []}
-    out = subprocess.run(['/usr/bin/apt-cache', 'search', '--'] + [re.escape(w) for w in words], capture_output=True, text=True, timeout=20, env=AENV).stdout
-    inst, r = installed(), []
-    for l in out.splitlines():
-        n, _, d = l.partition(' - ')
-        rank = 0 if n == words[0] else 1 if n.startswith(words[0]) else 2 if words[0] in n else 3
-        if re.search(r'-(dbgsym|dbg|dev|doc|data|common|l10n-.*|locale-.*)$', n) and rank: rank += 3
-        r.append((rank, len(n), n, d))
-    r.sort()
-    return {'lists': True, 'r': [{'pkg': n, 'sum': d, 'inst': n in inst} for _, _, n, d in r[:60]]}
+    if not words:
+        return {'r': []}
+    w0, best, l = '-'.join(words), {}, store_lang()
+    esc_ = lambda w: '%' + re.sub(r'([%_\\])', r'\\\1', w) + '%'
+    cond = ' AND '.join(["(pkg LIKE ? ESCAPE '\\' OR sum LIKE ? ESCAPE '\\')"] * len(words)); arg = [esc_(w) for w in words for _ in (0, 1)]
+    rows = [(c, p, 1) for c, p in sdb('SELECT card, pkg FROM pk WHERE ' + cond, arg)]
+    if l:
+        rows += [(c, '', 0) for c, in sdb('SELECT id FROM cev WHERE lang = ? AND ' + ' AND '.join(["sum LIKE ? ESCAPE '\\'"] * len(words)), [l] + [esc_(w) for w in words])]
+    for c, p, _ in rows:
+        k = (0 if p == w0 or p == words[0] else 1 if p.startswith(w0) else 2 if w0 in p else 3, len(p))
+        if c not in best or k < best[c][0]:
+            best[c] = (k, p)
+    ids = sorted(best, key=lambda c: (best[c][0][0], c))[:90]
+    if not ids:
+        return {'r': []}
+    R = {r[0]: r for r in sdb(CARD + 'WHERE k.id IN (%s)' % ','.join('?' * len(ids)), [l] + ids)}
+    return {'n': len(best), 'r': cards([R[c] for c in ids if c in R], {c: best[c][1] for c in ids if best[c][0][0] < 3 and c in R and best[c][1] != R[c][2] and not R[c][2].startswith(words[0])})}
+
+
+def store_card(pkg):
+    """uygulama sayfası: açıklama + içindeki yan paketler"""
+    import zlib
+    l = store_lang()
+    k = sdb(CARD + 'JOIN pk p ON p.card = k.id WHERE p.pkg = ?', (l, pkg))
+    if not k:
+        return None
+    i, r, inst = k[0][0], cards(k)[0], installed()
+    d = (sdb('SELECT d FROM cev WHERE id = ? AND lang = ? AND length(d) > 20', (i, l)) if l else []) or sdb('SELECT d FROM metin WHERE id = ?', (i,))
+    x = sdb('SELECT isize, ver, url FROM kart WHERE id = ?', (i,))[0]
+    with_ = set(store_sides(r['pkg']))
+    r.update(desc=zlib.decompress(d[0][0]).decode('utf-8', 'replace') if d else '', isize=x[0], ver=x[1], url=x[2],
+             sides=[{'pkg': p, 'sum': s, 'size': z, 'inst': p in inst, 'ek': p in with_ or e == 'd'} for p, s, z, e in sdb('SELECT pkg, sum, size, ek FROM pk WHERE card = ? AND pkg != ?', (i, r['pkg']))])
+    return r
 
 
 def store_info(pkg):
@@ -512,15 +593,19 @@ def store_info(pkg):
         g = lambda k: (re.search(r'^%s: (.*)$' % k, t, re.M) or [0, ''])[1]
         r.update(ver=g('Version'), url=g('Homepage'), section=g('Section'), isize=int(g('Installed-Size') or 0) * 1024, sum=g('Description(?:-en)?'))
         if not r['inst']:     # bağımlılıklarla birlikte gerçek indirme boyutu
-            u = subprocess.run(['/usr/bin/apt-get', '-qq', '-y', '--print-uris', 'install', pkg], capture_output=True, text=True, timeout=30, env=AENV).stdout
+            u = subprocess.run(['/usr/bin/apt-get', '-qq', '-y', '--print-uris', 'install', pkg] + store_sides(pkg), capture_output=True, text=True, timeout=30, env=AENV).stdout
             z = re.findall(r"^'[^']+' \S+ (\d+)", u, re.M)
+            if not z:
+                u = subprocess.run(['/usr/bin/apt-get', '-qq', '-y', '--print-uris', 'install', pkg], capture_output=True, text=True, timeout=30, env=AENV).stdout
+                z = re.findall(r"^'[^']+' \S+ (\d+)", u, re.M)
             r.update(size=sum(map(int, z)), n=len(z))
     # açılabilir mi: paketin .desktop dosyası ya da aynı adlı komutu
     if r['inst']:
         fl = subprocess.run(['dpkg', '-L', pkg], capture_output=True, text=True, env=AENV).stdout
         ids = [x for x in re.findall(r'/usr/share/applications/(\S+)\.desktop', fl) if x in load_apps()['by']]
         r['open'] = (pkg if pkg in ids else ids[0]) if ids else ''
-        r['cli'] = pkg if not ids and f'/usr/bin/{pkg}\n' in fl else ''
+        b = re.findall(r'^/usr/(?:bin|games)/(\S+)$', fl, re.M)      # adı farklı olan komutlar da açılabilsin
+        r['cli'] = '' if ids or not b else pkg if pkg in b else min(b, key=lambda x: (x[:3] != pkg[:3], len(x)))
     return r
 
 
@@ -1168,6 +1253,12 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {'inst': sorted(installed()), 'live': is_live(), 'lists': have_lists(), 'job': c if c and not c.get('done') else None, 'queue': SJ['q']})
         if ep == 'store/search':
             return self._send(200, store_search(g('q')))
+        if ep == 'store/list':
+            return self._send(200, store_list(g('cat'), int(g('off') or 0)))
+        if ep == 'store/mine':
+            return self._send(200, store_mine())
+        if ep == 'store/card':
+            return self._send(200, store_card(g('pkg')) or {})
         if ep == 'store/info':
             return self._send(200, store_info(g('pkg')))
         if ep == 'store/updates':

@@ -2,8 +2,10 @@
 """ORBIX Mağaza kataloğu: Debian'ın resmi AppStream (DEP-11) verisinden ad, açıklama, logo, ekran görüntüsü ve boyutları çıkarır.
 Derlemede bir kez çalışır; sistemde katalog hazır durur (ilk açılış anında, internetsiz gezilebilir, RAM harcamaz).
 Kullanım: python3 tools/magaza-katalog.py <çıktı dizini>      gerekli: python3-yaml python3-pil"""
-import colorsys, gzip, io, json, lzma, os, re, sys, tarfile, time, urllib.request
+import bz2, colorsys, gzip, io, json, lzma, os, re, sys, tarfile, time, urllib.request
 import yaml
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import magaza_paket
 from PIL import Image
 try: from yaml import CSafeLoader as Loader
 except ImportError: from yaml import SafeLoader as Loader
@@ -21,15 +23,8 @@ def get(url, must=True):
 
 # --- paket boyutları ve sürümleri
 pk = {}
-for comp in ('main', 'contrib'):
-    cur = {}
-    for l in lzma.decompress(get(f'{BASE}/{comp}/binary-amd64/Packages.xz')).decode('utf-8', 'replace').split('\n'):
-        if not l:
-            if cur: pk[cur['Package']] = cur
-            cur = {}
-        elif l[0] != ' ' and ': ' in l:
-            k, v = l.split(': ', 1)
-            if k in ('Package', 'Version', 'Size', 'Installed-Size', 'Section', 'Homepage', 'Description'): cur[k] = v
+for comp in ('main', 'contrib', 'non-free-firmware'):
+    magaza_paket.packages(lzma.decompress(get(f'{BASE}/{comp}/binary-amd64/Packages.xz')).decode('utf-8', 'replace'), pk)
 print(len(pk), 'paket')
 # --- kullanım sıralaması (popcon): "popüler" listesi için
 pop = {}
@@ -109,6 +104,18 @@ for a in apps:
     json.dump(a.pop('_'), open(f"{OUT}/app/{a['id']}.json", 'w'), ensure_ascii=False, separators=(',', ':'))
 for l in LANGS:   # dil başına küçük liste
     json.dump([[a['id'], a['pkg'], a['name'][l], a['sum'][l], a['cat'], a['col'], a['size'], a['kw'], 0 if a.get('noicon') else 1] for a in apps], open(f'{OUT}/katalog.{l}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+# --- bütün Debian paketleri: uygulama başına tek kart, yan paketler içinde
+def tr(l):
+    r = {}
+    for comp in ('main', 'contrib', 'non-free-firmware'):
+        for ext, f in (('xz', lzma.decompress), ('bz2', bz2.decompress)):
+            raw = get(f'{BASE}/{comp}/i18n/Translation-{l}.{ext}', must=False) if (comp == 'main' or l == 'en') else None
+            if raw: r.update(magaza_paket.translations(f(raw).decode('utf-8', 'replace'))); break
+    print('çeviri', l, len(r)); return r
+cur = {}
+for a in apps: cur.setdefault(a['pkg'], (a['id'], a['cat'], a['name']['en'], a['sum']['en']))
+en = tr('en'); G = magaza_paket.build(OUT + '/paket.db', pk, cur, pop, en, {l: tr(l) for l in LANGS if l != 'en'}, {a['pkg'] for a in apps if not a.get('noicon') and a['cat'] != 'Terminal tools'})
+if len(G) < 20000 or len(en) < 40000: raise SystemExit('E: paket veritabanı beklenenden küçük')
 cs = {}
 for a in apps: cs[a['cat']] = cs.get(a['cat'], 0) + 1
 du = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(OUT) for f in fs)

@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """ORBIX Mağaza yardımcısı (root, pkexec ile). Yalnız Debian depolarındaki paketleri kurar, kaldırır, günceller.
-  orbix-pkg refresh | install PAKET... | remove PAKET | upgrade
+  orbix-pkg refresh | install PAKET... | remove PAKET... | upgrade
+install'da ilk paket asıl uygulama, gerisi yan paketleridir: yan paket sorun çıkarırsa uygulama onsuz kurulur
 Çıktı satırları:  P <yüzde> <aşama>   |   E <hata kodu> [ayrıntı]   |   OK"""
 import glob, os, re, subprocess, sys, time
 ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C.UTF-8', 'DEBIAN_FRONTEND': 'noninteractive', 'APT_LISTCHANGES_FRONTEND': 'none', 'HOME': '/root'}
@@ -55,12 +56,13 @@ def simulate(args):
 def main():
     if os.geteuid(): fail('root')
     a, pk = (sys.argv[1] if len(sys.argv) > 1 else ''), sys.argv[2:]
-    if any(not re.fullmatch(r'[a-z0-9][a-z0-9+.-]{1,80}', p) for p in pk) or len(pk) > 20: fail('invalid')
+    if any(not re.fullmatch(r'[a-z0-9][a-z0-9+.-]{1,80}', p) for p in pk) or len(pk) > 60: fail('invalid')
     if a == 'refresh': refresh(True)
     elif a == 'install' and pk:
         fresh = refresh()
         for tur in (0, 1):
             rc, t, rem = simulate(['install', *pk])
+            if len(pk) > 1 and (rem or (rc and classify(t) not in ('network', 'busy') and (tur or fresh))): pk = pk[:1]; rc, t, rem = simulate(['install', *pk])
             if not rc:
                 if rem & KEEP: fail('protected', ' '.join(sorted(rem & KEEP)))
                 rc, t = run(['install', *pk], 20, 100, 'install')
@@ -71,10 +73,10 @@ def main():
             subprocess.run(['dpkg', '--configure', '-a', '--force-confold'], env=ENV, stdin=subprocess.DEVNULL, capture_output=True)
             fail(c, t[-300:])
         subprocess.run(['apt-get', 'clean'], env=ENV)
-    elif a == 'remove' and len(pk) == 1:
+    elif a == 'remove' and pk:
         rc, t, rem = simulate(['remove', *pk])
         if rc: fail(classify(t), t[-200:])
-        if rem & KEEP or pk[0] in KEEP: fail('protected', ' '.join(sorted(rem & KEEP)))
+        if rem & KEEP or set(pk) & KEEP: fail('protected', ' '.join(sorted(rem & KEEP)))
         rc, t = run(['remove', '--auto-remove', *pk] if not simulate(['remove', '--auto-remove', *pk])[2] & KEEP else ['remove', *pk], 0, 100, 'remove')
         if rc: fail(classify(t), t[-300:])
     elif a == 'upgrade':
