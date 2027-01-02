@@ -21,6 +21,9 @@ on:
         description: "Yalnız mağaza kataloğunu üret ve örneğini günlüğe yaz"
         type: boolean
         default: false
+      olcum:
+        description: "Ölçüm: boyut | ram (sanal makine testi yerine)"
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -62,7 +65,15 @@ jobs:
           [ -n "$SEC" ] && { sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso bios kipler; exit 0; }
           sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso bios
           sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso efi
-      - if: ${{ !inputs.vbox && !inputs.katalog }}
+      - name: Ölçüm
+        if: ${{ inputs.olcum != '' }}
+        env:
+          M: ${{ inputs.olcum }}
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          sudo apt-get update -qq; sudo apt-get install -y -qq squashfs-tools qemu-system-x86 imagemagick initramfs-tools zstd gawk >/dev/null
+          sudo python3 tools/olcum.py $M ORBIX-OS-amd64.iso tools/olcum-vm.sh
+      - if: ${{ !inputs.vbox && !inputs.katalog && inputs.olcum == '' }}
         env:
           ADIM: ${{ inputs.adim }}
           SEC: ${{ inputs.sec }}

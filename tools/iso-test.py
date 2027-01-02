@@ -13,7 +13,7 @@ def kare(s, ad):
 def tus(s, *k):
     for x in k: s.send(f'sendkey {x}\n'.encode()); time.sleep(.12)
 def yaz(s, t):
-    m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '\t': 'tab', '/': 'shift-7', '>': 'shift-less', '.': 'slash', 'i': 'apostrophe', 'ü': 'bracket_right', '_': 'shift-equal', '*': 'minus'}   # Türkçe Q
+    m = {' ': 'spc', '-': 'equal', ';': 'shift-backslash', '\n': 'ret', '\t': 'tab', '/': 'shift-7', '>': 'shift-less', '.': 'slash', ':': 'shift-slash', 'i': 'apostrophe', 'ü': 'bracket_right', '_': 'shift-equal', '*': 'minus'}   # Türkçe Q
     tus(s, *[m.get(c, c) for c in t])
 def ac(ad, efi, adimlar, ram='2048', iso=True):
     a = ['qemu-system-x86_64', '-m', ram, '-smp', '2', '-vga', 'std', '-display', 'none', '-nic', 'user,model=e1000', '-monitor', 'unix:/tmp/mon,server,nowait', '-qmp', 'unix:/tmp/qmp,server,nowait', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-drive', f'file=/tmp/{ad}.qcow2,if=virtio']
@@ -72,9 +72,9 @@ ad0 = ['']
 def diskten(s):   # kurulumdan sonra ISO'suz açılış
     film(s, ad0[0] + '-disk-film', 30, 1.5); time.sleep(20); kare(s, ad0[0] + '-disk-giris')
     yaz(s, 'deneme1234\n'); time.sleep(40); tik(20, 15); time.sleep(1); kare(s, ad0[0] + '-disk-masaustu')
-if not ADIM: ac('bios', False, bios)
+if __name__ == '__main__' and not ADIM: ac('bios', False, bios)
 SEC = os.environ.get('SEC')
-for ad, efi in ((('uefi', True), ('bios', False)) if ADIM and ADIM[0][0] != 'tek' else (('uefi', True),)):
+for ad, efi in () if __name__ != '__main__' else ((('uefi', True), ('bios', False)) if ADIM and ADIM[0][0] != 'tek' else (('uefi', True),)):
     if SEC and ad != SEC: continue
     ad0[0] = ad
     ac(ad, efi, lambda s: kur(s, ad + '-kur'), '3072')
