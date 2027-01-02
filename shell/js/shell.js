@@ -37,9 +37,9 @@ const Shell = {
     this.native.filter(n => n.pin).forEach(n => order.push({ key: 'n:' + n.id, name: n.name, nat: n, run: this.nativeWins.some(w => w.appid === n.id), fn: () => Shell.launch({ ...n, focus: true }) }));
     this.nativeWins.filter(w => !(this.native.find(n => n.id === w.appid && n.pin))).forEach(w => order.push({ key: 'nw:' + w.id, name: w.title, nat: { name: w.title || w.cls, icon: w.icon }, run: true, fn: () => API.call('/api/focus', { id: w.id }) }));
     order.push({ key: 'mc', name: 'Mission Control', icon: Ico.app('mc'), run: false, fn: () => WM.toggleMC() });
-    const keep = new Set(order.map(o => o.key));
-    this.items.forEach((d, k) => { if (!keep.has(k)) { d.remove(); this.items.delete(k); } });
-    let pos = 0; // 0: dock zemini
+    let gone = false; const keep = new Set(order.map(o => o.key));
+    this.items.forEach((d, k) => { if (!keep.has(k)) { d.remove(); this.items.delete(k); gone = true; } });
+    let pos = 0, moved = false; // 0: dock zemini
     order.forEach(o => {
       let d = this.items.get(o.key);
       if (!d) {
@@ -48,8 +48,9 @@ const Shell = {
       }
       if (o.app) d.dataset.app = o.app;
       if (o.key !== 'sep') { d.classList.toggle('run', !!o.run); $('.tip', d).textContent = o.name; d.onclick = () => o.fn(); }
-      if (dock.children[++pos] !== d) dock.insertBefore(d, dock.children[pos] || null);
+      if (dock.children[++pos] !== d) { dock.insertBefore(d, dock.children[pos] || null); moved = true; }
     });
+    if ((moved || gone) && this.magFix) this.magFix();
     this.renderTasks(wins); this.renderMenubar(); this.overlay();
   },
   dockMenu(ev, o) {
@@ -103,15 +104,16 @@ const Shell = {
       let sum = 0;
       c.forEach((i, n) => { const e = ex[n]; i.d.style.translate = M.k ? (sum + e / 2 - anchor).toFixed(2) + 'px 0' : ''; if (!i.sep) i.di.style.transform = e ? `scale(${((M.base + e) / 88).toFixed(4)})` : ''; sum += e; });
       const bg = dock.firstElementChild; bg.style.left = -anchor.toFixed(1) + 'px'; bg.style.right = -(total - anchor).toFixed(1) + 'px';
-      if (!done) M.raf = requestAnimationFrame(frame);
+      if (!done) M.raf = requestAnimationFrame(frame); else if (!M.k) this.overlay();
     };
     const kick = () => { if (!M.raf) M.raf = requestAnimationFrame(frame); };
     const measure = () => { const l = dock.getBoundingClientRect().left; M.base = document.body.dataset.ui === 'minimal' ? 42 : 54; M.c = [...dock.children].slice(1).map(d => ({ d, di: $('.di', d), sep: d.className === 'dsep', w: d.offsetWidth, x: l + d.offsetLeft + d.offsetWidth / 2 })); };
+    this.magFix = () => { if (M.c) { measure(); kick(); } };      // simge eklenip çıkınca yerleri yeniden ölç
     this.magReset = () => { M.tk = 0; if (M.c) kick(); };
     dock.addEventListener('pointermove', e => {
       if (document.body.classList.contains('perf')) return;
       if (!M.tk || !M.c || M.c.length !== dock.children.length - 1) { measure(); if (!M.k) M.x = e.clientX; }
-      M.tk = 1; M.tx = e.clientX; kick();
+      if (!M.tk) { M.tk = 1; this.overlay(); } M.tx = e.clientX; kick();
     });
     dock.addEventListener('pointerleave', () => { this.magReset(); $('#dockwrap').classList.remove('peek'); });
     $('#dockedge').addEventListener('pointerenter', () => $('#dockwrap').classList.add('peek'));
@@ -176,7 +178,7 @@ const Shell = {
         const hit = (a, g) => a[0] < g[0] + g[2] && a[0] + a[2] > g[0] && a[1] < g[1] + g[3] && a[1] + a[3] > g[1] - 32; // 32: dış pencerenin başlığı
         const nat = this.nativeWins.map(w => w.g);
         if (front.some(a => nat.some(g => hit(a, g)))) { // hiçbir dış pencereyle çakışma yoksa öne çıkmaya gerek yok
-          const extra = [box($('#menubar'), 0)]; if (document.body.dataset.ui === 'aero') extra.push(box($('#dock'), 24)); const wg = box($('#widget'), 0); if (!nat.some(g => hit(wg, g))) extra.push(wg);
+          const extra = [box($('#menubar'), 0)]; if (document.body.dataset.ui === 'aero') { const d = box($('#dock'), 24), g = this.mag && (this.mag.k || this.mag.tk) ? 70 : 0; extra.push(g ? [d[0] - g, d[1] - 28, d[2] + 2 * g, d[3] + 28, 24] : d); } // üstüne gelinip büyümüş dock kesilmesin const wg = box($('#widget'), 0); if (!nat.some(g => hit(wg, g))) extra.push(wg);
           r = []; [...front, ...extra].forEach(([x, y, w, h, R]) => { // yuvarlak köşe: satır satır
             r.push([x, y + R, w, h - 2 * R]); for (let i = 0; i < R; i++) { const d = R - i - .5, c = Math.ceil(R - Math.sqrt(R * R - d * d)); r.push([x + c, y + i, w - 2 * c, 1], [x + c, y + h - 1 - i, w - 2 * c, 1]); }
           });

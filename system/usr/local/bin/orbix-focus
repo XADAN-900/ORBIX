@@ -1,4 +1,5 @@
 #!/bin/sh
-# ORBIX arayüzüne dön ve başlatıcıyı aç (Super+Boşluk)
+# ORBIX arayüzüne dön ve kısayolu ona ilet: varsayılan başlatıcı (Super+Boşluk), Ctrl+Alt+T için terminal
+pgrep -u "$(id -u)" -f '[o]rbix-shell' >/dev/null || exec xterm
 wmctrl -x -a orbix-shell 2>/dev/null
-xdotool key --clearmodifiers ctrl+space 2>/dev/null
+xdotool key --clearmodifiers "${1:-ctrl+space}" 2>/dev/null

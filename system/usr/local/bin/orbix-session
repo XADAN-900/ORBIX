@@ -53,7 +53,7 @@ while [ $fails -lt 4 ]; do
     --enable-features=NetworkServiceInProcess2 --disable-infobars --noerrdialogs \
     --disable-extensions --disable-component-update --disable-background-networking --disable-sync --disable-domain-reliability \
     --disable-breakpad --disable-default-apps --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages \
-    --metrics-recording-only --no-pings --disable-spell-checking --process-per-site --disable-site-isolation-trials --num-raster-threads=2 \
+    --metrics-recording-only --no-pings --disable-spell-checking --process-per-site --num-raster-threads=2 \
     --disk-cache-size=16777216 --js-flags="--optimize-for-size --max-old-space-size=256" \
     --disable-session-crashed-bubble --overscroll-history-navigation=0 --disable-pinch \
     --renderer-process-limit=1 --force-dark-mode $GPU \
