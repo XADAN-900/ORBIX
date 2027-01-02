@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 if [ "$1" = "docker" ]; then
   exec docker run --rm --privileged -v "$PWD":/src -w /src debian:trixie sh -c \
-    "sed -i 's/^Components: main\$/Components: main contrib non-free-firmware/' /etc/apt/sources.list.d/debian.sources; apt-get update -qq && apt-get install -y -qq live-build debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools rsync ca-certificates memtest86+ python3-yaml python3-pil && ./tools/check-packages.sh && ./build.sh"
+    "sed -i 's/^Components: main\$/Components: main contrib non-free-firmware/' /etc/apt/sources.list.d/debian.sources; apt-get update -qq && apt-get install -y -qq live-build debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools rsync ca-certificates memtest86+ python3-yaml python3-pil zstd && ./tools/check-packages.sh && ./build.sh"
 fi
 
 [ "$(id -u)" -eq 0 ] || { echo "root olarak çalıştır: sudo ./build.sh"; exit 1; }

@@ -18,6 +18,27 @@ unsquashfs -q -n -f -d "$K" live/filesystem.squashfs
 # kurulum (bootloader-config) dosyayı ISO'dan aynı adla geri koyar: adlar tutmalı
 for k in "$K"/boot/vmlinuz-*; do [ -s "live/initrd.img-${k##*/vmlinuz-}" ] || { echo "E: ISO'da initrd yok: $k"; exit 1; }; done
 grep -rlq 'run/live/medium/live/initrd' "$K/usr/share/calamares/helpers" "$K/usr/sbin" || { echo "E: kurulum betiği initrd'yi geri koymuyor"; exit 1; }
-rm -f "$K"/boot/initrd.img-* "$K"/etc/initramfs-tools/conf.d/derleme "$K"/var/cache/apt/*.bin "$K"/var/cache/apt/archives/*.deb
+rm -f "$K"/boot/initrd.img-* "$K"/var/cache/apt/*.bin "$K"/var/cache/apt/archives/*.deb
 mksquashfs "$K" live/yeni.squashfs -noappend -no-progress -quiet -comp zstd -Xcompression-level 22 -b 1M
 mv live/yeni.squashfs live/filesystem.squashfs; rm -rf "$K"; ls -l live
+# açılış dosyası (initrd): baştaki işlemci mikrokodu aynen kalır, asıl arşiv en güçlü zstd düzeyiyle yeniden sıkıştırılır
+python3 - live/initrd.img-* <<'P'
+import os, subprocess, sys
+for f in sys.argv[1:]:
+    d = open(f, 'rb').read(); i = 0
+    while d[i:i + 6] == b'070701':                      # sıkıştırılmamış cpio parçalarını atla
+        while True:
+            h = d[i:i + 110]; n, s = int(h[94:102], 16), int(h[54:62], 16); ad = d[i + 110:i + 110 + n - 1]
+            i += (110 + n + 3) // 4 * 4; i += (s + 3) // 4 * 4
+            if ad == b'TRAILER!!!': break
+        while d[i:i + 1] == b'\0': i += 1
+    bas, son = d[:i], d[i:]
+    arac = 'zstd' if son[:4] == b'\x28\xb5\x2f\xfd' else 'gzip' if son[:2] == b'\x1f\x8b' else None
+    if not arac: raise SystemExit('E: initrd biçimi tanınmadı: %r' % son[:6])
+    ham = subprocess.run([arac, '-dc'], input=son, stdout=subprocess.PIPE, check=True).stdout
+    yeni = subprocess.run(['zstd', '-q', '-19', '-T0', '-c'], input=ham, stdout=subprocess.PIPE, check=True).stdout
+    assert ham[:6] == b'070701' and subprocess.run(['zstd', '-dc'], input=yeni, stdout=subprocess.PIPE, check=True).stdout == ham
+    print('initrd', arac, len(d) >> 20, '->', (len(bas) + len(yeni)) >> 20, 'MB')
+    if len(yeni) < len(son): os.chmod(f, 0o644); open(f, 'wb').write(bas + yeni)
+P
+ls -l live

@@ -73,7 +73,5 @@ printf 'FRAMEBUFFER=y\n' > /etc/initramfs-tools/conf.d/splash
 for u in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service dpkg-db-backup.timer; do systemctl mask "$u" 2>/dev/null || true; done
 [ -x /usr/local/lib/orbix/orbix-pkg ] && [ -s /usr/share/orbix/store/katalog.en.json ] && [ -s /usr/share/orbix/store/paket.db ]
 cat /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
-# açılış dosyası en güçlü zstd düzeyiyle (yalnız ISO'nun derlenmesinde; kurulan sistem hızlı varsayılanı kullanır)
-printf 'COMPRESS=zstd\nCOMPRESSLEVEL=19\n' > /etc/initramfs-tools/conf.d/derleme
 systemctl enable orbix-sikistir.timer
 update-initramfs -u
