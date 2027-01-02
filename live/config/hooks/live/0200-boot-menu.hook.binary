@@ -15,8 +15,9 @@ echo "ORBIX menüsü hazır: /$K /$I"; ls boot boot/grub boot/memtest
 # zstd'nin en güçlü düzeyi ve 1 MB blokla yeniden paketlenir. zstd açma hızı düzeyden bağımsızdır: işlemciye ek yük yok.
 K=$(mktemp -d /var/tmp/kok.XXXX); ls -l live/filesystem.squashfs
 unsquashfs -q -n -f -d "$K" live/filesystem.squashfs
-ls "$K"/var/lib/initramfs-tools "$K"/boot
-[ -n "$(ls "$K"/var/lib/initramfs-tools)" ] || { echo "E: kurulumda initramfs üretilemez"; exit 1; }
+# kurulum (bootloader-config) dosyayı ISO'dan aynı adla geri koyar: adlar tutmalı
+for k in "$K"/boot/vmlinuz-*; do [ -s "live/initrd.img-${k##*/vmlinuz-}" ] || { echo "E: ISO'da initrd yok: $k"; exit 1; }; done
+grep -rlq 'run/live/medium/live/initrd' "$K/usr/share/calamares/helpers" "$K/usr/sbin" || { echo "E: kurulum betiği initrd'yi geri koymuyor"; exit 1; }
 rm -f "$K"/boot/initrd.img-* "$K"/etc/initramfs-tools/conf.d/derleme "$K"/var/cache/apt/*.bin "$K"/var/cache/apt/archives/*.deb
 mksquashfs "$K" live/yeni.squashfs -noappend -no-progress -quiet -comp zstd -Xcompression-level 22 -b 1M
 mv live/yeni.squashfs live/filesystem.squashfs; rm -rf "$K"; ls -l live

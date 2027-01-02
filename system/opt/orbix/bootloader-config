@@ -5,6 +5,12 @@ CHROOT=$(mount | awk '$3 ~ /\/calamares-root[^\/]*$/{print $3; exit}')
 if mount | grep " on $CHROOT " | grep -q '^/dev/mapper/luks'; then
   echo "UMASK=0077" > "$CHROOT/etc/initramfs-tools/conf.d/initramfs-permissions"
 fi
+# ISO küçük kalsın diye açılış dosyası (initrd) pakette ikinci kez durmaz; GRUB menüsü yazılmadan önce ISO'dan yerine konur
+for k in "$CHROOT"/boot/vmlinuz-*; do
+  v=${k##*/vmlinuz-}; h="$CHROOT/boot/initrd.img-$v"; [ -s "$h" ] && continue
+  cp "/run/live/medium/live/initrd.img-$v" "$h" 2>/dev/null || chroot "$CHROOT" update-initramfs -c -k "$v"
+  [ -s "$h" ] || { echo "açılış dosyası oluşturulamadı: $v"; exit 1; }
+done
 if [ -d /sys/firmware/efi/efivars ]; then P=efi; else P=bios; fi
 DEBIAN_FRONTEND=noninteractive chroot "$CHROOT" sh -c "dpkg -i /opt/orbix/debs/$P/*.deb" || exit 1
 sed -i "s/#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/" "$CHROOT/etc/default/grub"
