@@ -39,6 +39,10 @@ for d in /sys/class/drm/card*/device/driver; do
   case "$(basename "$(readlink -f "$d")")" in i915|xe|amdgpu|radeon|nouveau|nvidia) GPU="--enable-gpu-rasterization";; esac
 done
 
+# Kabuğun tarayıcı ayarı (yalnız bu profil; kullanıcının kendi Chromium'u etkilenmez): geliştirici araçları kapalı, pano sormadan çalışır
+P="$HOME/.cache/orbix-shell/Default"
+[ -s "$P/Preferences" ] || { mkdir -p "$P"; printf '%s' '{"devtools":{"availability":2},"printing":{"enabled":false},"profile":{"content_settings":{"exceptions":{"clipboard":{"http://127.0.0.1:'"$ORBIX_PORT"',*":{"setting":1}}}}}}' >"$P/Preferences"; }
+
 fails=0
 while [ $fails -lt 4 ]; do
   start=$(date +%s)

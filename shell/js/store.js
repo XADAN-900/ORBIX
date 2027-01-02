@@ -80,6 +80,7 @@ Apps.store = {
     };
     c.paint = () => {
       $$('[data-b]', main).forEach(paintBtn);
+      const rm = $('.srm', main); if (rm) rm.style.display = S.inst.has(rm.dataset.p) && !S.jobs.has(rm.dataset.p) ? '' : 'none';
       $$('.sn', nav).forEach(n => n.classList.toggle('on', n.dataset.go === page));
       const n = (upd || []).length, e = $('[data-go=updates] em', nav); e.textContent = n || ''; e.style.display = n ? '' : 'none';
       const r = S.jobs.get('*') || [...S.jobs.values()].find(j => j.stage && j.stage !== 'wait'); const nm = r && r.pkg ? (S.bypkg.get(r.pkg) || {}).name || r.pkg : '';
@@ -104,7 +105,7 @@ Apps.store = {
         const H = pickIds(S.hero).slice(0, 6); let k = 0;
         main.innerHTML = (S.live ? `<div class="snote">${Ico.glyph('usb')}<span>${T("You are trying ORBIX without installing it: apps you add here disappear when you restart.")}</span></div>` : '') +
           `<section class="hero">${H.map((a, i) => `<div class="hs" data-go="app:${esc(a.id)}" style="--c:${a.col}"><div class="hb">${S.icon(a)}</div><div class="ht"><em>${T(a.cat)}</em><h2>${esc(a.name)}</h2><p>${esc(a.sum)}</p>${btn(a.pkg, 1)}</div><div class="hi">${S.icon(a)}</div></div>`).join('')}<div class="hd">${H.map((a, i) => `<i data-h="${i}"></i>`).join('')}</div></section>` +
-          S.rows.map(([t, cat, ids]) => { let L = pickIds(ids); if (cat) L = [...new Set([...L, ...S.list.filter(a => a.cat === cat)])]; L = L.slice(0, 6); return L.length ? `<section><div class="srow"><h3>${T(t)}</h3>${cat ? `<a data-go="cat:${cat}">${T("See all")}</a>` : ''}</div><div class="sg">${L.map(row).join('')}</div></section>` : ''; }).join('');
+          S.rows.map(([t, cat, ids]) => { let L = pickIds(ids); if (cat) L = [...new Set([...L, ...S.list.filter(a => a.cat === cat)])]; L = L.slice(0, 6); return L.length ? `<section><div class="sttl"><h3>${T(t)}</h3>${cat ? `<a data-go="cat:${cat}">${T("See all")}</a>` : ''}</div><div class="sg">${L.map(row).join('')}</div></section>` : ''; }).join('');
         const hs = $$('.hs', main), dots = $$('.hd i', main), show = i => { k = (i + hs.length) % hs.length; hs.forEach((h, n) => h.classList.toggle('on', n === k)); dots.forEach((d, n) => d.classList.toggle('on', n === k)); };
         show(0); dots.forEach((d, n) => d.onclick = e => { e.stopPropagation(); show(n); clearInterval(timer); });
         timer = setInterval(() => { if (WM.active === c.win && main.scrollTop < 200 && !document.body.classList.contains('perf')) show(k + 1); }, 6000);
@@ -114,7 +115,7 @@ Apps.store = {
         const q = x.trim().toLocaleLowerCase(LOCALE), w = q.split(/\s+/);
         const score = a => a.lc.startsWith(q) || a.pkg === q ? 0 : a.lc.includes(' ' + q) ? 1 : a.lc.includes(q) ? 2 : w.every(k => (a.lc + ' ' + a.kw).includes(k)) ? 3 : w.every(k => a.sum.toLocaleLowerCase(LOCALE).includes(k)) ? 4 : 9;
         const L = S.list.map(a => [score(a), a]).filter(s => s[0] < 9).sort((a, b) => a[0] - b[0]).map(s => s[1]).slice(0, 48), me = gen;
-        main.innerHTML = head(`“${esc(x)}”`) + (L.length ? `<div class="sg">${L.map(row).join('')}</div>` : '') + `<section class="deb"><div class="srow"><h3>${T("All Debian packages")}</h3></div><div class="sload in"><i></i></div></section>`; c.paint();
+        main.innerHTML = head(`“${esc(x)}”`) + (L.length ? `<div class="sg">${L.map(row).join('')}</div>` : '') + `<section class="deb"><div class="sttl"><h3>${T("All Debian packages")}</h3></div><div class="sload in"><i></i></div></section>`; c.paint();
         if (!API.real) return $('.deb', main).remove();
         let r; try { r = await API.call('/api/store/search?q=' + encodeURIComponent(x)); } catch (e) { r = { lists: true, r: [] }; } if (me !== gen) return;
         const known = new Set(L.map(a => a.pkg)), P = r.r.filter(p => !known.has(p.pkg)), box = $('.deb', main);
@@ -138,13 +139,13 @@ Apps.store = {
       async detail(a) {
         const me = gen, cat = a.cat ? T(a.cat) : T("Debian package");
         main.innerHTML = `<div class="sd" style="--c:${a.col}"><button class="sback">${Ico.glyph('back')}<span>${T("Back")}</span></button>
-          <div class="sdh"><div class="sdi">${S.icon(a)}</div><div class="sdt"><h1>${esc(a.name)}</h1><p class="ssum">${esc(a.sum)}</p><small class="sdev"></small><div class="sdb">${btn(a.pkg, 1)}<button class="srm" style="display:none">${T("Remove")}</button></div></div></div>
+          <div class="sdh"><div class="sdi">${S.icon(a)}</div><div class="sdt"><h1>${esc(a.name)}</h1><p class="ssum">${esc(a.sum)}</p><small class="sdev"></small><div class="sdb">${btn(a.pkg, 1)}<button class="srm" data-p="${esc(a.pkg)}" style="display:none">${T("Remove")}</button></div></div></div>
           <div class="sstat"><div><small>${T("Category")}</small><b>${esc(cat)}</b></div><div><small>${T("Download")}</small><b class="v-dl">${a.size ? fmtSize(a.size) : '—'}</b></div><div><small>${T("On disk")}</small><b class="v-in">—</b></div><div><small>${T("Version")}</small><b class="v-ver">—</b></div></div>
           <div class="sshots"></div><div class="sdesc"></div><dl class="sinfo"></dl><div class="ssim"></div></div>`;
         $('.sback', main).onclick = back; c.paint();
         const rm = $('.srm', main); rm.onclick = () => { if (!rm.classList.contains('sure')) { rm.classList.add('sure'); rm.textContent = T("Remove for real?"); setTimeout(() => { rm.classList.remove('sure'); rm.textContent = T("Remove"); }, 3500); } else S.op('remove', a.pkg); };
         rm.style.display = S.inst.has(a.pkg) && !S.jobs.has(a.pkg) ? '' : 'none';
-        if (a.cat) { const sim = S.list.filter(x => x.cat === a.cat && x !== a && x.ic); const at = S.list.indexOf(a), near = sim.sort((x, y) => Math.abs(S.list.indexOf(x) - at) - Math.abs(S.list.indexOf(y) - at)).slice(0, 6); $('.ssim', main).innerHTML = `<div class="srow"><h3>${T("You may also like")}</h3></div><div class="sg">${near.map(row).join('')}</div>`; c.paint(); }
+        if (a.cat) { const sim = S.list.filter(x => x.cat === a.cat && x !== a && x.ic); const at = S.list.indexOf(a), near = sim.sort((x, y) => Math.abs(S.list.indexOf(x) - at) - Math.abs(S.list.indexOf(y) - at)).slice(0, 6); $('.ssim', main).innerHTML = `<div class="sttl"><h3>${T("You may also like")}</h3></div><div class="sg">${near.map(row).join('')}</div>`; c.paint(); }
         const ver = v => (v || '').replace(/^\d+:/, '').replace(/[-+~](deb|dfsg|ds|\d+(\.\d+)*$).*/, '') || v || '—', set = (k, v) => { const e = $('.v-' + k, main); if (e && v) e.textContent = v; };
         const info = (L) => { $('.sinfo', main).innerHTML = L.filter(x => x[1]).map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join(''); };
         let d = {}; if (a.id) try { d = await (await fetch(`store/app/${encodeURIComponent(a.id)}.json`)).json(); } catch (e) {} if (me !== gen) return;
@@ -168,6 +169,8 @@ Apps.store = {
       const b = e.target.closest('[data-b]'); if (b) { e.stopPropagation(); const p = b.dataset.b; if (b.classList.contains('open')) S.open(p); else S.op('install', p); return; }
       const g = e.target.closest('[data-go]'); if (g) { if (g.classList.contains('sn')) { inp.value = ''; hist.length = 0; } go(g.dataset.go); }
     });
+    /* logosu açılamayan uygulamaya kırık resim yerine çizilmiş simge */
+    c.el.addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG' || !/store\/icons\//.test(i.src)) return; const a = S.by.get(decodeURIComponent(i.src.split('/').pop().slice(0, -5))); if (a) { a.ic = false; i.outerHTML = S.icon(a); } }, true);
     c.win.el.addEventListener('mouseup', e => { if (e.button === 3) back(); });
     let deb; inp.oninput = () => { clearTimeout(deb); deb = setTimeout(() => { const v = inp.value.trim(); if (v.length > 1) go('q:' + v, page.startsWith('q:')); else if (!v) go('home'); }, 220); };
     inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; go('home'); } };

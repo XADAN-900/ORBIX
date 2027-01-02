@@ -258,7 +258,10 @@ const I18N = {
 "This package is not available.": "Bu paket bulunamadı.",
 "This package conflicts with the installed system.": "Bu paket kurulu sistemle çakışıyor.",
 "ORBIX needs this package to run, so it cannot be removed.": "ORBIX’in çalışması için gerekli, kaldırılamaz.",
-"Something went wrong. The operation did not finish.": "Bir şeyler ters gitti. İşlem tamamlanamadı."
+"Something went wrong. The operation did not finish.": "Bir şeyler ters gitti. İşlem tamamlanamadı.",
+"Cut": "Kes",
+"Copy": "Kopyala",
+"Paste": "Yapıştır"
 },
 "de": {
 "Files": "Dateien",
@@ -516,7 +519,10 @@ const I18N = {
 "This package is not available.": "Dieses Paket ist nicht verfügbar.",
 "This package conflicts with the installed system.": "Dieses Paket steht im Konflikt mit dem System.",
 "ORBIX needs this package to run, so it cannot be removed.": "ORBIX benötigt dieses Paket, es kann nicht entfernt werden.",
-"Something went wrong. The operation did not finish.": "Etwas ist schiefgelaufen. Der Vorgang wurde nicht abgeschlossen."
+"Something went wrong. The operation did not finish.": "Etwas ist schiefgelaufen. Der Vorgang wurde nicht abgeschlossen.",
+"Cut": "Ausschneiden",
+"Copy": "Kopieren",
+"Paste": "Einfügen"
 },
 "fr": {
 "Files": "Fichiers",
@@ -774,7 +780,10 @@ const I18N = {
 "This package is not available.": "Ce paquet n’est pas disponible.",
 "This package conflicts with the installed system.": "Ce paquet est en conflit avec le système.",
 "ORBIX needs this package to run, so it cannot be removed.": "ORBIX a besoin de ce paquet, il ne peut pas être supprimé.",
-"Something went wrong. The operation did not finish.": "Un problème est survenu. L’opération n’a pas abouti."
+"Something went wrong. The operation did not finish.": "Un problème est survenu. L’opération n’a pas abouti.",
+"Cut": "Couper",
+"Copy": "Copier",
+"Paste": "Coller"
 },
 "es": {
 "Files": "Archivos",
@@ -1032,7 +1041,10 @@ const I18N = {
 "This package is not available.": "Este paquete no está disponible.",
 "This package conflicts with the installed system.": "Este paquete entra en conflicto con el sistema.",
 "ORBIX needs this package to run, so it cannot be removed.": "ORBIX necesita este paquete, no se puede eliminar.",
-"Something went wrong. The operation did not finish.": "Algo ha salido mal. La operación no se completó."
+"Something went wrong. The operation did not finish.": "Algo ha salido mal. La operación no se completó.",
+"Cut": "Cortar",
+"Copy": "Copiar",
+"Paste": "Pegar"
 }
 };
 const LOCALE = (() => { const l = window.ORBIX_LANG || ''; return /^[a-z]{2}/.test(l) ? l.split('.')[0].replace('_', '-') : (navigator.language || 'en-US'); })();

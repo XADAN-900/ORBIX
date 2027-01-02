@@ -339,7 +339,7 @@ def fit_shell(geo=None):
         return
     for l in sh(['wmctrl', '-lGx']).splitlines():
         p = l.split(None, 7)
-        if len(p) > 6 and 'orbix-shell' in p[6].lower() and [int(v) for v in p[2:6]] != [0, 0, int(geo[0]), int(geo[1])]:
+        if len(p) > 6 and 'orbix-shell' in p[6].lower() and ([int(v) for v in p[4:6]] != [int(geo[0]), int(geo[1])] or max(int(p[2]), int(p[3])) > 1):
             sh(['wmctrl', '-i', '-r', p[0], '-b', 'remove,maximized_vert,maximized_horz'])
             sh(['wmctrl', '-i', '-r', p[0], '-e', f'0,0,0,{geo[0]},{geo[1]}'])
 
@@ -539,6 +539,8 @@ class Term:
     def __init__(self, cols, rows, cwd, argv=None):
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
+            for sg in (signal.SIGINT, signal.SIGQUIT, signal.SIGPIPE, signal.SIGXFSZ, signal.SIGTSTP):
+                signal.signal(sg, signal.SIG_DFL)      # oturum betiği arka planda başlattığı için SIGINT yok sayılı gelir: Ctrl+C çalışsın
             try:
                 os.chdir(cwd if os.path.isdir(cwd) else HOME)
             except Exception:
@@ -1070,6 +1072,9 @@ class H(BaseHTTPRequestHandler):
             r = b.get('rects')
             overlay(r if r is None or r == 'full' or isinstance(r, list) else None)
             return self._send(200, {'ok': 1})
+        if ep == 'fit':
+            fit_shell()
+            return self._send(200, {'ok': 1})
         if ep == 'painted':
             COVER.set()
             return self._send(200, {'ok': 1})
@@ -1205,6 +1210,7 @@ def main():
     srv = Server(('127.0.0.1', PORT), H)
     if os.environ.get('DISPLAY'):
         threading.Thread(target=cover, daemon=True).start()
+        signal.signal(signal.SIGINT, signal.SIG_DFL); signal.signal(signal.SIGQUIT, signal.SIG_DFL)   # başlatılan programlar da yok sayılmış Ctrl+C devralmasın
         threading.Thread(target=watch_windows, daemon=True).start()
     threading.Thread(target=watch_disks, daemon=True).start()
     if os.environ.get('ORBIX_READY'):

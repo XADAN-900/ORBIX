@@ -251,6 +251,8 @@ const Shell = {
 
   /* ---------- klavye ---------- */
   keys() {
+    /* Chromium pencereyi kendi küçültürse hemen ekrana yeniden oturt */
+    let fitT, fitN = 0; const fit = () => { clearTimeout(fitT); fitT = setTimeout(() => { if (!API.real || (innerWidth >= screen.width && innerHeight >= screen.height)) { fitN = 0; return; } if (fitN++ < 6) { API.call('/api/fit', {}).catch(() => {}); fit(); } }, 350); }; addEventListener('resize', fit); fit();
     let metaAlone = false;
     addEventListener('keydown', e => {
       if (e.key === 'Meta') { metaAlone = true; return; } metaAlone = false;
