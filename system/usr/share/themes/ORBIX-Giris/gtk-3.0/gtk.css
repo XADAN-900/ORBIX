@@ -1,0 +1,14 @@
+/* ORBIX giriş ekranı: GTK'nın yerleşik koyu Adwaita'sı + ORBIX renkleri */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color orbix #0a84ff;
+#panel_window { background: rgba(14,16,26,.55); color: #fff; font-weight: 600; }
+#panel_window menubar, #panel_window menubar > menuitem { background: transparent; box-shadow: none; border: none; color: #fff; }
+#login_window, #shutdown_dialog, #restart_dialog { background: rgba(24,27,40,.94); color: #fff; border: 1px solid rgba(255,255,255,.12); border-radius: 18px; }
+#content_frame, #buttonbox_frame { background: transparent; border: none; }
+#login_window entry, #login_window combobox button { min-height: 34px; border-radius: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); color: #fff; box-shadow: none; }
+#login_window entry:focus { border-color: @orbix; box-shadow: inset 0 0 0 1px @orbix; }
+#login_window button { border-radius: 9px; }
+#login_button { background: @orbix; border: none; color: #fff; text-shadow: none; box-shadow: none; }
+#login_button:hover { background: #3a9bff; }
+/* fare ekranın ortasında durduğu için ipucu şifre kutusunu kapatıyordu */
+tooltip, tooltip * { opacity: 0; }
