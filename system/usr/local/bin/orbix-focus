@@ -1,5 +1,6 @@
 #!/bin/sh
-# ORBIX arayüzüne dön ve kısayolu ona ilet: varsayılan başlatıcı (Super+Boşluk), Ctrl+Alt+T için terminal
-pgrep -u "$(id -u)" -f '[o]rbix-shell' >/dev/null || exec xterm
-wmctrl -x -a orbix-shell 2>/dev/null
-xdotool key --clearmodifiers "${1:-ctrl+space}" 2>/dev/null
+# ORBIX arayüzünü öne al ve başlatıcıyı (ya da "terminal" ile terminali) aç
+P=$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/orbix/hazir" 2>/dev/null)
+wmctrl -x -a orbix-shell 2>/dev/null || { [ "$1" = terminal ] && exec xterm; }
+[ "$1" = terminal ] && S=USR2 || S=USR1
+[ -n "$P" ] && kill -$S "$P"

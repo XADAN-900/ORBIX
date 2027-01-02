@@ -27,7 +27,7 @@
     <keybind key="W-Right"><action name="UnmaximizeFull"/><action name="MaximizeVert"/><action name="MoveResizeTo"><width>50%</width></action><action name="MoveToEdge"><direction>east</direction></action></keybind>
     <keybind key="W-Up"><action name="Maximize"/></keybind>
     <keybind key="W-Down"><action name="Iconify"/></keybind>
-    <keybind key="C-A-t"><action name="Execute"><command>/usr/local/bin/orbix-focus ctrl+alt+shift+t</command></action></keybind>
+    <keybind key="C-A-t"><action name="Execute"><command>/usr/local/bin/orbix-focus terminal</command></action></keybind>
   </keyboard>
   <mouse>
     <dragThreshold>8</dragThreshold><doubleClickTime>400</doubleClickTime>

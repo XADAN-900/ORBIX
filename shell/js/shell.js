@@ -255,9 +255,8 @@ const Shell = {
   keys() {
     /* Chromium pencereyi kendi küçültürse hemen ekrana yeniden oturt */
     let fitT, fitN = 0; const fit = () => { clearTimeout(fitT); fitT = setTimeout(() => { if (!API.real || (innerWidth >= screen.width && innerHeight >= screen.height)) { fitN = 0; return; } if (fitN++ < 6) { API.call('/api/fit', {}).catch(() => {}); fit(); } }, 350); }; addEventListener('resize', fit); fit();
-    let metaAlone = false;
     addEventListener('keydown', e => {
-      if (e.key === 'Meta') { metaAlone = true; return; } metaAlone = false;
+      if (e.key === 'Meta') { Shell._meta = true; return; } Shell._meta = false;
       const inField = /INPUT|TEXTAREA/.test(e.target.tagName) || e.target.closest && e.target.closest('.xterm');
       if (e.key === 'Escape') { Menu.hide(); Shell.toggleMenu(false); if ($('#launcher').classList.contains('on')) Shell.toggleLauncher(false); Shell.toggleCC(false); if (document.body.classList.contains('mc')) WM.toggleMC(); return; }
       if ((e.ctrlKey || e.altKey) && e.code === 'Space') { e.preventDefault(); return Shell.toggleLauncher(); }
@@ -279,7 +278,7 @@ const Shell = {
       }
     }, true);
     addEventListener('keyup', e => {
-      if (e.key === 'Meta' && metaAlone) { metaAlone = false; Shell.toggleLauncher(); }
+      if (e.key === 'Meta' && Shell._meta) { Shell._meta = false; Shell.toggleLauncher(); }
       if (e.key === 'Alt') Shell.commitSwitch();
     }, true);
     addEventListener('contextmenu', e => { if (!e.target.closest('.win,#dock,.fi,#ctx')) { e.preventDefault(); if (e.target.closest('#desktop') && !e.target.closest('#launcher,#menubar,#wmenu,#cc')) Menu.show(e.clientX, e.clientY, [{ label: T("Change wallpaper…"), fn: () => WM.open('settings') }, { label: T("Open terminal"), fn: () => WM.open('terminal') }, { label: T("Files"), fn: () => WM.open('files') }, '-', { label: 'Mission Control', fn: () => WM.toggleMC() }]); } });
@@ -313,6 +312,7 @@ const Shell = {
       if (o.ev === 'disks') this.disksChanged();
       if (o.ev === 'apps') this.loadNative().then(() => { this.render(); if ($('#wmenu').classList.contains('on') && !$('.ms').value) { this.menuAll = this.menuEntries(); this.fillMenu(this.menuCat); } });
       if (o.ev === 'store') Store.event(o);
+      if (o.ev === 'cmd') { this._meta = false; if (o.cmd === 'terminal') WM.open('terminal'); else this.toggleLauncher(); }
     }, () => setTimeout(conn, 1000));
     conn();
     const bat = async () => { try { const s = await API.call('/api/sys'); if (s.battery != null) { const b = $('.batt'); if (b) { b.style.display = 'flex'; $('.bp', b).textContent = s.battery + '%'; } } } catch (e) {} };

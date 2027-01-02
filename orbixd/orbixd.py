@@ -344,7 +344,7 @@ def fit_shell(geo=None):
             sh(['wmctrl', '-i', '-r', p[0], '-e', f'0,0,0,{geo[0]},{geo[1]}'])
 
 
-EV = {'cv': threading.Condition(), 'n': 0, 'wins': {'ev': 'wins', 'wins': [], 'shell': True}, 'disks': 0, 'apps': 0, 'store': None}
+EV = {'cv': threading.Condition(), 'n': 0, 'wins': {'ev': 'wins', 'wins': [], 'shell': True}, 'disks': 0, 'apps': 0, 'store': None, 'cmd': (0, '')}
 
 
 def emit(**kw):
@@ -1017,12 +1017,13 @@ class H(BaseHTTPRequestHandler):
                     if d: send(d.encode())
                     if dead: break
             else:
-                wins, dk, ap, stv = None, EV['disks'], EV['apps'], EV['store']
+                wins, dk, ap, stv, cm = None, EV['disks'], EV['apps'], EV['store'], EV['cmd']
                 while open_[0]:
                     with EV['cv']:
-                        if EV['wins'] is wins and EV['disks'] == dk and EV['apps'] == ap and EV['store'] is stv:
+                        if EV['wins'] is wins and EV['disks'] == dk and EV['apps'] == ap and EV['store'] is stv and EV['cmd'] is cm:
                             EV['cv'].wait(30)
-                        w, k, a, st = EV['wins'], EV['disks'], EV['apps'], EV['store']
+                        w, k, a, st, c = EV['wins'], EV['disks'], EV['apps'], EV['store'], EV['cmd']
+                    if c is not cm: cm = c; send(json.dumps({'ev': 'cmd', 'cmd': c[1]}).encode())
                     if a != ap: ap = a; send(b'{"ev":"apps"}')
                     if st is not stv: stv = st; send(json.dumps(st).encode())
                     if w is not wins: wins = w; send(json.dumps(w).encode())
@@ -1206,6 +1207,9 @@ class Server(ThreadingHTTPServer):
 
 
 def main():
+    # orbix-focus (Super+Boşluk, Ctrl+Alt+T) sinyal yollar; sahte tuş basılmaz, Ctrl/Alt takılı kalmaz
+    signal.signal(signal.SIGUSR1, lambda *_: emit(cmd=(EV['cmd'][0] + 1, 'launcher')))
+    signal.signal(signal.SIGUSR2, lambda *_: emit(cmd=(EV['cmd'][0] + 1, 'terminal')))
     cpu_percent()
     srv = Server(('127.0.0.1', PORT), H)
     if os.environ.get('DISPLAY'):
@@ -1214,7 +1218,9 @@ def main():
         threading.Thread(target=watch_windows, daemon=True).start()
     threading.Thread(target=watch_disks, daemon=True).start()
     if os.environ.get('ORBIX_READY'):
-        open(os.environ['ORBIX_READY'], 'w').close()
+        with open(os.environ['ORBIX_READY'] + '.y', 'w') as f:
+            f.write(str(os.getpid()))
+        os.replace(os.environ['ORBIX_READY'] + '.y', os.environ['ORBIX_READY'])
     print(f'orbixd {VERSION}: http://127.0.0.1:{PORT}/  (kabuk: {ROOT})', flush=True)
     try:
         srv.serve_forever()
