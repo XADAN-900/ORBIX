@@ -278,7 +278,7 @@ const Shell = {
       }
     }, true);
     addEventListener('keyup', e => {
-      if (e.key === 'Meta' && Shell._meta) { Shell._meta = false; Shell.toggleLauncher(); }
+      if (e.key === 'Meta' && Shell._meta) { Shell._meta = false; Shell._metaT = performance.now(); Shell.toggleLauncher(); }
       if (e.key === 'Alt') Shell.commitSwitch();
     }, true);
     addEventListener('contextmenu', e => { if (!e.target.closest('.win,#dock,.fi,#ctx')) { e.preventDefault(); if (e.target.closest('#desktop') && !e.target.closest('#launcher,#menubar,#wmenu,#cc')) Menu.show(e.clientX, e.clientY, [{ label: T("Change wallpaper…"), fn: () => WM.open('settings') }, { label: T("Open terminal"), fn: () => WM.open('terminal') }, { label: T("Files"), fn: () => WM.open('files') }, '-', { label: 'Mission Control', fn: () => WM.toggleMC() }]); } });
@@ -312,7 +312,7 @@ const Shell = {
       if (o.ev === 'disks') this.disksChanged();
       if (o.ev === 'apps') this.loadNative().then(() => { this.render(); if ($('#wmenu').classList.contains('on') && !$('.ms').value) { this.menuAll = this.menuEntries(); this.fillMenu(this.menuCat); } });
       if (o.ev === 'store') Store.event(o);
-      if (o.ev === 'cmd') { this._meta = false; if (o.cmd === 'terminal') WM.open('terminal'); else this.toggleLauncher(); }
+      if (o.ev === 'cmd') { this._meta = false; if (o.cmd === 'terminal') WM.open('terminal'); else if (o.cmd === 'close') WM.closeActive(); else if (performance.now() - (this._metaT || -1e4) > 400) this.toggleLauncher(); }   // Super bırakılışı zaten açtıysa ikinci kez sayma
     }, () => setTimeout(conn, 1000));
     conn();
     const bat = async () => { try { const s = await API.call('/api/sys'); if (s.battery != null) { const b = $('.batt'); if (b) { b.style.display = 'flex'; $('.bp', b).textContent = s.battery + '%'; } } } catch (e) {} };

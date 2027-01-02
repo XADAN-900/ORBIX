@@ -1,6 +1,15 @@
 #!/bin/sh
-# ORBIX arayüzünü öne al ve başlatıcıyı (ya da "terminal" ile terminali) aç
+# openbox kısayollarını ORBIX arayüzüne iletir: (boş) başlatıcı, "terminal" terminal, "kapat" etkin pencereyi kapatır
 P=$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/orbix/hazir" 2>/dev/null)
+if [ "$1" = kapat ]; then
+  # etkin pencere ORBIX'in kendisiyse masaüstü değil, içindeki pencere kapanır
+  A=$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | grep -o '0x[0-9a-f]*' | head -1)
+  case "$(xprop -id "${A:-0x0}" WM_CLASS 2>/dev/null)" in
+    *orbix-shell*) [ -n "$P" ] && kill -34 "$P" ;;
+    *WM_CLASS*=*) wmctrl -i -c "$A" ;;
+  esac
+  exit 0
+fi
 wmctrl -x -a orbix-shell 2>/dev/null || { [ "$1" = terminal ] && exec xterm; }
 [ "$1" = terminal ] && S=USR2 || S=USR1
 [ -n "$P" ] && kill -$S "$P"

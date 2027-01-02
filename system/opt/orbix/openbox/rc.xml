@@ -22,7 +22,7 @@
   <keyboard>
     <keybind key="W-space"><action name="Execute"><command>/usr/local/bin/orbix-focus</command></action></keybind>
     <keybind key="W-d"><action name="Execute"><command>/usr/local/bin/orbix-focus</command></action></keybind>
-    <keybind key="A-F4"><action name="Close"/></keybind>
+    <keybind key="A-F4"><action name="Execute"><command>/usr/local/bin/orbix-focus kapat</command></action></keybind>
     <keybind key="W-Left"><action name="UnmaximizeFull"/><action name="MaximizeVert"/><action name="MoveResizeTo"><width>50%</width></action><action name="MoveToEdge"><direction>west</direction></action></keybind>
     <keybind key="W-Right"><action name="UnmaximizeFull"/><action name="MaximizeVert"/><action name="MoveResizeTo"><width>50%</width></action><action name="MoveToEdge"><direction>east</direction></action></keybind>
     <keybind key="W-Up"><action name="Maximize"/></keybind>

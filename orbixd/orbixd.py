@@ -1209,6 +1209,7 @@ class Server(ThreadingHTTPServer):
 def main():
     # orbix-focus (Super+Boşluk, Ctrl+Alt+T) sinyal yollar; sahte tuş basılmaz, Ctrl/Alt takılı kalmaz
     signal.signal(signal.SIGUSR1, lambda *_: emit(cmd=(EV['cmd'][0] + 1, 'launcher')))
+    signal.signal(signal.SIGRTMIN, lambda *_: emit(cmd=(EV['cmd'][0] + 1, 'close')))
     signal.signal(signal.SIGUSR2, lambda *_: emit(cmd=(EV['cmd'][0] + 1, 'terminal')))
     cpu_percent()
     srv = Server(('127.0.0.1', PORT), H)

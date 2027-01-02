@@ -1,0 +1,4 @@
+#!/bin/sh
+# giriş ekranında fare ortada durunca ipucu şifre kutusunu kapatıyordu: fareyi köşeye al
+timeout 3 xdotool mousemove 20000 20000 >/dev/null 2>&1
+exit 0
