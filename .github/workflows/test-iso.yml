@@ -5,7 +5,8 @@ on:
     inputs:
       run_id:
         description: "ISO'yu üreten 'ISO üret' çalışmasının numarası"
-        required: true
+        required: false
+        default: ''
       adim:
         description: "Kurulumda yapılacak adımlar (JSON)"
         default: '[]'
@@ -14,6 +15,10 @@ on:
         default: ''
       vbox:
         description: "VirtualBox'ta dene"
+        type: boolean
+        default: false
+      katalog:
+        description: "Yalnız mağaza kataloğunu üret ve örneğini günlüğe yaz"
         type: boolean
         default: false
 permissions:
@@ -25,7 +30,21 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Katalog
+        if: ${{ inputs.katalog }}
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq python3-yaml python3-pil >/dev/null
+          /usr/bin/python3 tools/magaza-katalog.py /tmp/store
+          cd /tmp/store; /usr/bin/python3 - <<'P'
+          import json
+          k=json.load(open('katalog.en.json')); want='firefox-esr vlc gimp inkscape blender audacity libreoffice-writer libreoffice-common thunderbird obs-studio kdenlive krita telegram-desktop btop htop supertuxkart 0ad minetest luanti steam-installer code geany keepassxc qbittorrent filezilla handbrake mpv rhythmbox shotcut darktable freecad godot3 wesnoth gparted transmission-gtk chromium mousepad'.split()
+          sec=[a[0] for i,a in enumerate(k) if i<110 or a[1] in want or a[0] in want]
+          print('yok:',[w for w in want if w not in [a[1] for a in k]])
+          open('/tmp/l','w').write('\n'.join(['icons/%s.webp\napp/%s.json'%(i,i) for i in sec]+['katalog.en.json','katalog.tr.json']))
+          P
+          tar cJf /tmp/o.tar.xz -T /tmp/l; ls -l /tmp/o.tar.xz; base64 -w 4000 /tmp/o.tar.xz | sed 's/^/@@KATALOG@@/'
       - uses: actions/download-artifact@v4
+        if: ${{ !inputs.katalog }}
         with:
           name: ORBIX-OS-amd64
           run-id: ${{ inputs.run_id }}
@@ -40,7 +59,7 @@ jobs:
           sudo modprobe vboxdrv && sudo modprobe vboxnetflt; VBoxManage --version; lsmod | grep -i vbox
           sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso bios
           sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso efi
-      - if: ${{ !inputs.vbox }}
+      - if: ${{ !inputs.vbox && !inputs.katalog }}
         env:
           ADIM: ${{ inputs.adim }}
           SEC: ${{ inputs.sec }}
