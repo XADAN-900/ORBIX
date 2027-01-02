@@ -72,7 +72,7 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
           sudo apt-get update -qq; sudo apt-get install -y -qq squashfs-tools qemu-system-x86 imagemagick initramfs-tools zstd gawk >/dev/null
-          set -- $M; [ -z "$2" ] || export VMRAM=$2; sudo -E python3 tools/olcum.py $1 ORBIX-OS-amd64.iso tools/olcum-vm.sh
+          set -- $M; sudo VMRAM="$2" python3 tools/olcum.py $1 ORBIX-OS-amd64.iso tools/olcum-vm.sh
       - if: ${{ !inputs.vbox && !inputs.katalog && inputs.olcum == '' }}
         env:
           ADIM: ${{ inputs.adim }}
