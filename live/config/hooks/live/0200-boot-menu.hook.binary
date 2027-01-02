@@ -4,8 +4,19 @@ set -e
 [ -d live ] || cd binary
 K=$(ls live/vmlinuz* | sort -V | tail -1); I=$(ls live/initrd* | sort -V | tail -1)
 [ -n "$K" ] && [ -n "$I" ] || { echo "E: çekirdek bulunamadı"; exit 1; }
-A="boot=live components username=orbix hostname=orbix user-fullname=ORBIX locales=en_US.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul"
+A="boot=live components username=orbix hostname=orbix user-fullname=ORBIX locales=en_US.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul transparent_hugepage=madvise"
 sed -e "s|@KERNEL@|/$K|g" -e "s|@INITRD@|/$I|g" -e "s|@APPEND@|$A|g" boot/orbix-grub.cfg.in > boot/grub/grub.cfg
 rm -f boot/orbix-grub.cfg.in
 [ -f boot/grub/themes/orbix/theme.txt ] || { echo "E: tema yok"; exit 1; }
 echo "ORBIX menüsü hazır: /$K /$I"; ls boot boot/grub boot/memtest
+
+# --- küçük ISO: hiçbir program ya da özellik çıkarılmaz, yalnız aynı dosyanın ikinci kopyası ve zayıf sıkıştırma gider
+# live-build'in hızlı paketi açılır; canlı sistemin kullanmadığı /boot/initrd kopyası (aynısı ISO'da /live içinde, kurulumda yeniden üretilir) ayrılır,
+# zstd'nin en güçlü düzeyi ve 1 MB blokla yeniden paketlenir. zstd açma hızı düzeyden bağımsızdır: işlemciye ek yük yok.
+K=$(mktemp -d /var/tmp/kok.XXXX); ls -l live/filesystem.squashfs
+unsquashfs -q -n -f -d "$K" live/filesystem.squashfs
+ls "$K"/var/lib/initramfs-tools "$K"/boot
+[ -n "$(ls "$K"/var/lib/initramfs-tools)" ] || { echo "E: kurulumda initramfs üretilemez"; exit 1; }
+rm -f "$K"/boot/initrd.img-* "$K"/etc/initramfs-tools/conf.d/derleme "$K"/var/cache/apt/*.bin "$K"/var/cache/apt/archives/*.deb
+mksquashfs "$K" live/yeni.squashfs -noappend -no-progress -quiet -comp zstd -Xcompression-level 22 -b 1M
+mv live/yeni.squashfs live/filesystem.squashfs; rm -rf "$K"; ls -l live

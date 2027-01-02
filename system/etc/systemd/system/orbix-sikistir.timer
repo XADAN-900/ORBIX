@@ -1,0 +1,10 @@
+[Unit]
+Description=ORBIX: boşta duran belleği sıkıştır
+
+[Timer]
+OnBootSec=50
+OnUnitInactiveSec=90
+AccuracySec=10
+
+[Install]
+WantedBy=timers.target

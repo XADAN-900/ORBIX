@@ -12,10 +12,10 @@ lb config noauto \
   --iso-application "ORBIX OS" \
   --iso-publisher "XADAN Tech" \
   --iso-volume "ORBIX" \
-  --bootappend-live "boot=live components username=orbix hostname=orbix user-fullname=ORBIX locales=en_US.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul" \
+  --bootappend-live "boot=live components username=orbix hostname=orbix user-fullname=ORBIX locales=en_US.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul transparent_hugepage=madvise" \
   --memtest none \
   --chroot-squashfs-compression-type zstd \
-  --chroot-squashfs-compression-level 6 \
+  --chroot-squashfs-compression-level 1 \
   --apt-indices false \
   --apt-recommends false \
   --security true --updates true \

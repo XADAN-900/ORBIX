@@ -27,4 +27,4 @@ else:
     sys.argv = ['iso-test.py', iso]; os.environ['YALNIZ_ISLEV'] = '1'; M = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'iso-test.py'))
     def adim(s):
         time.sleep(8); M['tus'](s, 'ret'); time.sleep(75); M['tus'](s, 'ctrl-alt-f2'); time.sleep(5); M['yaz'](s, 'curl 10.0.2.2:8000/o>o;sh o\n'); bitti.wait(900); M['tus'](s, 'ctrl-alt-f7'); time.sleep(4); M['kare'](s, 'olcum-son')
-    M['ac']('olcum', False, adim)
+    M['ac']('olcum', False, adim, os.environ.get('VMRAM') or '2048')
