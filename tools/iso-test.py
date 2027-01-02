@@ -51,7 +51,7 @@ def bios(s):
     # terminalden ilk kurulum: paket listesi kendiliğinden inmeli
     tus(s, 'ctrl-alt-t'); time.sleep(4); yaz(s, 'sudo apt install btop\n'); time.sleep(60); kare(s, 'apt-btop'); yaz(s, 'btop\n'); time.sleep(5); kare(s, 'btop'); tus(s, 'q'); time.sleep(1); tus(s, 'alt-f4'); time.sleep(2)
     # mağaza: ara, kur, aç
-    tik(455, 755); time.sleep(5); kare(s, 'magaza'); yaz(s, 'htop'); time.sleep(4); kare(s, 'magaza-ara'); tik(799, 204); time.sleep(2); kare(s, 'magaza-kuruyor'); time.sleep(30); kare(s, 'magaza-kuruldu'); tik(799, 204); time.sleep(5); kare(s, 'magaza-acildi')
+    tik(455, 755); time.sleep(5); kare(s, 'magaza'); yaz(s, 'cmatrix'); time.sleep(5); kare(s, 'magaza-ara'); tik(664, 205); time.sleep(2); kare(s, 'magaza-kuruyor'); time.sleep(30); kare(s, 'magaza-kuruldu'); tik(664, 205); time.sleep(5); kare(s, 'magaza-acildi'); tus(s, 'ctrl-c'); time.sleep(1); kare(s, 'magaza-ctrlc')
 ILERI = (1008, 675)   # sihirbazın "Sonraki" düğmesi (1280x800)
 def kur(s, ad):
     time.sleep(8); tus(s, 'down', 'up', 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(150); kare(s, ad + '-1')
