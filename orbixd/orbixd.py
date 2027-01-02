@@ -599,6 +599,15 @@ def store_info(pkg):
                 u = subprocess.run(['/usr/bin/apt-get', '-qq', '-y', '--print-uris', 'install', pkg], capture_output=True, text=True, timeout=30, env=AENV).stdout
                 z = re.findall(r"^'[^']+' \S+ (\d+)", u, re.M)
             r.update(size=sum(map(int, z)), n=len(z))
+            # diskte kaplayacağı yer de yan paketler dahil hesaplanır
+            nm = re.findall(r"^'[^']+' ([^_\s]+)_\S+ \d+", u, re.M)[:900]
+            if nm:
+                t = subprocess.run(['/usr/bin/apt-cache', 'show', '--no-all-versions'] + nm, capture_output=True, text=True, timeout=30, env=AENV).stdout
+                r['isize'] = sum(map(int, re.findall(r'^Installed-Size: (\d+)', t, re.M))) * 1024
+        else:
+            own = [pkg] + [x for x, in sdb('SELECT p.pkg FROM pk p JOIN kart k ON k.id = p.card WHERE k.pkg = ?', (pkg,)) if x != pkg and x in installed()]
+            t = subprocess.run(['dpkg-query', '-W', '-f', '${Installed-Size}\\n'] + own, capture_output=True, text=True, env=AENV).stdout
+            r['isize'] = sum(int(x) for x in t.split() if x.isdigit()) * 1024
     # açılabilir mi: paketin .desktop dosyası ya da aynı adlı komutu
     if r['inst']:
         fl = subprocess.run(['dpkg', '-L', pkg], capture_output=True, text=True, env=AENV).stdout

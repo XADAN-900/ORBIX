@@ -191,7 +191,7 @@ Apps.store = {
           if (all.length) { $('.sside', main).innerHTML = `<details${same.side ? ' open' : ''}><summary><h3>${T("Side packages")}</h3><span>${all.length}</span></summary><p>${T("Everything the app needs is installed together with it. Developer files and documentation are here if you want them.")}</p>${[...on, ...off].slice(0, 150).map(line).join('')}</details>`; $('.sside details', main).ontoggle = e => same.side = e.target.open; c.paint(); }
         }
         let n; try { n = await API.call('/api/store/info?pkg=' + encodeURIComponent(a.pkg)); } catch (e) { return; } if (me !== gen) return;
-        set('ver', n.ver && ver(n.ver)); set('in', n.isize && fmtSize(n.isize)); if (!n.inst && n.size) set('dl', fmtSize(n.size)); if (n.sum && !a.sum) { $('.ssum', main).textContent = n.sum; $('.sdesc', main).innerHTML = `<h3>${T("About this app")}</h3><p>${esc(n.sum)}</p>`; }
+        set('ver', n.ver && ver(n.ver)); set('in', n.isize && fmtSize(n.isize)); if (n.inst) set('dl', '—'); else if (n.size) set('dl', fmtSize(n.size)); if (n.sum && !a.sum) { $('.ssum', main).textContent = n.sum; $('.sdesc', main).innerHTML = `<h3>${T("About this app")}</h3><p>${esc(n.sum)}</p>`; }
         base[2][1] = base[2][1] || n.url; if (!n.inst && n.n > 1) { base.push([T("Also installs"), `${n.n - 1} ${T("helper packages")}`]); $('.swith', main).textContent = `+ ${n.n - 1} ${T("side packages are installed with it")}`; } info(base);
       }
     };
