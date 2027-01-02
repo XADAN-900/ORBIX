@@ -43,7 +43,15 @@ def bios(s):
     tik(20, 15); time.sleep(1); kare(s, 'bios-uygulama-menusu'); tik(400, 250, False); tus(s, 'esc'); time.sleep(.6)
     for x in range(480, 620, 6): tik(x, 755, False, .01)
     time.sleep(.6); kare(s, 'bios-dock'); tik(620, 755); time.sleep(3); kare(s, 'bios-uygulama')
-    tus(s, 'ctrl-alt-f2'); time.sleep(5); yaz(s, 'free -m;localectl;systemctl --failed;wc -c .cache/orbix/orbixd.log\n'); time.sleep(4); kare(s, 'bios-konsol')
+    # RAM, arayüz boştayken ölçülür
+    tus(s, 'ctrl-alt-f2'); time.sleep(5); yaz(s, 'free -m;localectl;systemctl --failed;uptime;wc -c .cache/orbix/orbixd.log\n'); time.sleep(4); kare(s, 'bios-konsol'); tus(s, 'ctrl-alt-f7'); time.sleep(4)
+    # tarayıcı kısayolları hiçbir şey açmamalı
+    for k in ('f12', 'ctrl-shift-i', 'ctrl-shift-j', 'ctrl-shift-c', 'ctrl-p', 'ctrl-u', 'f5', 'ctrl-r', 'f11', 'ctrl-n', 'ctrl-t', 'ctrl-w'): tus(s, k); time.sleep(1)
+    kare(s, 'kisayol')
+    # terminalden ilk kurulum: paket listesi kendiliğinden inmeli
+    tus(s, 'ctrl-alt-t'); time.sleep(4); yaz(s, 'sudo apt install btop\n'); time.sleep(60); kare(s, 'apt-btop'); yaz(s, 'btop\n'); time.sleep(5); kare(s, 'btop'); tus(s, 'q'); time.sleep(1); tus(s, 'alt-f4'); time.sleep(2)
+    # mağaza: ara, kur, aç
+    tik(512, 755); time.sleep(5); kare(s, 'magaza'); yaz(s, 'htop'); time.sleep(4); kare(s, 'magaza-ara'); tik(739, 204); time.sleep(2); kare(s, 'magaza-kuruyor'); time.sleep(30); kare(s, 'magaza-kuruldu'); tik(739, 204); time.sleep(5); kare(s, 'magaza-acildi')
 ILERI = (1008, 675)   # sihirbazın "Sonraki" düğmesi (1280x800)
 def kur(s, ad):
     time.sleep(8); tus(s, 'down', 'up', 'down'); time.sleep(1); tus(s, 'ret'); time.sleep(150); kare(s, ad + '-1')
