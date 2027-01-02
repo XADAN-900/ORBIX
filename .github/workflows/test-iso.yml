@@ -51,12 +51,15 @@ jobs:
           github-token: ${{ github.token }}
       - name: VirtualBox
         if: ${{ inputs.vbox }}
+        env:
+          SEC: ${{ inputs.sec }}
         run: |
           sudo apt-get update -qq
           echo virtualbox-ext-pack virtualbox-ext-pack/license select true | sudo debconf-set-selections
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq linux-headers-$(uname -r) virtualbox imagemagick >/tmp/vb.log 2>&1 || tail -20 /tmp/vb.log
           sudo rmmod kvm_intel kvm_amd kvm 2>/dev/null || true
           sudo modprobe vboxdrv && sudo modprobe vboxnetflt; VBoxManage --version; lsmod | grep -i vbox
+          [ -n "$SEC" ] && { sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso bios kipler; exit 0; }
           sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso bios
           sudo python3 tools/vbox-test.py ORBIX-OS-amd64.iso efi
       - if: ${{ !inputs.vbox && !inputs.katalog }}

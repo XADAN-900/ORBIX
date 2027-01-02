@@ -23,7 +23,10 @@ def kare(ad):
     b = base64.b64encode(open(j, 'rb').read()).decode()
     for i in range(0, len(b), 4000): print(f'@@vbox-{FW}-{ad}@@{b[i:i+4000]}', flush=True)
 def tus(*k): vb('controlvm', N, 'keyboardputscancode', *k)
-time.sleep(9); tus('e0', '50', 'e0', 'd0'); time.sleep(1); tus('e0', '48', 'e0', 'c8'); time.sleep(1); kare('menu')
+time.sleep(9)
+if len(sys.argv) > 3:   # yalnız GRUB'un gördüğü ekran kipleri
+    tus('2e', 'ae'); time.sleep(2); vb('controlvm', N, 'keyboardputstring', 'terminal_output console; videoinfo\n'); time.sleep(3); kare('kipler'); vb('controlvm', N, 'poweroff'); raise SystemExit
+tus('e0', '50', 'e0', 'd0'); time.sleep(1); tus('e0', '48', 'e0', 'c8'); time.sleep(1); kare('menu')
 tus('1c', '9c'); time.sleep(4); kare('yukleme'); time.sleep(14); kare('acilis')
 time.sleep(70); kare('masaustu')
 vb('controlvm', N, 'poweroff')

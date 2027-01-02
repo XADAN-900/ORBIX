@@ -44,7 +44,7 @@ CATS = [('Game', 'Games'), ('Development', 'Development'), ('IDE', 'Development'
         ('Education', 'Education'), ('Science', 'Education'), ('Office', 'Office'), ('Network', 'Internet'), ('WebBrowser', 'Internet'), ('Settings', 'System'), ('System', 'System'), ('Utility', 'Utilities')]
 def pick(d, l):
     if not isinstance(d, dict): return d or ''
-    return d.get(l) or next((v for k, v in d.items() if k.split('_')[0] == l), None) or d.get('C') or d.get('en') or ''
+    return d.get(l) or next((v for k, v in d.items() if str(k).split('_')[0] == l), None) or d.get('C') or d.get('en') or ''
 def accent(im):
     """logonun baskın canlı rengi: mağaza kartlarının zemini bundan türetilir"""
     s = im.convert('RGBA').resize((24, 24)); best = {}
