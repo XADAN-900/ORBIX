@@ -1,0 +1,89 @@
+#!/usr/bin/python3 -I
+"""ORBIX Mağaza yardımcısı (root, pkexec ile). Yalnız Debian depolarındaki paketleri kurar, kaldırır, günceller.
+  orbix-pkg refresh | install PAKET... | remove PAKET | upgrade
+Çıktı satırları:  P <yüzde> <aşama>   |   E <hata kodu> [ayrıntı]   |   OK"""
+import glob, os, re, subprocess, sys, time
+ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C.UTF-8', 'DEBIAN_FRONTEND': 'noninteractive', 'APT_LISTCHANGES_FRONTEND': 'none', 'HOME': '/root'}
+OPT = ['-y', '-q', '-o', 'DPkg::Lock::Timeout=90', '-o', 'Dpkg::Options::=--force-confdef', '-o', 'Dpkg::Options::=--force-confold', '-o', 'Dpkg::Use-Pty=0', '-o', 'Acquire::Retries=3']
+# bunlar giderse ORBIX açılmaz ya da ağ/oturum gider
+KEEP = set('chromium python3 openbox lightdm lightdm-gtk-greeter sudo pkexec polkitd network-manager xserver-xorg-core wmctrl xdotool x11-utils x11-xserver-utils dbus-user-session apt dpkg systemd bash coreutils libc6 fonts-inter pipewire udisks2 feh xterm'.split())
+
+def say(*a): print(*a, flush=True)
+def fail(code, d=''): say('E', code, d.replace('\n', ' ')[:300]); sys.exit(1)
+def lists(): return glob.glob('/var/lib/apt/lists/*_Packages*')
+
+def classify(t):
+    if re.search(r'Unable to locate package|has no installation candidate|Couldn.t find any package', t): return 'not-found'
+    if re.search(r'Could not resolve|Temporary failure|Failed to fetch|Unable to connect|Network is unreachable|Connection (failed|timed out)', t): return 'network'
+    if re.search(r'enough free space|No space left', t): return 'space'
+    if re.search(r'Could not get lock|Unable to acquire', t): return 'busy'
+    if re.search(r'unmet dependencies|held broken', t): return 'deps'
+    return 'failed'
+
+def run(args, lo, hi, stage):
+    r, w = os.pipe(); log = []
+    p = subprocess.Popen(['apt-get', *OPT, '-o', f'APT::Status-Fd={w}', *args], env=ENV, pass_fds=[w], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    os.close(w)
+    import threading
+    th = threading.Thread(target=lambda: log.extend(p.stdout), daemon=True); th.start()
+    last = (-1, '')
+    for l in os.fdopen(r, errors='replace'):
+        f = l.rstrip('\n').split(':')
+        if len(f) < 3: continue
+        try: pc = float(f[2])
+        except ValueError: continue
+        # indirme ilk yarı, kurma ikinci yarı
+        if f[0] == 'dlstatus': v, st = lo + (hi - lo) * (pc / 200 if stage != 'refresh' else pc / 100), 'refresh' if stage == 'refresh' else 'download'
+        elif f[0] == 'pmstatus': v, st = lo + (hi - lo) * (.5 + pc / 200 if stage != 'remove' else pc / 100), stage
+        else: continue
+        k = (int(v), st)
+        if k != last: last = k; say('P', *k)
+    p.wait(); th.join(5); return p.returncode, ''.join(log[-60:])
+
+def refresh(force=False):
+    l = lists()
+    if not force and l and time.time() - max(os.path.getmtime(x) for x in l + ['/var/lib/apt/lists']) < 86400: return 0
+    say('P', 0, 'refresh'); rc, t = run(['update'], 0, 20, 'refresh')
+    bad = rc or re.search(r'^(E:|W: Failed to fetch)', t, re.M)
+    if bad and not lists(): fail(classify(t) if classify(t) != 'failed' else 'network', t[-200:])
+    return 1
+
+def simulate(args):
+    p = subprocess.run(['apt-get', '-s', *OPT, *args], env=ENV, capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr, set(re.findall(r'^(?:Remv|Purg) (\S+)', p.stdout, re.M))
+
+def main():
+    if os.geteuid(): fail('root')
+    a, pk = (sys.argv[1] if len(sys.argv) > 1 else ''), sys.argv[2:]
+    if any(not re.fullmatch(r'[a-z0-9][a-z0-9+.-]{1,80}', p) for p in pk) or len(pk) > 20: fail('invalid')
+    if a == 'refresh': refresh(True)
+    elif a == 'install' and pk:
+        fresh = refresh()
+        for tur in (0, 1):
+            rc, t, rem = simulate(['install', *pk])
+            if not rc:
+                if rem & KEEP: fail('protected', ' '.join(sorted(rem & KEEP)))
+                rc, t = run(['install', *pk], 20, 100, 'install')
+                if not rc: break
+            c = classify(t)
+            # liste eskiyse (404 / bulunamadı) bir kez yenileyip tekrar dene
+            if tur == 0 and not fresh and c in ('not-found', 'network', 'deps'): refresh(True); continue
+            subprocess.run(['dpkg', '--configure', '-a', '--force-confold'], env=ENV, stdin=subprocess.DEVNULL, capture_output=True)
+            fail(c, t[-300:])
+        subprocess.run(['apt-get', 'clean'], env=ENV)
+    elif a == 'remove' and len(pk) == 1:
+        rc, t, rem = simulate(['remove', *pk])
+        if rc: fail(classify(t), t[-200:])
+        if rem & KEEP or pk[0] in KEEP: fail('protected', ' '.join(sorted(rem & KEEP)))
+        rc, t = run(['remove', '--auto-remove', *pk] if not simulate(['remove', '--auto-remove', *pk])[2] & KEEP else ['remove', *pk], 0, 100, 'remove')
+        if rc: fail(classify(t), t[-300:])
+    elif a == 'upgrade':
+        refresh()
+        rc, t, rem = simulate(['upgrade'])
+        if rc: fail(classify(t), t[-200:])
+        rc, t = run(['upgrade'], 20, 100, 'install')
+        if rc: fail(classify(t), t[-300:])
+        subprocess.run(['apt-get', 'clean'], env=ENV)
+    else: fail('invalid')
+    say('OK')
+main()

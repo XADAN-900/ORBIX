@@ -5,3 +5,9 @@ polkit.addRule(function(action, subject) {
     return polkit.Result.YES;
   }
 });
+// Mağaza: aynı yönetici kullanıcı, imzalı Debian depolarından parola sormadan uygulama kurup kaldırabilir.
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.orbix.store.manage" && subject.local && subject.active && subject.isInGroup("sudo")) {
+    return polkit.Result.YES;
+  }
+});

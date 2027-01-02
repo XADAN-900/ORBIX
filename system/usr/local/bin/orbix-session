@@ -17,13 +17,12 @@ mkdir -p "$HOME/.config/openbox"
 pgrep -u "$(id -u)" pipewire >/dev/null 2>&1 || { pipewire >/dev/null 2>&1 & pipewire-pulse >/dev/null 2>&1 & wireplumber >/dev/null 2>&1 & }
 
 openbox --config-file "$HOME/.config/openbox/rc.xml" >"$LOG/openbox.log" 2>&1 &
+export ORBIX_READY="$LOG/hazir"; rm -f "$ORBIX_READY"
+export MALLOC_ARENA_MAX=2      # çok iş parçacıklı süreçlerde glibc'nin bellek israfını önler
 python3 $O/orbixd/orbixd.py >"$LOG/orbixd.log" 2>&1 &
 
 # arka ucun hazır olmasını bekle
-i=0; while [ $i -lt 60 ]; do
-  python3 -c "import socket;socket.create_connection(('127.0.0.1',$ORBIX_PORT),0.2)" 2>/dev/null && break
-  i=$((i+1)); sleep 0.1
-done
+i=0; while [ $i -lt 120 ] && [ ! -e "$ORBIX_READY" ]; do i=$((i+1)); sleep 0.05; done
 
 # ekran boyutu
 SZ=$(xrandr --current 2>/dev/null | awk '/\*/{print $1; exit}'); W=${SZ%x*}; H=${SZ#*x}; : "${W:=1280}" "${H:=720}"
@@ -35,7 +34,7 @@ case " $(cat /proc/cmdline) " in *" orbix.kur "*) (sleep 9; /usr/local/bin/orbix
 
 BROWSER=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
 # Ekran kartı sürücüsü yoksa (sanal makine vb.) işlemciyle çizim hem daha akıcı hem bozulmasızdır
-GPU="--disable-gpu"
+GPU="--disable-gpu --in-process-gpu"
 for d in /sys/class/drm/card*/device/driver; do
   case "$(basename "$(readlink -f "$d")")" in i915|xe|amdgpu|radeon|nouveau|nvidia) GPU="--enable-gpu-rasterization";; esac
 done
@@ -46,9 +45,14 @@ while [ $fails -lt 4 ]; do
   "$BROWSER" --class=orbix-shell --user-data-dir="$HOME/.cache/orbix-shell" \
     --app="http://127.0.0.1:$ORBIX_PORT/$Q" --window-position=0,0 --window-size="$W,$H" \
     --no-first-run --no-default-browser-check --password-store=basic --ozone-platform=x11 \
-    --disable-features=Translate,MediaRouter --disable-infobars --noerrdialogs \
+    --disable-features=Translate,MediaRouter,OptimizationHints,OptimizationGuideModelDownloading,AudioServiceOutOfProcess,SpareRendererForSitePerProcess,AutofillServerCommunication,GlobalMediaControls,Reporting,SegmentationPlatform \
+    --enable-features=NetworkServiceInProcess2 --disable-infobars --noerrdialogs \
+    --disable-extensions --disable-component-update --disable-background-networking --disable-sync --disable-domain-reliability \
+    --disable-breakpad --disable-default-apps --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages \
+    --metrics-recording-only --no-pings --disable-spell-checking --process-per-site --disable-site-isolation-trials --num-raster-threads=2 \
+    --disk-cache-size=16777216 --js-flags="--optimize-for-size --max-old-space-size=256" \
     --disable-session-crashed-bubble --overscroll-history-navigation=0 --disable-pinch \
-    --renderer-process-limit=2 --force-dark-mode $GPU \
+    --renderer-process-limit=1 --force-dark-mode $GPU \
     >"$LOG/shell.log" 2>&1
   [ $(( $(date +%s) - start )) -lt 5 ] && fails=$((fails+1)) || fails=0
 done

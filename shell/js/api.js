@@ -7,6 +7,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---- ikonlar: gradyanlı yuvarlak kare + beyaz çizgi simge ---- */
 const GLYPH = {
+  store: '<path d="M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', book: '<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5zM12 6v13"/>', usb: '<rect x="7" y="9" width="10" height="12" rx="2"/><path d="M9 9V3h6v6"/>',
   files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   terminal: '<path d="M5 7l5 5-5 5M12 18h7"/>',
   notes: '<path d="M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h6"/>',
@@ -36,6 +37,7 @@ const GLYPH = {
   power: '<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
 };
 const GRAD = {
+  store: ['#39c2ff', '#0a6cff'],
   files: ['#4cc2ff', '#1f6bff'], terminal: ['#3a3f52', '#14161f'], notes: ['#ffd84a', '#ff9f1a'], calc: ['#ff9b3d', '#ff5a36'],
   settings: ['#9aa3b8', '#5a6278'], monitor: ['#38e0a4', '#13a07a'], clock: ['#7b8cff', '#4b3fd6'], about: ['#8ec5ff', '#5a7bff'],
   launcher: ['#7a7fff', '#a15bff'], mc: ['#5fb0ff', '#6b5bff'], trash: ['#b7bdcd', '#7d8499'], app: ['#8a93ad', '#566079']

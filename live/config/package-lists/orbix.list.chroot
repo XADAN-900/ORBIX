@@ -51,6 +51,8 @@ dosfstools
 xdg-utils
 xdg-user-dirs
 feh
+# --- az RAM: sıkıştırılmış bellek içi takas
+systemd-zram-generator
 adwaita-icon-theme
 hicolor-icon-theme
 # --- açılış ekranı

@@ -6,7 +6,7 @@ systemctl enable lightdm.service NetworkManager.service bluetooth.service || tru
 # varsayılan oturum: orbix
 update-alternatives --set x-session-manager /usr/bin/openbox-session 2>/dev/null || true
 echo "ORBIX OS" > /etc/orbix-release
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ORBIX OS 1.1 (Debian 13)"/' /etc/os-release || true
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ORBIX OS 1.2 (Debian 13)"/' /etc/os-release || true
 
 # giriş: bu paket yoksa canlı kullanıcı oluşmaz ve otomatik giriş çalışmaz
 dpkg -s user-setup >/dev/null
@@ -34,8 +34,8 @@ sed -i '/^ *- sources-media/d' $C/settings.conf          # ISO içinde paket dep
 printf -- '---\nbackend: apt\nskip_if_no_internet: false\nupdate_db: false\noperations:\n  - try_remove:\n      - live-boot\n      - live-boot-initramfs-tools\n      - live-config\n      - live-config-systemd\n      - calamares-settings-debian\n      - calamares\n' > $C/modules/packages.conf
 printf '\ndefaultDesktopEnvironment:\n    executable: "/usr/local/bin/orbix-session"\n    desktopFile: "orbix"\n' >> $C/modules/displaymanager.conf
 sed -i -e 's/^\( *productName:\).*/\1 "ORBIX OS"/' -e 's/^\( *shortProductName:\).*/\1 "ORBIX"/' \
-  -e 's/^\( *versionedName:\).*/\1 "ORBIX OS 1.1"/' -e 's/^\( *shortVersionedName:\).*/\1 "ORBIX 1.1"/' \
-  -e 's/^\( *bootloaderEntryName:\).*/\1 "ORBIX"/' -e 's|^\( *version:\).*|\1 "1.1"|' -e 's|^\( *shortVersion:\).*|\1 "1.1"|' \
+  -e 's/^\( *versionedName:\).*/\1 "ORBIX OS 1.2"/' -e 's/^\( *shortVersionedName:\).*/\1 "ORBIX 1.2"/' \
+  -e 's/^\( *bootloaderEntryName:\).*/\1 "ORBIX"/' -e 's|^\( *version:\).*|\1 "1.2"|' -e 's|^\( *shortVersion:\).*|\1 "1.2"|' \
   $C/branding/debian/branding.desc
 cp /opt/orbix/kurulum/* $C/branding/debian/ && rm -rf /opt/orbix/kurulum
 sed -i -e 's/^\( *SidebarBackground:\).*/\1 "#0b0f20"/' -e 's/^\( *SidebarBackgroundCurrent:\).*/\1 "#2f6bff"/' -e 's/^\( *SidebarText:\).*/\1 "#c3cde6"/' -e 's|^\( *productUrl:\).*|\1 "https://github.com/XADAN-900/ORBIX"|' -e 's|^\( *supportUrl:\).*|\1 "https://github.com/XADAN-900/ORBIX/issues"|' -e '/knownIssuesUrl:/d' -e '/releaseNotesUrl:/d' $C/branding/debian/branding.desc
@@ -69,4 +69,8 @@ for f in $C/modules/plymouthcfg.conf /usr/share/calamares/modules/plymouthcfg.co
 printf -- '---\nplymouth_theme: orbix\n' > $C/modules/plymouthcfg.conf
 # ekran kartı sürücüsü erken yüklensin (açılış ekranı ilk saniyede gelsin, çözünürlük ortada zıplamasın)
 printf 'FRAMEBUFFER=y\n' > /etc/initramfs-tools/conf.d/splash
+# --- az kaynak: arka planda gereksiz çalışanlar kapalı
+for u in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service dpkg-db-backup.timer; do systemctl mask "$u" 2>/dev/null || true; done
+[ -x /usr/local/lib/orbix/orbix-pkg ] && [ -s /usr/share/orbix/store/katalog.en.json ]
+cat /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
 update-initramfs -u

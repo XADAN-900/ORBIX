@@ -1,0 +1,54 @@
+# ORBIX OS açılış teması
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "crop"
+desktop-color: "#05060d"
+terminal-font: "OrbixM Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
+# gezegen + yörüngede geri sayım
++ circular_progress {
+  id = "__timeout__"
+  left = 50%-64
+  top = 50%-292
+  width = 128
+  height = 128
+  center_bitmap = "orb-800.png"
+  tick_bitmap = "tick.png"
+  num_ticks = 60
+  ticks_disappear = true
+  start_angle = -64
+}
++ image { left = 50%-64 top = 50%-292 width = 128 height = 128 file = "orb-800.png" }
++ image { left = 50%-125 top = 50%-160 width = 250 height = 38 file = "wordmark-800.png" }
+
++ boot_menu {
+  left = 50%-270
+  top = 50%-112
+  width = 540
+  height = 320
+  menu_pixmap_style = "panel800_*.png"
+  item_font = "Orbix800 Regular 17"
+  selected_item_font = "Orbix800 Regular 17"
+  item_color = "#c3cde6"
+  selected_item_color = "#ffffff"
+  item_pixmap_style = "item800_*.png"
+  selected_item_pixmap_style = "sel800_*.png"
+  item_height = 24
+  item_padding = 0
+  item_spacing = 24
+  icon_width = 24
+  icon_height = 24
+  item_icon_space = 12
+  scrollbar = true
+  scrollbar_width = 4
+  scrollbar_frame = "sb_*.png"
+  scrollbar_thumb = "th_*.png"
+}
+
++ label { id = "__timeout__" left = 0 top = 50%+216 width = 100% align = "center" font = "OrbixK800 Regular 13" color = "#dbe6ff" text = "Starts automatically in %d s" }
++ label { left = 0 top = 50%+236 width = 100% align = "center" font = "OrbixK800 Regular 13" color = "#8fa0c8" text = "Up / Down: select     Enter: start     Esc: back     E: edit" }

@@ -29,7 +29,7 @@ for comp in ('main', 'contrib'):
             cur = {}
         elif l[0] != ' ' and ': ' in l:
             k, v = l.split(': ', 1)
-            if k in ('Package', 'Version', 'Size', 'Installed-Size', 'Section', 'Homepage'): cur[k] = v
+            if k in ('Package', 'Version', 'Size', 'Installed-Size', 'Section', 'Homepage', 'Description'): cur[k] = v
 print(len(pk), 'paket')
 # --- kullanım sıralaması (popcon): "popüler" listesi için
 pop = {}
@@ -56,12 +56,15 @@ def accent(im):
     if not best: return '#5b6b8c'
     w, r, g, b = max(best.values()); return '#%02x%02x%02x' % (int(r / w), int(g / w), int(b / w))
 
+# AppStream kaydı ya da logosu olmayan ama aranan araçlar: mağaza bunlara kendi simgesini çizer
+EXTRA = {'btop': 'btop++', 'htop': 'htop', 'git': 'Git', 'neovim': 'Neovim', 'tmux': 'tmux', 'fastfetch': 'fastfetch', 'ffmpeg': 'FFmpeg', 'nodejs': 'Node.js', 'docker.io': 'Docker', 'zsh': 'Zsh', 'fish': 'fish', 'ncdu': 'ncdu',
+         'nmap': 'Nmap', 'ranger': 'ranger', 'wget': 'Wget', 'python3-pip': 'pip', 'build-essential': 'Build Essential', 'cmatrix': 'cmatrix', 'tldr': 'tldr', 'ripgrep': 'ripgrep', 'fzf': 'fzf', 'bat': 'bat', 'openssh-server': 'OpenSSH Server', 'yt-dlp': 'yt-dlp', 'default-jdk': 'Java JDK', 'golang': 'Go', 'rustc': 'Rust', 'php': 'PHP', 'mariadb-server': 'MariaDB', 'nginx': 'nginx'}
 apps, seen = [], set()
 for comp in ('main', 'contrib'):
     raw = get(f'{BASE}/{comp}/dep11/Components-amd64.yml.gz', must=comp == 'main')
     if not raw: continue
     tars = {}
-    for sz in (128, 64):
+    for sz in (128, 64, 48):
         t = get(f'{BASE}/{comp}/dep11/icons-{sz}x{sz}.tar.gz', must=False)
         if t:
             tf = tarfile.open(fileobj=io.BytesIO(t)); tars[sz] = {os.path.basename(m.name): tf.extractfile(m).read() for m in tf if m.isfile()}
@@ -73,10 +76,11 @@ for comp in ('main', 'contrib'):
         c = d.get('Categories') or []
         if p in seen and not p.startswith('libreoffice'): continue
         png = None
-        for sz in (128, 64):
+        for sz in (128, 64, 48):
             for ic in (d.get('Icon') or {}).get('cached', []):
                 if ic.get('width') == sz and ic['name'] in tars.get(sz, {}): png = tars[sz][ic['name']]; break
             if png: break
+        if p in EXTRA: print('bilgi', p, d.get('Type'), d.get('Icon'), 'logo' if png else 'LOGO YOK')
         if not png: continue
         aid = re.sub(r'[^a-z0-9.+-]', '-', (p if p not in seen else d['ID']).lower()); seen.add(p)
         try: im = Image.open(io.BytesIO(png)).convert('RGBA')
@@ -95,11 +99,16 @@ for comp in ('main', 'contrib'):
                      'kw': ' '.join(str(x) for x in (pick(d.get('Keywords'), 'en') or [])[:8]).lower(),
                      '_': {'desc': {l: pick(d.get('Description'), l) for l in LANGS}, 'shots': shots[:6], 'ver': q['Version'], 'inst': int(q.get('Installed-Size', 0)) * 1024, 'lic': d.get('ProjectLicense') or '',
                            'dev': pick(dev.get('name') if isinstance(dev, dict) else dev, 'en') or pick(d.get('DeveloperName'), 'en') or '', 'url': (d.get('Url') or {}).get('homepage') or q.get('Homepage') or ''}})
+for p, n in EXTRA.items():
+    if p in seen or p not in pk: continue
+    q = pk[p]; t = q.get('Description', ''); t = t[:1].upper() + t[1:]
+    apps.append({'id': p, 'pkg': p, 'cat': 'Terminal tools', 'col': '#3a4152', 'pop': pop.get(p, 0), 'size': int(q.get('Size', 0)), 'name': {l: n for l in LANGS}, 'sum': {l: t for l in LANGS}, 'kw': '', 'noicon': 1,
+                 '_': {'desc': {'en': ''}, 'shots': [], 'ver': q['Version'], 'inst': int(q.get('Installed-Size', 0)) * 1024, 'lic': '', 'dev': '', 'url': q.get('Homepage', '')}})
 apps.sort(key=lambda a: -a['pop'])
 for a in apps:
     json.dump(a.pop('_'), open(f"{OUT}/app/{a['id']}.json", 'w'), ensure_ascii=False, separators=(',', ':'))
 for l in LANGS:   # dil başına küçük liste
-    json.dump([[a['id'], a['pkg'], a['name'][l], a['sum'][l], a['cat'], a['col'], a['size'], a['kw']] for a in apps], open(f'{OUT}/katalog.{l}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump([[a['id'], a['pkg'], a['name'][l], a['sum'][l], a['cat'], a['col'], a['size'], a['kw'], 0 if a.get('noicon') else 1] for a in apps], open(f'{OUT}/katalog.{l}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 cs = {}
 for a in apps: cs[a['cat']] = cs.get(a['cat'], 0) + 1
 du = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(OUT) for f in fs)

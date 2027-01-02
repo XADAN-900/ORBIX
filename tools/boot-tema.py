@@ -26,7 +26,7 @@ for _ in range(420):
     img[sy, sx] += b
     if b > 150: img[sy-1:sy+2, sx-1:sx+2] += b * .22
 # ufuk: aşağıda dev gezegenin parlayan kenarı
-R, cy0 = 2600, 975 + 2600
+R, cy0 = 2600, 1046 + 2600
 d = np.sqrt((x - W/2) ** 2 + (y - cy0) ** 2) - R
 fall = np.exp(-((x - W/2) / 760) ** 2)
 inside = (d < 0)
@@ -135,7 +135,29 @@ for name, ww, c in (('track.png', 170, (255, 255, 255, 30)), ('glow.png', 56, (1
     k = Image.new('RGBA', (ww * S, 3 * S)); ImageDraw.Draw(k).rounded_rectangle([0, 0, ww*S - 1, 3*S - 1], 1.5 * S, fill=c); k.resize((ww, 3), Image.LANCZOS).save(f'{L}/{name}')
 
 # --- menüden sonra, çekirdek yüklenirken görünen kare (her çözünürlük için ayrı: esneme olmasın); plymouth ile aynı yerleşim
-for m in ('1920x1080', '1600x900', '1440x900', '1366x768', '1280x800', '1280x720', '1024x768'):
+for m in ('1920x1080', '1024x768'):
     ww, hh = map(int, m.split('x')); k = Image.new('RGBA', (ww, hh), (5, 6, 10, 255))
-    k.alpha_composite(o.resize((180, 180), Image.LANCZOS), (ww // 2 - 90, hh // 2 - 130)); k.alpha_composite(w.resize((250, 39), Image.LANCZOS), (ww // 2 - 125, hh // 2 + 62))
+    z = 1 if hh > 700 else .8 if hh == 600 else .68; q = lambda v: int(v * z)
+    k.alpha_composite(o.resize((q(180), q(180)), Image.LANCZOS), (ww // 2 - q(90), hh // 2 - q(130))); k.alpha_composite(w.resize((q(250), q(39)), Image.LANCZOS), (ww // 2 - q(125), hh // 2 + q(62)))
     k.convert('RGB').save(f'{T}/yukle-{m}.png', optimize=True)
+
+# --- küçük ekran düzenleri: 800x600 ve 1024x768 (VirtualBox, eski tip BIOS). Büyük düzenin ölçeklenmiş hali; hiçbir öğe binmez
+big = open(T + '/theme.txt', encoding='utf-8').read()
+def small(tag, orb, wm, fnt, fk, width, e, ih, step, pad, top):
+    # top: gezegen, yazı, menü, sayaç, ipucu satırlarının ekran ortasına göre yeri
+    o.resize((orb, orb), Image.LANCZOS).save(f'{T}/orb-{tag}.png'); w.resize((wm, int(wm * 56 / 360)), Image.LANCZOS).save(f'{T}/wordmark-{tag}.png')
+    nine(f'panel{tag}', pad - 2, (20, 26, 48, 150), (150, 180, 255, 62), pad); nine(f'sel{tag}', e, (48, 112, 255, 205), (170, 205, 255, 190), e); nine(f'item{tag}', e, (0, 0, 0, 0), (0, 0, 0, 0), e)
+    for ttf, nm, sz, out in (('Inter-Medium', f'Orbix{tag}', fnt, f'orbix-{tag}'), ('Inter-Regular', f'OrbixK{tag}', fk, f'orbixk-{tag}')):
+        subprocess.run(['grub-mkfont', '-n', nm, '-s', str(sz), *rngs, '-o', f'{T}/{out}.pf2', f'{F}{ttf}.otf'], check=True, stderr=subprocess.DEVNULL)
+    h = 5 * step + ih + 2 * e + 2 * pad; P = lambda v: '50%' + ('+' if v >= 0 else '-') + str(abs(v))
+    rep = [('left = 50%-90\n  top = 50%-350\n  width = 180\n  height = 180\n  center_bitmap = "orb.png"', f'left = 50%-{orb // 2}\n  top = {P(top[0])}\n  width = {orb}\n  height = {orb}\n  center_bitmap = "orb-{tag}.png"'),
+           ('left = 50%-90 top = 50%-350 width = 180 height = 180 file = "orb.png"', f'left = 50%-{orb // 2} top = {P(top[0])} width = {orb} height = {orb} file = "orb-{tag}.png"'),
+           ('left = 50%-180 top = 50%-166 width = 360 height = 56 file = "wordmark.png"', f'left = 50%-{wm // 2} top = {P(top[1])} width = {wm} height = {int(wm * 56 / 360)} file = "wordmark-{tag}.png"'),
+           ('left = 50%-310\n  top = 50%-98\n  width = 620\n  height = 396', f'left = 50%-{width // 2}\n  top = {P(top[2])}\n  width = {width}\n  height = {h}'),
+           ('"panel_*.png"', f'"panel{tag}_*.png"'), ('"sel_*.png"', f'"sel{tag}_*.png"'), ('"item_*.png"', f'"item{tag}_*.png"'), ('Orbix Regular 20', f'Orbix{tag} Regular {fnt}'), ('OrbixK Regular 14', f'OrbixK{tag} Regular {fk}'),
+           ('item_height = 28', f'item_height = {ih}'), ('item_spacing = 30', f'item_spacing = {step - ih}'), ('icon_width = 28\n  icon_height = 28', f'icon_width = {ih}\n  icon_height = {ih}'), ('item_icon_space = 18', 'item_icon_space = 12'), ('50%+308', P(top[2] + h + top[3])), ('50%+332', P(top[2] + h + top[4]))]
+    t = big
+    for a, b in rep:
+        assert a in t, a; t = t.replace(a, b)
+    open(f'{T}/theme-{tag}.txt', 'w', encoding='utf-8').write(t)
+small('800', 128, 250, 17, 13, 540, 10, 24, 48, 18, (-292, -160, -112, 8, 28))

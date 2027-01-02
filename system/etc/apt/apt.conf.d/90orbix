@@ -1,0 +1,3 @@
+// Paket listeleri sıkıştırılmış durur: diskte (canlı sistemde RAM'de) ~150 MB yerine ~30 MB
+Acquire::GzipIndexes "true";
+Acquire::Languages "none";

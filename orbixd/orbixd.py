@@ -18,7 +18,7 @@ ROOT = os.path.realpath(os.environ.get('ORBIX_SHELL') or os.path.join(HERE, '..'
 PORT = int(os.environ.get('ORBIX_PORT', '7777'))
 TOKEN = secrets.token_urlsafe(24)
 HOME = os.path.expanduser('~')
-VERSION = '1.1'
+VERSION = '1.2'
 LANG = (os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG') or 'en_US.UTF-8')
 if LANG in ('C', 'POSIX') or LANG.startswith('C.'):
     LANG = 'en_US.UTF-8'
@@ -146,16 +146,21 @@ def load_apps(force=False):
 
 
 def public_app(e):
-    return {k: e[k] for k in ('id', 'name', 'icon', 'cat', 'desc')}
+    return {k: e[k] for k in ('id', 'name', 'icon', 'cat', 'desc', 'term')}
+
+
+def app_args(aid):
+    e = load_apps()['by'].get(aid)
+    if e:
+        return shlex.split(re.sub(r'%[fFuUdDnNickvm]', '', e['exec']).replace('%%', '%'))
+    if re.fullmatch(r'[a-z0-9][a-z0-9+.-]+', aid) and os.path.exists('/usr/bin/' + aid):   # .desktop dosyası olmayan terminal aracı
+        return ['/usr/bin/' + aid]
+    raise ValueError('app not found')
 
 
 def launch_app(aid):
-    e = load_apps()['by'].get(aid)
-    if not e:
-        raise ValueError('app not found')
-    cmd = re.sub(r'%[fFuUdDnNickvm]', '', e['exec']).replace('%%', '%')
-    args = shlex.split(cmd)
-    if e['term']:
+    args = app_args(aid)
+    if load_apps()['by'].get(aid, {}).get('term'):
         args = ['xterm', '-e'] + args
     subprocess.Popen(args, start_new_session=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=HOME)
@@ -339,7 +344,7 @@ def fit_shell(geo=None):
             sh(['wmctrl', '-i', '-r', p[0], '-e', f'0,0,0,{geo[0]},{geo[1]}'])
 
 
-EV = {'cv': threading.Condition(), 'n': 0, 'wins': {'ev': 'wins', 'wins': [], 'shell': True}, 'disks': 0}
+EV = {'cv': threading.Condition(), 'n': 0, 'wins': {'ev': 'wins', 'wins': [], 'shell': True}, 'disks': 0, 'apps': 0, 'store': None}
 
 
 def emit(**kw):
@@ -382,8 +387,16 @@ def watch_windows():
 
 def watch_disks():
     """Disk takma/çıkarma: yalnız /proc okunur (çok ucuz), değişince arayüze haber verilir."""
-    last = None
+    last, amt = None, None
     while True:
+        # uygulama kuruldu/kaldırıldı mı (mağazadan ya da terminalden apt ile)
+        try:
+            m = os.stat('/usr/share/applications').st_mtime_ns
+        except OSError:
+            m = 0
+        if amt is not None and m != amt:
+            load_apps(True); _icon_cache.clear(); emit(apps=EV['apps'] + 1)
+        amt = m
         try:
             now = open('/proc/partitions').read() + ''.join(l.split(' - ')[0].split(' ', 4)[4] for l in open('/proc/self/mountinfo') if ' - ' in l)
         except Exception:
@@ -394,9 +407,136 @@ def watch_disks():
         time.sleep(1.5)
 
 
+# ---------------------------------------------------------------- mağaza
+STORE_DIR = os.environ.get('ORBIX_STORE', '/usr/share/orbix/store')
+PKG_HELPER = ['pkexec', '/usr/local/lib/orbix/orbix-pkg'] if os.geteuid() else ['/usr/local/lib/orbix/orbix-pkg']
+PKG_RE = re.compile(r'[a-z0-9][a-z0-9+.-]{1,80}')
+SJ = {'cv': threading.Condition(), 'q': [], 'cur': None, 'on': False}
+_dpkg = {'m': 0, 'v': {}}
+AENV = dict(os.environ, LC_ALL='C.UTF-8')
+
+
+def installed():
+    """kurulu paketler {ad: sürüm}; dpkg durum dosyası değişmedikçe yeniden okunmaz"""
+    try:
+        m = os.stat('/var/lib/dpkg/status').st_mtime_ns
+    except OSError:
+        return {}
+    if m != _dpkg['m']:
+        v, name, ok = {}, None, False
+        with open('/var/lib/dpkg/status', encoding='utf-8', errors='replace') as f:
+            for l in f:
+                if l.startswith('Package: '): name, ok = l[9:-1], False
+                elif l.startswith('Status: '): ok = l.endswith(' installed\n')
+                elif l.startswith('Version: ') and ok: v[name] = l[9:-1]
+        _dpkg.update(m=m, v=v)
+    return _dpkg['v']
+
+
+def store_emit():
+    c = SJ['cur']
+    emit(store={'ev': 'store', 'job': dict(c) if c else None, 'queue': [dict(x) for x in SJ['q']]})
+
+
+def store_worker():
+    while True:
+        with SJ['cv']:
+            while not SJ['q']:
+                SJ['cur'] = None
+                if not SJ['cv'].wait(20):       # boşta kalınca iş parçacığı kapanır
+                    if not SJ['q']:
+                        SJ['on'] = False
+                        return
+            j = SJ['cur'] = SJ['q'].pop(0)
+        j.update(pct=0, stage='wait'); store_emit()
+        err = 'failed'
+        try:
+            p = subprocess.Popen(PKG_HELPER + [j['action']] + ([j['pkg']] if j['pkg'] else []), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
+            last = 0
+            for l in p.stdout:
+                f = l.split(None, 2)
+                if f and f[0] == 'P' and len(f) > 2:
+                    j.update(pct=int(f[1]), stage=f[2].strip())
+                    if time.time() - last > .15: last = time.time(); store_emit()
+                elif f and f[0] == 'E': err = f[1]; j['detail'] = f[2].strip() if len(f) > 2 else ''
+                elif f and f[0] == 'OK': err = ''
+            p.wait()
+        except Exception as e:
+            j['detail'] = str(e)
+        j.update(done=True, error=err, pct=100)
+        if j['action'] == 'refresh' or not err: _upd['t'] = 0
+        load_apps(True); _icon_cache.clear()
+        store_emit()
+        emit(apps=EV['apps'] + 1)
+
+
+def store_op(action, pkg):
+    if action not in ('install', 'remove', 'upgrade', 'refresh') or (action in ('install', 'remove') and not PKG_RE.fullmatch(pkg)):
+        raise ValueError('unknown action')
+    with SJ['cv']:
+        if not any(x['pkg'] == pkg and x['action'] == action for x in SJ['q'] + ([SJ['cur']] if SJ['cur'] and not SJ['cur'].get('done') else [])):
+            SJ['q'].append({'pkg': pkg, 'action': action, 'pct': 0, 'stage': 'wait', 'id': time.time_ns()})
+        if not SJ['on']:
+            SJ['on'] = True
+            threading.Thread(target=store_worker, daemon=True).start()
+        SJ['cv'].notify_all()
+    store_emit()
+
+
+def have_lists():
+    return bool(glob.glob('/var/lib/apt/lists/*_Packages*'))
+
+
+def store_search(q):
+    """Katalogda (logolu uygulamalar) olmayan bütün Debian paketlerinde arama"""
+    words = re.findall(r'[\w+.-]+', q.lower())[:4]
+    if not words or not have_lists():
+        return {'lists': have_lists(), 'r': []}
+    out = subprocess.run(['/usr/bin/apt-cache', 'search', '--'] + [re.escape(w) for w in words], capture_output=True, text=True, timeout=20, env=AENV).stdout
+    inst, r = installed(), []
+    for l in out.splitlines():
+        n, _, d = l.partition(' - ')
+        rank = 0 if n == words[0] else 1 if n.startswith(words[0]) else 2 if words[0] in n else 3
+        if re.search(r'-(dbgsym|dbg|dev|doc|data|common|l10n-.*|locale-.*)$', n) and rank: rank += 3
+        r.append((rank, len(n), n, d))
+    r.sort()
+    return {'lists': True, 'r': [{'pkg': n, 'sum': d, 'inst': n in inst} for _, _, n, d in r[:60]]}
+
+
+def store_info(pkg):
+    if not PKG_RE.fullmatch(pkg):
+        raise ValueError('not found')
+    r = {'inst': installed().get(pkg), 'lists': have_lists(), 'size': 0, 'n': 0}
+    if r['lists']:
+        t = subprocess.run(['/usr/bin/apt-cache', 'show', '--no-all-versions', pkg], capture_output=True, text=True, timeout=20, env=AENV).stdout
+        g = lambda k: (re.search(r'^%s: (.*)$' % k, t, re.M) or [0, ''])[1]
+        r.update(ver=g('Version'), url=g('Homepage'), section=g('Section'), isize=int(g('Installed-Size') or 0) * 1024, sum=g('Description(?:-en)?'))
+        if not r['inst']:     # bağımlılıklarla birlikte gerçek indirme boyutu
+            u = subprocess.run(['/usr/bin/apt-get', '-qq', '-y', '--print-uris', 'install', pkg], capture_output=True, text=True, timeout=30, env=AENV).stdout
+            z = re.findall(r"^'[^']+' \S+ (\d+)", u, re.M)
+            r.update(size=sum(map(int, z)), n=len(z))
+    # açılabilir mi: paketin .desktop dosyası ya da aynı adlı komutu
+    if r['inst']:
+        fl = subprocess.run(['dpkg', '-L', pkg], capture_output=True, text=True, env=AENV).stdout
+        ids = [x for x in re.findall(r'/usr/share/applications/(\S+)\.desktop', fl) if x in load_apps()['by']]
+        r['open'] = (pkg if pkg in ids else ids[0]) if ids else ''
+        r['cli'] = pkg if not ids and f'/usr/bin/{pkg}\n' in fl else ''
+    return r
+
+
+_upd = {'t': 0, 'r': []}
+
+
+def store_updates():
+    if time.time() - _upd['t'] > 300:
+        t = subprocess.run(['/usr/bin/apt-get', '-s', '-qq', 'upgrade'], capture_output=True, text=True, timeout=60, env=AENV).stdout if have_lists() else ''
+        _upd.update(t=time.time(), r=[{'pkg': a, 'old': b, 'new': c} for a, b, c in re.findall(r'^Inst (\S+) \[([^\]]+)\] \((\S+)', t, re.M)])
+    return {'lists': have_lists(), 'r': _upd['r']}
+
+
 # ---------------------------------------------------------------- terminal
 class Term:
-    def __init__(self, cols, rows, cwd):
+    def __init__(self, cols, rows, cwd, argv=None):
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             try:
@@ -405,6 +545,8 @@ class Term:
                 pass
             env = dict(os.environ, TERM='xterm-256color', COLORTERM='truecolor')
             shell = os.environ.get('SHELL') or '/bin/bash'
+            if argv:   # uygulama kapanınca kabuk açık kalsın
+                os.execvpe(shell, [shell, '-c', shlex.join(argv) + '; exec ' + shlex.quote(shell)], env)
             os.execvpe(shell, [shell], env)
         self.buf, self.dead = b'', False
         self.cv = threading.Condition()
@@ -771,7 +913,8 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
-        self.send_header('Cache-Control', 'no-store')
+        if 'Cache-Control' not in (extra or {}):
+            self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         for k, v in (extra or {}).items():
             self.send_header(k, v)
@@ -872,12 +1015,14 @@ class H(BaseHTTPRequestHandler):
                     if d: send(d.encode())
                     if dead: break
             else:
-                wins, dk = None, EV['disks']
+                wins, dk, ap, stv = None, EV['disks'], EV['apps'], EV['store']
                 while open_[0]:
                     with EV['cv']:
-                        if EV['wins'] is wins and EV['disks'] == dk:
+                        if EV['wins'] is wins and EV['disks'] == dk and EV['apps'] == ap and EV['store'] is stv:
                             EV['cv'].wait(30)
-                        w, k = EV['wins'], EV['disks']
+                        w, k, a, st = EV['wins'], EV['disks'], EV['apps'], EV['store']
+                    if a != ap: ap = a; send(b'{"ev":"apps"}')
+                    if st is not stv: stv = st; send(json.dumps(st).encode())
                     if w is not wins: wins = w; send(json.dumps(w).encode())
                     if k != dk: dk = k; send(b'{"ev":"disks"}')
             send(b'\x03\xe8', 8)
@@ -888,8 +1033,11 @@ class H(BaseHTTPRequestHandler):
     def static(self, path):
         if path in ('/', ''):
             path = '/index.html'
-        fp = os.path.realpath(os.path.join(ROOT, path.lstrip('/')))
-        if not (fp == ROOT or fp.startswith(ROOT + os.sep)) or not os.path.isfile(fp):
+        root = ROOT
+        if path.startswith('/store/'):
+            root, path = os.path.realpath(STORE_DIR), path[7:]
+        fp = os.path.realpath(os.path.join(root, path.lstrip('/')))
+        if not (fp == root or fp.startswith(root + os.sep)) or not os.path.isfile(fp):
             return self._send(404, 'not found', 'text/plain')
         data = open(fp, 'rb').read()
         if fp.endswith('index.html'):
@@ -897,7 +1045,7 @@ class H(BaseHTTPRequestHandler):
         ct = mimetypes.guess_type(fp)[0] or 'application/octet-stream'
         if ct.startswith('text/') or ct in ('application/javascript', 'application/json'):
             ct += '; charset=utf-8'
-        self._send(200, data, ct)
+        self._send(200, data, ct, {'Cache-Control': 'max-age=86400'} if path.startswith('/icons/') and root != ROOT else None)
 
     def api(self, ep, q, b):
         g = lambda k, d='': (q.get(k) or [d])[0]
@@ -1008,11 +1156,23 @@ class H(BaseHTTPRequestHandler):
         if ep == 'fs/trash':
             trash(b['path'])
             return self._send(200, {'ok': 1})
-        # --- terminal
+        # --- mağaza
+        if ep == 'store/state':
+            c = SJ['cur']
+            return self._send(200, {'inst': sorted(installed()), 'live': is_live(), 'lists': have_lists(), 'job': c if c and not c.get('done') else None, 'queue': SJ['q']})
+        if ep == 'store/search':
+            return self._send(200, store_search(g('q')))
+        if ep == 'store/info':
+            return self._send(200, store_info(g('pkg')))
+        if ep == 'store/updates':
+            return self._send(200, store_updates())
+        if ep == 'store/op':
+            store_op(b.get('action', ''), b.get('pkg', ''))
+            return self._send(200, {'ok': 1})
         if ep == 'term/open':
             with TLOCK:
                 TERM_N[0] += 1; tid = str(TERM_N[0])
-                TERMS[tid] = Term(b.get('cols', 80), b.get('rows', 24), b.get('cwd') or HOME)
+                TERMS[tid] = Term(b.get('cols', 80), b.get('rows', 24), b.get('cwd') or HOME, app_args(b['app']) if b.get('app') else None)
             return self._send(200, {'id': tid})
         t = TERMS.get(str(b.get('id') or g('id')))
         if ep.startswith('term/'):
@@ -1047,6 +1207,8 @@ def main():
         threading.Thread(target=cover, daemon=True).start()
         threading.Thread(target=watch_windows, daemon=True).start()
     threading.Thread(target=watch_disks, daemon=True).start()
+    if os.environ.get('ORBIX_READY'):
+        open(os.environ['ORBIX_READY'], 'w').close()
     print(f'orbixd {VERSION}: http://127.0.0.1:{PORT}/  (kabuk: {ROOT})', flush=True)
     try:
         srv.serve_forever()

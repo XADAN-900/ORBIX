@@ -1,9 +1,9 @@
 /* ORBIX — kabuk: menü çubuğu, dock, başlatıcı, kontrol merkezi, klavye ve açılış */
 'use strict';
-const PINNED = ['files', 'terminal', 'notes', 'calc', 'monitor', 'settings'];
+const PINNED = ['files', 'store', 'terminal', 'notes', 'calc', 'monitor', 'settings'];
 const DEMO_NATIVE = [{ id: 'firefox-esr', name: 'Firefox', icon: '', cat: 'Internet', desc: 'Web browser' }, { id: 'libreoffice', name: 'LibreOffice', icon: '', cat: 'Office', desc: 'Documents and spreadsheets' }, { id: 'vlc', name: 'VLC', icon: '', cat: 'Multimedia', desc: 'Media player' }];
 /* yerleşik uygulamaların menüdeki kategorisi ve açıklaması */
-const BUILTIN = { files: ['System', 'Browse your files and disks'], terminal: ['System', 'Command line'], notes: ['Utilities', 'Write and keep notes'], calc: ['Utilities', 'Quick calculations'], monitor: ['System', 'Processor, memory and storage'], clock: ['Utilities', 'Clock, stopwatch and timer'], about: ['System', 'Version and system details'], settings: ['System', 'Look, network, sound and disks'] };
+const BUILTIN = { store: ['System', 'Find and install apps'], files: ['System', 'Browse your files and disks'], terminal: ['System', 'Command line'], notes: ['Utilities', 'Write and keep notes'], calc: ['Utilities', 'Quick calculations'], monitor: ['System', 'Processor, memory and storage'], clock: ['Utilities', 'Clock, stopwatch and timer'], about: ['System', 'Version and system details'], settings: ['System', 'Look, network, sound and disks'] };
 const CAT_ICON = { Internet: 'globe', Office: 'doc', Multimedia: 'film', Graphics: 'brush', Development: 'code', Games: 'game', System: 'monitor', Utilities: 'tool', Other: 'app' };
 
 const Shell = {
@@ -19,6 +19,7 @@ const Shell = {
     this.remember(entry);
     if (entry.builtin) return this.appClick(entry.id, true);
     const open = this.nativeWins.find(w => w.appid === entry.id); if (open && entry.focus) return API.call('/api/focus', { id: open.id });
+    if (entry.term && API.real) return WM.open('terminal', { app: entry.id, title: entry.name });   // btop gibi terminal uygulamaları ORBIX Terminal'de açılır
     Shell.bounceKey('n:' + entry.id);
     if (API.real) API.call('/api/launch', { id: entry.id }).catch(e => notify(T("Could not open"), entry.name));
     else notify(entry.name, T("On a real ORBIX system this app opens in its own window."), Ico.letter(entry.name[0], 3));
@@ -119,7 +120,7 @@ const Shell = {
   /* ---------- uygulama menüsü (ORBIX logosu) ---------- */
   store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('orbix.' + k) || 'null'); localStorage.setItem('orbix.' + k, JSON.stringify(v)); } catch (e) {} return null; },
   key: e => (e.builtin ? 'b:' : 'n:') + e.id,
-  favs() { return this.store('favs') || ['b:files', 'b:terminal', ...this.native.filter(n => n.pin).map(n => 'n:' + n.id), 'b:notes', 'b:monitor', 'b:settings']; },
+  favs() { return this.store('favs') || ['b:files', 'b:store', 'b:terminal', ...this.native.filter(n => n.pin).map(n => 'n:' + n.id), 'b:notes', 'b:monitor', 'b:settings']; },
   remember(e) { const k = this.key(e); this.store('recent', [k, ...(this.store('recent') || []).filter(x => x !== k)].slice(0, 10)); },
   menuEntries() {
     const b = Object.keys(Apps).map(id => ({ id, name: Apps[id].name, builtin: true, cat: BUILTIN[id][0], desc: T(BUILTIN[id][1]) }));
@@ -306,6 +307,8 @@ const Shell = {
       const o = JSON.parse(m);
       if (o.ev === 'wins') { this.nativeWins = o.wins; const was = this.shellFocus; this.shellFocus = o.shell; if (was && !o.shell) { Menu.hide(); this.toggleMenu(false); this.toggleCC(false); } this.render(); }
       if (o.ev === 'disks') this.disksChanged();
+      if (o.ev === 'apps') this.loadNative().then(() => { this.render(); if ($('#wmenu').classList.contains('on') && !$('.ms').value) { this.menuAll = this.menuEntries(); this.fillMenu(this.menuCat); } });
+      if (o.ev === 'store') Store.event(o);
     }, () => setTimeout(conn, 1000));
     conn();
     const bat = async () => { try { const s = await API.call('/api/sys'); if (s.battery != null) { const b = $('.batt'); if (b) { b.style.display = 'flex'; $('.bp', b).textContent = s.battery + '%'; } } } catch (e) {} };
@@ -338,6 +341,12 @@ const Shell = {
     } catch (e) {}
   },
 
+  async loadNative() {
+    try { this.native = API.real ? (await API.call('/api/apps')).apps : DEMO_NATIVE; } catch (e) { this.native = []; }
+    const pins = ['firefox', 'chromium', 'firefox-esr']; this.native.forEach(n => { n.pin = pins.some(p => n.id.toLowerCase().startsWith(p)); });
+    if (this.native.filter(n => n.pin).length > 1) { let f = false; this.native.forEach(n => { if (n.pin) { if (f) n.pin = false; f = true; } }); }
+  },
+
   /* ---------- duvar kağıdı ----------
      Bir kez tuvale çizilir: arayüz bunu gösterir, arka uç da aynısını kök pencereye koyar (ikisi birebir aynı). */
   wallpaper() {
@@ -358,9 +367,7 @@ const Shell = {
     WM.layer = $('#windows');
     await API.init();
     if (API.real) setTimeout(() => API.call('/api/painted', {}).catch(() => {}), 150); // ilk kare çizildi: örtüyü kaldır
-    try { this.native = API.real ? (await API.call('/api/apps')).apps : DEMO_NATIVE; } catch (e) { this.native = []; }
-    const pins = ['firefox', 'chromium', 'firefox-esr']; this.native.forEach(n => { n.pin = pins.some(p => n.id.toLowerCase().startsWith(p)); });
-    if (this.native.filter(n => n.pin).length > 1) { let f = false; this.native.forEach(n => { if (n.pin) { if (f) n.pin = false; f = true; } }); }
+    await this.loadNative();
     if (API.real) API.call('/api/ui', { mode: Settings.get('ui') }).catch(() => {});
     this.wallpaper(); this.buildMenubar(); this.render(); this.magnify(); this.keys(); this.wire(); this.events(); this.disksChanged(); this.syncNet();
     setInterval(() => this.clock(), 2000);

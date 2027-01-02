@@ -92,7 +92,7 @@ Apps.terminal = {
     c.win.el.addEventListener('pointerdown', () => t.focus());
     c.t = t;
     if (API.real) {
-      const r = await API.call('/api/term/open', { cols: t.cols, rows: t.rows, cwd: c.opts.cwd }); c.tid = r.id; c.alive = true;
+      const r = await API.call('/api/term/open', { cols: t.cols, rows: t.rows, cwd: c.opts.cwd, app: c.opts.app }); c.tid = r.id; c.alive = true;
       c.ws = API.ws('ch=term&id=' + c.tid, d => t.write(d), () => { if (c.alive) { c.alive = false; c.close(); } });
       t.onData(d => c.ws.readyState === 1 && c.ws.send(d));
     } else Apps.terminal.demo(t, c);

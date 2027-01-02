@@ -69,12 +69,12 @@ const WM = {
     const id = ++this.n;
     const w = Math.min(app.w || 760, B.w - 40), h = Math.min(app.h || 500, B.h - 30);
     const off = (this.n % 7) * 30;
-    const win = { id, appId, app, x: clamp(Math.round((B.w - w) / 2) - 60 + off, 8, B.w - w), y: clamp(B.y + 34 + off, B.y, B.y + B.h - 60), w, h, max: false, min: false, prev: null };
+    const win = { id, appId, app, x: clamp(Math.round((B.w - w) / 2) - 60 + off, 8, B.w - w), y: clamp(B.y + Math.min(34, Math.round((B.h - h) / 2)) + off, B.y, Math.max(B.y, B.y + B.h - h - 6)), w, h, max: false, min: false, prev: null };
     const e = el('div', 'win opening');
     e.innerHTML = `<div class="tb"><div class="ctl"><i class="x"></i><i class="m"></i><i class="z"></i></div><div class="ttl"></div><div class="tbx"></div></div><div class="wc"></div>` +
       ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(d => `<div class="rz ${d}" data-d="${d}"></div>`).join('');
     win.el = e; win.content = $('.wc', e); win.tbx = $('.tbx', e);
-    $('.ttl', e).textContent = app.name;
+    $('.ttl', e).textContent = opts.title || app.name;
     this.layer.appendChild(e); this.wins.set(id, win);
     this.place(win); this.focus(win);
     win.ctx = {

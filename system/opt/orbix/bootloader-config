@@ -17,7 +17,11 @@ case "$L" in
   es) A="Inicio automático en %d s"; B="Arriba / Abajo: elegir     Enter: iniciar     Esc: volver     E: editar" ;;
   *) A="" ;;
 esac
-[ -z "$A" ] || sed -i -e "s|Starts automatically in %d s|$A|" -e "s|Up / Down: select .*E: edit|$B|" "$CHROOT/usr/share/grub/themes/orbix/theme.txt"
+[ -z "$A" ] || sed -i -e "s|Starts automatically in %d s|$A|" -e "s|Up / Down: select .*E: edit|$B|" "$CHROOT/usr/share/grub/themes/orbix/theme.txt" "$CHROOT/usr/share/grub/themes/orbix/theme-800.txt"
+# tema /boot içinde dursun: disk şifreliyken de okunabilir
+mkdir -p "$CHROOT/boot/grub/themes" && cp -a "$CHROOT/usr/share/grub/themes/orbix" "$CHROOT/boot/grub/themes/"
+# "Loading Linux ..." yazıları çıkmasın
+sed -i 's/^quiet_boot="0"/quiet_boot="1"/' "$CHROOT/etc/grub.d/10_linux"
 # kurulan sistemde gerekmeyenler
 rm -rf "$CHROOT/opt/orbix/debs" "$CHROOT/usr/share/applications/orbix-install.desktop" "$CHROOT/usr/local/bin/orbix-kur"
 chroot "$CHROOT" /usr/sbin/update-grub

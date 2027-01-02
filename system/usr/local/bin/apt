@@ -1,0 +1,12 @@
+#!/bin/sh
+# Paket listesi hiç yoksa ya da 2 günden eskiyse, kurmadan/aramadan önce kendiliğinden yenilenir.
+# Böylece "sudo apt install btop" ilk seferde çalışır. Gerisi olduğu gibi gerçek apt'ye gider.
+R=/usr/bin/$(basename "$0")
+if [ "$(id -u)" = 0 ] && [ -z "$ORBIX_APT" ]; then
+  for a in "$@"; do case "$a" in -*) ;; *) break ;; esac; done
+  case "$a" in install|upgrade|full-upgrade|dist-upgrade|search|show|build-dep)
+    L=/var/lib/apt/lists
+    if ! ls $L/*_Packages* >/dev/null 2>&1 || [ -n "$(find $L -maxdepth 0 -mmin +2880)" ]; then "$R" update; fi ;;
+  esac
+fi
+exec "$R" "$@"

@@ -1,0 +1,31 @@
+#!/bin/sh
+# ORBIX açılış teması: ekran kipini ve düzeni çalışma anında seçer (canlı sistemin menüsüyle aynı mantık)
+set -e
+T=/boot/grub/themes/orbix
+[ -f $T/theme.txt ] || exit 0
+. /usr/share/grub/grub-mkconfig_lib
+prepare_grub_to_access_device "$(${grub_probe:-grub-probe} --target=device $T/theme.txt)"
+P=$(make_system_path_relative_to_its_root $T)
+cat <<X
+insmod all_video
+insmod gfxterm
+insmod gfxmenu
+insmod png
+set tema=(\$root)$P
+if loadfont \$tema/orbix20.pf2 ; then
+  loadfont \$tema/orbix14.pf2
+  loadfont \$tema/orbixm.pf2
+  loadfont \$tema/orbix-800.pf2
+  loadfont \$tema/orbixk-800.pf2
+  if [ "\$grub_platform" = efi ] ; then
+    set gfxmode=1920x1080,1600x900,1440x900,1366x768,1280x800,1280x720,1024x768,auto
+    set theme=\$tema/theme.txt
+  else
+    set gfxmode=1024x768,800x600,auto
+    set theme=\$tema/theme-800.txt
+  fi
+  set gfxpayload=keep
+  terminal_output gfxterm
+  export theme
+fi
+X

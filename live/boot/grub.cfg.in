@@ -15,39 +15,44 @@ set tema=/boot/grub/themes/orbix
 if loadfont $tema/orbix20.pf2 ; then
   loadfont $tema/orbix14.pf2
   loadfont $tema/orbixm.pf2
-  set mod=
-  for m in 1920x1080 1600x900 1440x900 1366x768 1280x800 1280x720 1024x768 ; do
-    if [ -z "$mod" ] ; then
-      set gfxmode=$m
-      if terminal_output gfxterm ; then set mod=$m ; fi
-    fi
-  done
-  if [ -z "$mod" ] ; then set gfxmode=auto ; terminal_output gfxterm ; fi
-  export mod
+  loadfont $tema/orbix-800.pf2
+  loadfont $tema/orbixk-800.pf2
+  # GRUB istenen kipi bulamazsa haber vermeden 640x480'e düşer. Eski tip BIOS'ta her ekran kartında bulunan
+  # 1024x768 istenir ve 800x600'e de sığan düzen kullanılır; UEFI'de ekranlar büyüktür, geniş düzen kullanılır.
+  if [ "$grub_platform" = efi ] ; then
+    set gfxmode=1920x1080,1600x900,1440x900,1366x768,1280x800,1280x720,1024x768,auto
+    set theme=$tema/theme.txt
+    set kare=1920x1080
+  else
+    set gfxmode=1024x768,800x600,auto
+    set theme=$tema/theme-800.txt
+    set kare=1024x768
+  fi
+  terminal_output gfxterm
   export tema
-  set theme=$tema/theme.txt
   export theme
+  export kare
 fi
 set C="@APPEND@"
 export C
 # çekirdek yüklenirken siyah ekran yerine ORBIX karesi
 function yukle {
-  if [ -n "$mod" ] ; then background_image $tema/yukle-$mod.png ; clear ; fi
+  if [ -n "$kare" ] ; then background_image $tema/yukle-$kare.png ; clear ; fi
 }
 
 menuentry "Start ORBIX" --class baslat --hotkey=s {
   yukle
-  linux @KERNEL@ $C quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
+  linux @KERNEL@ $C quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
   initrd @INITRD@
 }
 menuentry "Install ORBIX" --class kur --hotkey=i {
   yukle
-  linux @KERNEL@ $C orbix.kur quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
+  linux @KERNEL@ $C orbix.kur quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
   initrd @INITRD@
 }
 menuentry "Light Mode  (old and slow computers)" --class hafif --hotkey=l {
   yukle
-  linux @KERNEL@ $C orbix.hafif quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
+  linux @KERNEL@ $C orbix.hafif quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
   initrd @INITRD@
 }
 menuentry "Run from RAM  (you can unplug the USB)" --class ram --hotkey=r {
@@ -74,7 +79,7 @@ submenu "Advanced Options" --class ayar --hotkey=a {
   }
   menuentry "Persistent USB  (keeps your files)" --class usb {
     yukle
-    linux @KERNEL@ $C persistence quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
+    linux @KERNEL@ $C persistence quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0
     initrd @INITRD@
   }
   menuentry "Boot from Disk" --class disk {

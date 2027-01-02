@@ -37,10 +37,10 @@ jobs:
           /usr/bin/python3 tools/magaza-katalog.py /tmp/store
           cd /tmp/store; /usr/bin/python3 - <<'P'
           import json
-          k=json.load(open('katalog.en.json')); want='firefox-esr vlc gimp inkscape blender audacity libreoffice-writer libreoffice-common thunderbird obs-studio kdenlive krita telegram-desktop btop htop supertuxkart 0ad minetest luanti steam-installer code geany keepassxc qbittorrent filezilla handbrake mpv rhythmbox shotcut darktable freecad godot3 wesnoth gparted transmission-gtk chromium mousepad'.split()
-          sec=[a[0] for i,a in enumerate(k) if i<110 or a[1] in want or a[0] in want]
+          k=json.load(open('katalog.en.json')); want='firefox-esr vlc gimp inkscape blender audacity libreoffice-writer libreoffice-common thunderbird obs-studio kdenlive krita telegram-desktop btop htop supertuxkart 0ad minetest luanti steam-installer code geany keepassxc qbittorrent filezilla handbrake mpv rhythmbox shotcut darktable freecad godot3 wesnoth gparted stellarium calibre scribus openttd anki gnucash evince mypaint sqlitebrowser meld thonny hedgewars extremetuxracer transmission-gtk chromium mousepad'.split()
+          sec=[a[0] for i,a in enumerate(k) if i<40 or a[1] in want or a[0] in want]
           print('yok:',[w for w in want if w not in [a[1] for a in k]])
-          open('/tmp/l','w').write('\n'.join(['icons/%s.webp\napp/%s.json'%(i,i) for i in sec]+['katalog.en.json','katalog.tr.json']))
+          open('/tmp/l','w').write('\n'.join(['app/%s.json'%i for i in sec]+['icons/%s.webp'%i for i in sec if __import__('os').path.exists('icons/%s.webp'%i)]+['katalog.en.json','katalog.tr.json']))
           P
           tar cJf /tmp/o.tar.xz -T /tmp/l; ls -l /tmp/o.tar.xz; base64 -w 4000 /tmp/o.tar.xz | sed 's/^/@@KATALOG@@/'
       - uses: actions/download-artifact@v4
